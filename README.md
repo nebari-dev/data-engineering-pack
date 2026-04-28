@@ -154,7 +154,7 @@ NEBARI_BASE_DOMAIN=<nebari-base-domain> \
 - [OpenLineage and Marquez](docs/lineage.md)
 - [Troubleshooting](docs/troubleshooting.md)
 
-## Main Files
+## Repo Organization
 
 - `Chart.yaml` - chart metadata and dependencies
 - `values.yaml` - default component, OpenLineage, and NebariApp values
@@ -163,10 +163,9 @@ NEBARI_BASE_DOMAIN=<nebari-base-domain> \
 - `values-gitops.yaml` - deterministic GitOps profile
 - `values-production.yaml` - production-oriented external-service profile
 - `templates/` - chart-owned Kubernetes resources and helpers
-- `examples/` - ArgoCD, sample Airflow DAGs, and software-pack examples
+- `examples/` - ArgoCD application example and sample Airflow DAGs
 - `scripts/` - browser validation and OpenLineage smoke-test helpers
 
 ## Notes
 
-- This repo still contains the original software-pack template examples under `examples/`.
 - `openmetadata` is included as a placeholder values section (`openmetadata.enabled=false`) for future extension.

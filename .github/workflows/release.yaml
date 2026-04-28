@@ -10,9 +10,6 @@ on:
         type: choice
         options:
           - "."
-          - "examples/basic-nginx/chart"
-          - "examples/auth-fastapi/chart"
-          - "examples/wrap-existing-chart/chart"
 
 jobs:
   release:
