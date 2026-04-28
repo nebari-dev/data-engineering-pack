@@ -37,6 +37,20 @@ nebariapp:
 If you disable a component, disable its NebariApp route as well unless you are
 pointing that route at a service you manage separately.
 
+## Core Standards & Concepts
+
+- NebariApp resources describe how enabled service UIs are exposed through
+  Nebari gateway routing, TLS, auth, and Launchpad metadata.
+- OpenLineage is the lineage event standard used by pipeline tools to describe
+  jobs, runs, datasets, and dependencies to lineage backends.
+- Helm values are the primary interface for enabling components, choosing
+  deployment profiles, and connecting to externally managed services.
+- GitOps deployments should render deterministically and keep runtime assets,
+  such as DAGs, sourced from version-controlled repositories.
+- Production deployments should use Kubernetes Secrets and externally managed
+  databases where appropriate instead of embedding credentials or relying on
+  chart-managed databases.
+
 ## What Gets Deployed
 
 With the default Nebari profile, users get two browser endpoints:
