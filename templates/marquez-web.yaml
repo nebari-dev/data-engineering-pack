@@ -1,0 +1,62 @@
+{{- if and .Values.marquez.enabled .Values.marquez.web.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "nebari-data-engineering-pack.marquezWebServiceName" . }}
+  labels:
+    {{- include "nebari-data-engineering-pack.labels" . | nindent 4 }}
+    app.kubernetes.io/component: marquez-web
+spec:
+  replicas: {{ .Values.marquez.web.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "nebari-data-engineering-pack.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: marquez-web
+  template:
+    metadata:
+      labels:
+        {{- include "nebari-data-engineering-pack.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: marquez-web
+    spec:
+      containers:
+        - name: marquez-web
+          image: "{{ .Values.marquez.web.image.repository }}:{{ .Values.marquez.web.image.tag }}"
+          imagePullPolicy: {{ .Values.marquez.web.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.marquez.web.port }}
+          env:
+            - name: MARQUEZ_HOST
+              value: {{ include "nebari-data-engineering-pack.marquezServiceName" . | quote }}
+            - name: MARQUEZ_PORT
+              value: {{ .Values.marquez.service.port | quote }}
+            - name: WEB_PORT
+              value: {{ .Values.marquez.web.port | quote }}
+          resources:
+            {{- toYaml .Values.marquez.web.resources | nindent 12 }}
+          livenessProbe:
+            httpGet:
+              path: /healthcheck
+              port: http
+          readinessProbe:
+            httpGet:
+              path: /healthcheck
+              port: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "nebari-data-engineering-pack.marquezWebServiceName" . }}
+  labels:
+    {{- include "nebari-data-engineering-pack.labels" . | nindent 4 }}
+    app.kubernetes.io/component: marquez-web
+spec:
+  type: {{ .Values.marquez.service.type }}
+  selector:
+    {{- include "nebari-data-engineering-pack.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: marquez-web
+  ports:
+    - name: http
+      port: {{ .Values.marquez.service.port }}
+      targetPort: http
+{{- end }}

@@ -1,0 +1,15 @@
+nebari-data-engineering-pack installed.
+
+Set a base domain (or explicit hostnames) before production usage:
+  - global.nebari.baseDomain
+  - nebariapp.airflow.hostname (optional override)
+  - nebariapp.marquez.hostname (optional override)
+
+GitSync-first DAG delivery is enabled by default:
+  - airflow.dags.gitSync.repo
+  - airflow.dags.gitSync.branch
+  - airflow.dags.gitSync.subPath
+  - airflow.dags.gitSync.credentialsSecret (if private repo)
+
+OpenLineage is enabled via Airflow config and points to Marquez:
+  - openlineage.url

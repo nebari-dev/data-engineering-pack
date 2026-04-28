@@ -1,0 +1,120 @@
+{{- if and .Values.networkPolicy.enabled .Values.marquez.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "nebari-data-engineering-pack.marquezServiceName" . }}
+  labels:
+    {{- include "nebari-data-engineering-pack.labels" . | nindent 4 }}
+    app.kubernetes.io/component: marquez
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "nebari-data-engineering-pack.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: marquez
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector: {}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.marquez.api.port }}
+{{- range $ns := .Values.networkPolicy.allowedNamespaces }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $ns | quote }}
+      ports:
+        - protocol: TCP
+          port: {{ $.Values.marquez.api.port }}
+{{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "nebari-data-engineering-pack.marquezWebServiceName" . }}
+  labels:
+    {{- include "nebari-data-engineering-pack.labels" . | nindent 4 }}
+    app.kubernetes.io/component: marquez-web
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "nebari-data-engineering-pack.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: marquez-web
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector: {}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.marquez.web.port }}
+{{- range $ns := .Values.networkPolicy.allowedNamespaces }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $ns | quote }}
+      ports:
+        - protocol: TCP
+          port: {{ $.Values.marquez.web.port }}
+{{- end }}
+{{- if and .Values.marquez.postgresql.enabled (not .Values.marquez.externalDatabase.enabled) }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "nebari-data-engineering-pack.marquezPostgresName" . }}
+  labels:
+    {{- include "nebari-data-engineering-pack.labels" . | nindent 4 }}
+    app.kubernetes.io/component: marquez-postgresql
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "nebari-data-engineering-pack.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: marquez-postgresql
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "nebari-data-engineering-pack.selectorLabels" . | nindent 14 }}
+              app.kubernetes.io/component: marquez
+      ports:
+        - protocol: TCP
+          port: 5432
+{{- end }}
+{{- end }}
+{{- if and .Values.networkPolicy.enabled .Values.nebariapp.airflow.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "%s-airflow-api-server" .Release.Name }}
+  labels:
+    {{- include "nebari-data-engineering-pack.labels" . | nindent 4 }}
+    app.kubernetes.io/component: airflow-api-server
+spec:
+  podSelector:
+    matchLabels:
+      release: {{ .Release.Name }}
+      tier: airflow
+      component: api-server
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector: {}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.nebariapp.airflow.service.port | default 8080 }}
+{{- range $ns := .Values.networkPolicy.allowedNamespaces }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $ns | quote }}
+      ports:
+        - protocol: TCP
+          port: {{ $.Values.nebariapp.airflow.service.port | default 8080 }}
+{{- end }}
+{{- end }}

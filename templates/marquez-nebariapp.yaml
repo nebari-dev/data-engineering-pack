@@ -1,0 +1,61 @@
+{{- if .Values.nebariapp.marquez.enabled }}
+apiVersion: reconcilers.nebari.dev/v1
+kind: NebariApp
+metadata:
+  name: {{ include "nebari-data-engineering-pack.fullname" . }}-marquez
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "nebari-data-engineering-pack.labels" . | nindent 4 }}
+spec:
+  hostname: {{ include "nebari-data-engineering-pack.marquezHostname" . }}
+  service:
+    name: {{ .Values.nebariapp.marquez.service.name | default (include "nebari-data-engineering-pack.marquezWebServiceName" .) }}
+    port: {{ .Values.nebariapp.marquez.service.port | default 80 }}
+  {{- with .Values.nebariapp.marquez.routing }}
+  routing:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with .Values.nebariapp.marquez.auth }}
+  auth:
+    enabled: {{ .enabled | default true }}
+    provider: {{ .provider | default "keycloak" }}
+    provisionClient: {{ .provisionClient | default true }}
+    redirectURI: {{ .redirectURI | default "/oauth2/callback" }}
+    {{- with .scopes }}
+    scopes:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+  {{- end }}
+  {{- with .Values.nebariapp.marquez.landingPage }}
+  landingPage:
+    enabled: {{ .enabled | default false }}
+    {{- with .displayName }}
+    displayName: {{ . | quote }}
+    {{- end }}
+    {{- with .description }}
+    description: {{ . | quote }}
+    {{- end }}
+    {{- with .icon }}
+    icon: {{ . | quote }}
+    {{- end }}
+    {{- with .category }}
+    category: {{ . | quote }}
+    {{- end }}
+    {{- with .priority }}
+    priority: {{ . }}
+    {{- end }}
+    {{- with .healthCheck }}
+    healthCheck:
+      enabled: {{ .enabled | default false }}
+      {{- with .path }}
+      path: {{ . | quote }}
+      {{- end }}
+      {{- with .intervalSeconds }}
+      intervalSeconds: {{ . }}
+      {{- end }}
+      {{- with .timeoutSeconds }}
+      timeoutSeconds: {{ . }}
+      {{- end }}
+    {{- end }}
+  {{- end }}
+{{- end }}

@@ -1,0 +1,36 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: nebari-data-engineering-pack
+  namespace: argocd
+spec:
+  project: default
+  destination:
+    namespace: data-engineering
+    server: https://kubernetes.default.svc
+  source:
+    repoURL: https://github.com/YOUR-ORG/nebari-data-engineering-pack.git
+    targetRevision: main
+    path: .
+    helm:
+      valueFiles:
+        - values-nebari.yaml
+      values: |
+        global:
+          nebari:
+            baseDomain: nebari.example.com
+
+        airflow:
+          defaultAirflowTag: "3.2.1"
+          dags:
+            gitSync:
+              enabled: true
+              repo: https://github.com/YOUR-ORG/YOUR-AIRFLOW-DAGS.git
+              branch: main
+              subPath: dags
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

@@ -1,0 +1,374 @@
+# Default values for nebari-data-engineering-pack
+
+# =============================================================================
+# Global defaults
+# =============================================================================
+global:
+  nebari:
+    # Base domain used to derive NebariApp hostnames by default:
+    # - airflow.<baseDomain>
+    # - lineage.<baseDomain>
+    # Must be set by the installer (for example, 192.168.1.100.nip.io).
+    baseDomain: ""
+
+# =============================================================================
+# NebariApp Integration
+# =============================================================================
+# Creates NebariApp CRDs for Airflow and Marquez to enable gateway routing,
+# TLS, and Keycloak authentication via nebari-operator.
+nebariapp:
+  airflow:
+    enabled: true
+    # Optional explicit override. If unset, defaults to:
+    # airflow.<global.nebari.baseDomain>
+    hostname: ""
+    service:
+      # Airflow API/UI service from airflow subchart
+      name: ""
+      port: 8080
+    routing:
+      routes:
+        - pathPrefix: /
+          pathType: PathPrefix
+      tls:
+        enabled: true
+    auth:
+      enabled: true
+      provider: keycloak
+      provisionClient: true
+      redirectURI: /oauth2/callback
+      scopes:
+        - openid
+        - profile
+        - email
+        - groups
+    landingPage:
+      enabled: true
+      displayName: "Airflow"
+      description: "Workflow orchestration for data pipelines"
+      icon: "https://airflow.apache.org/favicons/android-192x192.png"
+      category: "Data Engineering"
+      priority: 1
+      healthCheck:
+        enabled: true
+        path: "/"
+        intervalSeconds: 30
+        timeoutSeconds: 5
+
+  marquez:
+    enabled: true
+    # Optional explicit override. If unset, defaults to:
+    # lineage.<global.nebari.baseDomain>
+    hostname: ""
+    service:
+      # Route to Marquez Web UI by default
+      name: ""
+      port: 80
+    routing:
+      routes:
+        - pathPrefix: /
+          pathType: PathPrefix
+      tls:
+        enabled: true
+    auth:
+      enabled: true
+      provider: keycloak
+      provisionClient: true
+      redirectURI: /oauth2/callback
+      scopes:
+        - openid
+        - profile
+        - email
+        - groups
+    landingPage:
+      enabled: true
+      displayName: "Marquez"
+      description: "OpenLineage metadata and lineage explorer"
+      icon: "https://avatars.githubusercontent.com/u/40306238?s=200&v=4"
+      category: "Data Engineering"
+      priority: 2
+      healthCheck:
+        enabled: true
+        path: "/"
+        intervalSeconds: 30
+        timeoutSeconds: 5
+
+# =============================================================================
+# Airflow (subchart)
+# =============================================================================
+airflow:
+  enabled: true
+  # Pin Airflow image tag explicitly for predictable upgrades.
+  defaultAirflowTag: "3.2.1"
+  openlineage:
+    # First-class lineage namespace for event grouping in Marquez.
+    namespace: "default"
+    transport:
+      # Leave empty to auto-derive in-cluster Marquez API URL.
+      url: ""
+      endpoint: "api/v1/lineage"
+  connections:
+    # Inject AIRFLOW_CONN_* variables from a Kubernetes Secret.
+    enabled: false
+    # Create a secret from `connections.entries` in this chart.
+    createSecret: true
+    # If set, use this pre-existing secret name instead of creating one.
+    existingSecretName: ""
+    # Map of Airflow connection IDs to URI values.
+    # Example:
+    #   trino_default: trino://user:pass@trino-coordinator.trino:8080/iceberg
+    #   azure_blob_connection: wasbs://<account>:<key>@<container>
+    entries: {}
+  pipPackages:
+    # Base pip requirements installed at pod start.
+    base:
+      - apache-airflow-providers-openlineage
+      - apache-airflow-providers-fab
+    # Optional profile names to append from `pipPackages.profiles`.
+    enabledProfiles: []
+    # Reusable dependency bundles inspired by lvp-style demos.
+    profiles:
+      trino-iceberg:
+        - apache-airflow-providers-trino
+        - pyiceberg[adlfs]
+        - pyarrow
+      azure-blob:
+        - azure-storage-blob
+        - azure-identity
+      pandas:
+        - pandas
+        - numpy
+  keycloakWebSSO:
+    # Enables Airflow's internal FAB OAuth login against Keycloak.
+    # This is separate from NebariApp gateway auth and requires a client whose
+    # redirect URI includes: https://<airflow-host>/auth/oauth-authorized/keycloak
+    enabled: false
+    oidcClientSecretName: ""
+    defaultRole: Viewer
+    # Optional internal issuer URL used by Airflow server-side token/userinfo
+    # calls when public DNS is not resolvable from pods.
+    internalIssuerURL: "http://keycloak-keycloakx-http.keycloak.svc.cluster.local:8080/realms/nebari"
+
+  # Disable ingress; NebariApp owns gateway routing and auth.
+  ingress:
+    enabled: false
+    web:
+      enabled: false
+    apiServer:
+      enabled: false
+
+  # GitOps-first DAG delivery.
+  dags:
+    gitSync:
+      # Keep GitSync opt-in by default for production-friendly installs.
+      enabled: false
+      # Set to your DAG repository when enabling gitSync.
+      repo: ""
+      branch: "main"
+      ref: "main"
+      rev: "HEAD"
+      depth: 1
+      subPath: "dags"
+      period: 10s
+      credentialsSecret: ""
+      sshKeySecret: ""
+
+  # OpenLineage instrumentation defaults.
+  config:
+    core:
+      # Allow DAG repos that ship a local ./plugins directory.
+      plugins_folder: "/opt/airflow/dags/plugins"
+    openlineage:
+      disabled: "False"
+      namespace: "{{ .Values.openlineage.namespace }}"
+      transport: >-
+        {"type":"http","url":"{{ if .Values.openlineage.transport.url }}{{ .Values.openlineage.transport.url }}{{ else }}http://{{ .Release.Name }}-nebari-data-engineering-pack-marquez:80/{{ .Values.openlineage.transport.endpoint }}{{ end }}","endpoint":"{{ .Values.openlineage.transport.endpoint }}"}
+
+  # Enable OpenLineage provider package in the Airflow image at startup.
+  extraEnv: |
+    {{- $reqs := .Values.pipPackages.base | default (list) -}}
+    {{- range $profile := (.Values.pipPackages.enabledProfiles | default (list)) }}
+    {{- $reqs = concat $reqs (index $.Values.pipPackages.profiles $profile | default (list)) -}}
+    {{- end }}
+    - name: _PIP_ADDITIONAL_REQUIREMENTS
+      value: '{{ join " " (uniq $reqs) }}'
+    {{- if and .Values.keycloakWebSSO.enabled .Values.keycloakWebSSO.oidcClientSecretName }}
+    - name: AIRFLOW_KEYCLOAK_CLIENT_ID
+      valueFrom:
+        secretKeyRef:
+          name: "{{ .Values.keycloakWebSSO.oidcClientSecretName }}"
+          key: client-id
+          optional: true
+    - name: AIRFLOW_KEYCLOAK_CLIENT_SECRET
+      valueFrom:
+        secretKeyRef:
+          name: "{{ .Values.keycloakWebSSO.oidcClientSecretName }}"
+          key: client-secret
+          optional: true
+    - name: AIRFLOW_KEYCLOAK_ISSUER_URL
+      valueFrom:
+        secretKeyRef:
+          name: "{{ .Values.keycloakWebSSO.oidcClientSecretName }}"
+          key: issuer-url
+          optional: true
+    - name: AIRFLOW_AUTH_DEFAULT_ROLE
+      value: "{{ .Values.keycloakWebSSO.defaultRole }}"
+    - name: AIRFLOW_KEYCLOAK_INTERNAL_ISSUER_URL
+      value: "{{ .Values.keycloakWebSSO.internalIssuerURL }}"
+    {{- end }}
+
+  extraEnvFrom: |
+    {{- if and .Values.connections.enabled (or .Values.connections.existingSecretName (gt (len .Values.connections.entries) 0)) }}
+    - secretRef:
+        name: "{{ if .Values.connections.existingSecretName }}{{ .Values.connections.existingSecretName }}{{ else }}{{ .Release.Name }}-airflow-connections{{ end }}"
+    {{- end }}
+
+  # Configure Airflow FAB auth manager for Keycloak OAuth SSO when OIDC
+  # credentials are available (from NebariApp-provisioned secret).
+  apiServer:
+    apiServerConfig: |
+      import os
+      from flask_appbuilder.const import AUTH_DB, AUTH_OAUTH
+
+      {{- if and .Values.keycloakWebSSO.enabled .Values.keycloakWebSSO.oidcClientSecretName }}
+      issuer = os.getenv("AIRFLOW_KEYCLOAK_ISSUER_URL", "")
+      internal_issuer = os.getenv("AIRFLOW_KEYCLOAK_INTERNAL_ISSUER_URL", "") or issuer
+      client_id = os.getenv("AIRFLOW_KEYCLOAK_CLIENT_ID", "")
+      client_secret = os.getenv("AIRFLOW_KEYCLOAK_CLIENT_SECRET", "")
+
+      if issuer and client_id and client_secret:
+          AUTH_TYPE = AUTH_OAUTH
+          AUTH_USER_REGISTRATION = True
+          AUTH_USER_REGISTRATION_ROLE = os.getenv("AIRFLOW_AUTH_DEFAULT_ROLE", "Viewer")
+          AUTH_ROLES_SYNC_AT_LOGIN = True
+          AUTH_OAUTH_ROLE_KEYS = {"keycloak": "groups"}
+          AUTH_ROLES_MAPPING = {
+              "airflow-admin": ["Admin"],
+              "airflow-op": ["Op"],
+              "airflow-user": ["User"],
+              "airflow-viewer": ["Viewer"],
+          }
+          OAUTH_PROVIDERS = [
+              {
+                  "name": "keycloak",
+                  "icon": "fa-key",
+                  "token_key": "access_token",
+                  "remote_app": {
+                      "client_id": client_id,
+                      "client_secret": client_secret,
+                      "server_metadata_url": f"{internal_issuer}/.well-known/openid-configuration",
+                      "api_base_url": f"{internal_issuer}/protocol/",
+                      "request_token_url": None,
+                      "access_token_url": f"{internal_issuer}/protocol/openid-connect/token",
+                      "authorize_url": f"{issuer}/protocol/openid-connect/auth",
+                      "client_kwargs": {"scope": "openid email profile groups"},
+                  },
+              }
+          ]
+      else:
+          # Fallback for non-Nebari or pre-provisioning startup.
+          AUTH_TYPE = AUTH_DB
+      {{- else }}
+      AUTH_TYPE = AUTH_DB
+      {{- end }}
+
+  # Use chart-managed PostgreSQL/Redis for scaffold convenience.
+  postgresql:
+    # Ignored when marquez.externalDatabase.enabled=true.
+    enabled: true
+  redis:
+    enabled: true
+  # GitOps-friendly behavior: avoid Helm hook jobs that can deadlock with
+  # controller-driven deployers; create normal K8s jobs instead.
+  createUserJob:
+    useHelmHooks: false
+  migrateDatabaseJob:
+    useHelmHooks: false
+
+# =============================================================================
+# Kubernetes Policy Controls
+# =============================================================================
+networkPolicy:
+  enabled: false
+  # Namespaces allowed to reach Airflow/Marquez ingress ports when policies are enabled.
+  # Same-namespace traffic is always allowed.
+  allowedNamespaces: []
+
+# =============================================================================
+# Marquez
+# =============================================================================
+marquez:
+  enabled: true
+  dbRetention:
+    enabled: false
+
+  api:
+    replicaCount: 1
+    image:
+      repository: marquezproject/marquez
+      tag: "0.51.1"
+      pullPolicy: IfNotPresent
+    port: 5000
+    adminPort: 5001
+    logLevel: INFO
+    resources: {}
+    migrateOnStartup: true
+    pdb:
+      enabled: false
+      maxUnavailable: 1
+
+  web:
+    enabled: true
+    replicaCount: 1
+    image:
+      repository: marquezproject/marquez-web
+      tag: "0.51.1"
+      pullPolicy: IfNotPresent
+    port: 3000
+    resources: {}
+    pdb:
+      enabled: false
+      maxUnavailable: 1
+
+  service:
+    type: ClusterIP
+    port: 80
+
+  externalDatabase:
+    # Optional managed/external Postgres for Marquez.
+    enabled: false
+    host: ""
+    port: 5432
+    database: marquez
+    username: marquez
+    sslMode: disable
+    # Reuse an existing secret containing the DB password key.
+    existingSecretName: ""
+    passwordSecretKey: password
+    # Create a secret from `password` when no existing secret is provided.
+    createSecret: false
+    password: ""
+
+  postgresql:
+    enabled: true
+    image:
+      repository: postgres
+      tag: "14"
+      pullPolicy: IfNotPresent
+    auth:
+      username: marquez
+      password: marquez
+      database: marquez
+      postgresPassword: postgres
+    resources: {}
+    persistence:
+      enabled: true
+      size: 8Gi
+      storageClassName: ""
+
+# =============================================================================
+# OpenMetadata (future extension)
+# =============================================================================
+# Placeholder section for future integration in this pack.
+openmetadata:
+  enabled: false
