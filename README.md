@@ -80,6 +80,11 @@ This profile adds:
 - Marquez PostgreSQL deployed as a StatefulSet
 - Marquez API/Web PodDisruptionBudgets enabled
 
+Important: for in-cluster Marquez Postgres mode, set strong values for:
+
+- `marquez.postgresql.auth.password`
+- `marquez.postgresql.auth.postgresPassword`
+
 ## ArgoCD GitOps example
 
 An example ArgoCD `Application` is included at:
@@ -262,6 +267,12 @@ marquez:
     existingSecretName: marquez-external-db
     passwordSecretKey: password
 ```
+
+When using in-cluster Marquez Postgres (`marquez.externalDatabase.enabled=false`),
+you must explicitly set:
+
+- `marquez.postgresql.auth.password`
+- `marquez.postgresql.auth.postgresPassword`
 
 If you prefer chart-managed secret creation instead of `existingSecretName`:
 

@@ -357,9 +357,9 @@ marquez:
       pullPolicy: IfNotPresent
     auth:
       username: marquez
-      password: marquez
+      password: ""
       database: marquez
-      postgresPassword: postgres
+      postgresPassword: ""
     resources: {}
     persistence:
       enabled: true

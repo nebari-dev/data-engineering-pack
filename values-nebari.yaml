@@ -87,6 +87,13 @@ marquez:
     createSecret: false
     password: ""
   postgresql:
+    auth:
+      username: marquez
+      # Required for in-cluster Postgres mode.
+      password: ""
+      database: marquez
+      # Required for in-cluster Postgres mode.
+      postgresPassword: ""
     resources: {}
     persistence:
       enabled: true
