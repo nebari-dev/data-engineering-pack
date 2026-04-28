@@ -20,6 +20,9 @@ jobs:
           curl -sSL https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz | \
             sudo tar -xz -C /usr/local/bin kubeconform
 
+      - name: Add Helm repositories
+        run: helm repo add apache-airflow https://airflow.apache.org
+
       - name: Build main chart dependencies
         run: helm dependency build .
 

@@ -16,6 +16,7 @@ jobs:
     timeout-minutes: 45
     env:
       CLUSTER_NAME: pack-integration
+      NEBARI_OPERATOR_VERSION: v0.1.0-alpha.19
     steps:
       - name: Checkout software-pack-template
         uses: actions/checkout@v4
@@ -86,7 +87,7 @@ jobs:
       # ============================================================
       - name: Install nebari-operator
         run: |
-          kubectl apply -f https://github.com/nebari-dev/nebari-operator/releases/download/v0.1.0-alpha.5/install.yaml
+          kubectl apply -f "https://github.com/nebari-dev/nebari-operator/releases/download/${NEBARI_OPERATOR_VERSION}/install.yaml"
 
       - name: Wait for nebari-operator
         run: |
