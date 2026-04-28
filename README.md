@@ -136,16 +136,6 @@ marquez:
     passwordSecretKey: password
 ```
 
-### Validate Lineage In The Browser
-
-```bash
-./scripts/emit-openlineage-smoke.sh
-
-EXPECT_MARQUEZ_TEXT=nebari_pack_smoke \
-NEBARI_BASE_DOMAIN=<nebari-base-domain> \
-./scripts/validate-nebari-browser.cjs
-```
-
 ## More Documentation
 
 - [Deployment profiles](docs/deployment.md)
