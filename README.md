@@ -3,10 +3,9 @@
 A modular Nebari software pack for data-engineering platforms.
 
 The goal of this pack is to provide a Nebari-native deployment pattern for data
-pipeline tools, lineage services, authenticated user-facing endpoints, and
-production-ready operational defaults. The current chart ships with Airflow and
-Marquez integrations, but the pack is intentionally structured so components can
-be enabled, disabled, or extended over time.
+pipeline tools, lineage services, and production-ready operational defaults.
+The pack is modular: data-engineering components can be enabled, disabled, or
+extended over time.
 
 ## Current Components
 
@@ -15,7 +14,7 @@ The default profile can deploy:
 - a pipeline orchestration runtime and UI, currently Airflow
 - OpenLineage event emission from enabled pipeline tools
 - a lineage backend and UI, currently Marquez
-- NebariApp routes for user-facing endpoints
+- NebariApp routes and auth for enabled user-facing services
 - optional NetworkPolicies, GitOps profiles, and production-oriented values
 
 Components are controlled independently:
