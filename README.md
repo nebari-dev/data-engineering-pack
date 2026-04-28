@@ -1,109 +1,189 @@
 # nebari-data-engineering-pack
 
-A Nebari-focused Helm pack for **data engineering** workloads with:
+A Nebari-focused Helm pack for data engineering workloads:
 
-- Apache Airflow for orchestration
+- Apache Airflow for workflow orchestration
 - OpenLineage emission from Airflow
-- Marquez API + UI for lineage storage and exploration
-- NebariApp resources for Keycloak-backed auth at the gateway
-- GitOps-first DAG delivery via Airflow `dags.gitSync`
+- Marquez API and Web UI for lineage storage and exploration
+- NebariApp resources for Nebari gateway routing, TLS, Launchpad metadata, and Keycloak auth
+- GitSync-first DAG delivery for GitOps-style Airflow deployments
 
-## Why this pack
+## What Gets Deployed
 
-This pack is intended as a practical scaffold for Nebari deployments that need:
+With release name `data-eng`, the chart deploys the following stack.
 
-- Pipeline orchestration with auditability
-- Lineage visibility for compliance and incident analysis
-- Easy GitOps wiring for DAG repositories
-- A path to extend into additional tools (for example Argo Workflows, OpenMetadata)
+### Airflow
 
-## Quick start
+Airflow is deployed through the upstream Apache Airflow Helm chart dependency.
+The local/demo profile includes:
 
-```bash
-helm dependency update
+- API/UI Service and Deployment, usually `data-eng-api-server`
+- Scheduler, DAG processor, triggerer, workers, and Redis
+- Airflow metadata PostgreSQL unless disabled by production values
+- Migration and optional create-user jobs
+- ConfigMaps, Secrets, ServiceAccounts, RBAC, and optional PVCs from the Airflow chart
 
-helm install data-eng . \
-  --namespace data-eng \
-  --create-namespace \
-  --set global.nebari.baseDomain=your-nebari-base-domain.example.com \
-  --set airflow.defaultAirflowTag=3.2.1 \
-  --set airflow.dags.gitSync.enabled=true \
-  --set airflow.dags.gitSync.repo=https://github.com/YOUR-ORG/YOUR-AIRFLOW-DAGS.git \
-  --set airflow.dags.gitSync.branch=main \
-  --set airflow.dags.gitSync.subPath=dags
-```
+Production installs should use `values-production.yaml` to disable in-chart
+Airflow PostgreSQL, reference external database/broker secrets, and use a
+prebuilt Airflow image instead of runtime pip installs.
 
-By default this resolves hostnames to:
+### OpenLineage
 
-- `airflow.<global.nebari.baseDomain>`
-- `lineage.<global.nebari.baseDomain>`
+Airflow is configured to emit OpenLineage events with:
 
-You can still override either hostname explicitly with:
+- `airflow.openlineage.namespace`
+- `airflow.openlineage.transport.url`
+- `airflow.openlineage.transport.endpoint`
+
+By default, the transport URL points to the in-cluster Marquez API Service and
+the endpoint is `api/v1/lineage`. The chart fails rendering if the endpoint is
+accidentally included in both values.
+
+### Marquez
+
+The chart deploys:
+
+- Marquez API Deployment and Service
+- Marquez Web Deployment and Service
+- Marquez ConfigMap
+- Marquez database Secret or external database Secret reference
+- Optional in-cluster PostgreSQL StatefulSet and headless Service
+- ServiceAccounts for API, Web, and in-cluster PostgreSQL
+- Optional PodDisruptionBudgets and NetworkPolicies
+
+Production installs should use managed PostgreSQL through
+`marquez.externalDatabase` and set `marquez.postgresql.enabled=false`.
+
+### NebariApps
+
+When `nebariapp.enabled=true`, the chart creates two NebariApp resources:
+
+- `data-eng-nebari-data-engineering-pack-airflow`
+- `data-eng-nebari-data-engineering-pack-marquez`
+
+Default hostnames are derived from `global.nebari.baseDomain`:
+
+- `https://airflow.<global.nebari.baseDomain>/`
+- `https://lineage.<global.nebari.baseDomain>/`
+
+You can override either hostname with:
 
 - `nebariapp.airflow.hostname`
 - `nebariapp.marquez.hostname`
 
-## Nebari profile values
+The target namespace must be labeled `nebari.dev/managed=true` for
+nebari-operator to reconcile routing, TLS, auth, and Launchpad status.
 
-Use the included opinionated Nebari profile:
+## Quick Start
 
-```bash
-helm upgrade --install data-eng . \
-  --namespace data-eng \
-  --create-namespace \
-  -f values-nebari.yaml
-```
+Prerequisites:
 
-Then set `global.nebari.baseDomain` and DAG repo details for your environment.
-
-Note: the chart intentionally has no default `global.nebari.baseDomain`; install
-will fail fast until you set it, to avoid misleading landing links.
-
-The pack creates two NebariApp resources when `nebariapp.enabled=true`:
-
-- Airflow at `airflow.<global.nebari.baseDomain>`
-- Marquez at `lineage.<global.nebari.baseDomain>`
-
-The destination namespace must be labeled `nebari.dev/managed=true`; the ArgoCD
-example configures this through managed namespace metadata. The
-`nebari-integration.yaml` file declares required values for NIC/software-pack
-tooling.
-
-## Hardened profile (generic)
-
-For a reusable production-oriented baseline, layer `values-hardened.yaml`:
+- A Nebari/NIC cluster with nebari-operator, Envoy Gateway, cert-manager, and Keycloak
+- Helm and kubectl configured for the target cluster
+- A namespace labeled for Nebari management
+- A strong Marquez PostgreSQL password when using the default in-cluster Marquez database
 
 ```bash
+helm repo add apache-airflow https://airflow.apache.org
+helm dependency build .
+
+kubectl create namespace data-engineering --dry-run=client -o yaml | kubectl apply -f -
+kubectl label namespace data-engineering nebari.dev/managed=true --overwrite
+
 helm upgrade --install data-eng . \
-  --namespace data-eng \
-  --create-namespace \
+  --namespace data-engineering \
   -f values-nebari.yaml \
-  -f values-hardened.yaml
+  --set global.nebari.baseDomain=<nebari-base-domain> \
+  --set marquez.postgresql.auth.password=<marquez-password>
 ```
 
-This profile adds:
+Expected URLs:
 
-- predictable Airflow resources for core components
-- non-hook migration/user jobs (GitOps-friendly)
-- local-storage-compatible Airflow log settings
-- baseline Marquez API/Web resources + larger PostgreSQL storage
-- Marquez PostgreSQL deployed as a StatefulSet
-- Marquez API/Web PodDisruptionBudgets enabled
+- `https://airflow.<nebari-base-domain>/`
+- `https://lineage.<nebari-base-domain>/`
 
-Important: for in-cluster Marquez Postgres mode, set strong values for:
+`global.nebari.baseDomain` intentionally has no default. The chart fails fast
+without it so rendered NebariApp hostnames are never misleading.
 
-- `marquez.postgresql.auth.password`
+## Install Profiles
 
-## ArgoCD GitOps example
+### Nebari Demo
 
-An example ArgoCD `Application` is included at:
+Use `values-nebari.yaml` for a Nebari-friendly demo baseline:
 
-- `examples/argocd/application.yaml`
+```bash
+helm upgrade --install data-eng . \
+  --namespace data-engineering \
+  -f values-nebari.yaml \
+  --set global.nebari.baseDomain=<nebari-base-domain> \
+  --set marquez.postgresql.auth.password=<marquez-password>
+```
 
-For deterministic GitOps rendering, layer `values-gitops.yaml` after
-`values-nebari.yaml`. That profile references pre-existing secrets instead of
-letting Helm render random Airflow secret values. Create the referenced secrets
-with your cluster secret manager before syncing:
+This keeps Airflow DAG GitSync disabled until you provide a repository and uses
+in-cluster Marquez PostgreSQL by default.
+
+### Hardened Baseline
+
+Layer `values-hardened.yaml` for a production-oriented baseline that is still
+usable on generic Kubernetes storage:
+
+```bash
+helm upgrade --install data-eng . \
+  --namespace data-engineering \
+  -f values-nebari.yaml \
+  -f values-hardened.yaml \
+  --set global.nebari.baseDomain=<nebari-base-domain> \
+  --set marquez.postgresql.auth.password=<marquez-password>
+```
+
+This profile adds predictable Airflow resources, GitOps-friendly Airflow jobs,
+Marquez API/Web resources, a Marquez PostgreSQL StatefulSet, and Marquez
+PodDisruptionBudgets.
+
+### Production
+
+Layer `values-production.yaml` after `values-nebari.yaml` and replace the
+placeholder image and secret names before installing:
+
+```bash
+helm upgrade --install data-eng . \
+  --namespace data-engineering \
+  -f values-nebari.yaml \
+  -f values-production.yaml
+```
+
+Production Airflow should use a prebuilt image with OpenLineage and provider
+packages already installed, for example:
+
+```text
+ghcr.io/your-org/airflow-data-engineering:3.2.1-openlineage
+```
+
+That profile disables runtime pip installs, disables in-chart Airflow
+PostgreSQL, references stable Airflow Fernet/API/JWT/database/broker secrets,
+disables default admin creation, and enables Airflow app-native Keycloak SSO.
+
+### ArgoCD / GitOps
+
+Use `examples/argocd/application.yaml` as the starting point. For deterministic
+rendering, layer `values-gitops.yaml` or `values-production.yaml` and create the
+referenced secrets out-of-band with External Secrets, Sealed Secrets, SOPS, or
+your cluster secret manager.
+
+The ArgoCD example:
+
+- fixes `releaseName` to `data-eng`
+- labels the namespace with `nebari.dev/managed=true`
+- enables `ServerSideApply=true`
+
+Edit `repoURL`, `global.nebari.baseDomain`, DAG GitSync values, and secret names
+before applying:
+
+```bash
+kubectl apply -f examples/argocd/application.yaml
+```
+
+Common GitOps/production secrets:
 
 - `data-eng-airflow-fernet-key`
 - `data-eng-airflow-api-secret-key`
@@ -114,62 +194,41 @@ with your cluster secret manager before syncing:
 - `data-eng-airflow-redis`
 - `data-eng-marquez-db`
 
-Apply it with:
+Do not rely on Helm-generated random secrets for GitOps production installs.
 
-```bash
-kubectl apply -f examples/argocd/application.yaml
-```
+## DAG Delivery
 
-Edit `repoURL`, `global.nebari.baseDomain`, DAG git-sync values, and secret
-names before applying.
-
-## Production Airflow profile
-
-For production Airflow, layer `values-production.yaml` after the Nebari profile
-and replace the placeholder image and secret names:
-
-```bash
-helm upgrade --install data-eng . \
-  --namespace data-eng \
-  -f values-nebari.yaml \
-  -f values-production.yaml
-```
-
-That profile disables runtime pip installs, disables in-chart Airflow Postgres,
-requires stable Airflow Fernet/API/JWT/database/broker secrets, disables default
-admin creation, and expects a prebuilt Airflow image such as:
-
-```text
-ghcr.io/your-org/airflow-data-engineering:3.2.1-openlineage
-```
-
-Build that image with `apache-airflow-providers-openlineage` and any required
-provider packages already installed. Keep `_PIP_ADDITIONAL_REQUIREMENTS` for
-local demos only by leaving `airflow.pipPackages.installAtRuntime=true`.
-
-## GitSync-first defaults
-
-Git sync is configured but disabled by default in `values.yaml`:
+GitSync is configured but disabled by default:
 
 - `airflow.dags.gitSync.enabled=false`
 - `airflow.dags.gitSync.repo`
 - `airflow.dags.gitSync.branch`
 - `airflow.dags.gitSync.subPath`
 
-Enable it by setting:
+Enable it with:
 
-- `airflow.dags.gitSync.enabled=true`
-- `airflow.dags.gitSync.repo=<your-dag-repo>`
+```yaml
+airflow:
+  dags:
+    gitSync:
+      enabled: true
+      repo: https://github.com/YOUR-ORG/YOUR-AIRFLOW-DAGS.git
+      branch: main
+      subPath: dags
+```
 
-For private DAG repos, set:
+For private HTTPS repos:
 
-- `airflow.dags.gitSync.credentialsSecret` for HTTPS username/password
-- `airflow.dags.gitSync.sshKeySecret` for SSH key access
-- `airflow.dags.gitSync.knownHosts` when using SSH
-- convention: create a secret in the same namespace and set one of those values
-  to its name (for example `airflow-git-https-secret`)
-
-HTTPS private repo example:
+```yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: airflow-git-https-secret
+type: Opaque
+stringData:
+  GITSYNC_USERNAME: <username>
+  GITSYNC_PASSWORD: <token>
+```
 
 ```yaml
 airflow:
@@ -180,7 +239,20 @@ airflow:
       credentialsSecret: airflow-git-https-secret
 ```
 
-SSH private repo example:
+For private SSH repos:
+
+```yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: airflow-git-ssh-secret
+type: Opaque
+stringData:
+  gitSshKey: |
+    -----BEGIN OPENSSH PRIVATE KEY-----
+    ...
+    -----END OPENSSH PRIVATE KEY-----
+```
 
 ```yaml
 airflow:
@@ -193,112 +265,22 @@ airflow:
         github.com ssh-ed25519 <host-key>
 ```
 
-`PYTHONPATH` is intentionally not set by default. If your DAG repository relies on
-custom local modules, configure `airflow.extraEnv` explicitly for your environment.
+`PYTHONPATH` is intentionally not set by default. If your DAG repository relies
+on custom local modules, configure `airflow.extraEnv` explicitly.
 
-This pack uses Airflow Helm chart patterns for both pip-based dependency installs
-and DAG Git sync:
+## Airflow Configuration
 
-- pip requirements via `_PIP_ADDITIONAL_REQUIREMENTS`:
-  https://airflow.apache.org/docs/helm-chart/stable/production-guide.html#installing-additional-requirements
-- GitSync DAG delivery:
-  https://airflow.apache.org/docs/helm-chart/stable/manage-dag-files.html#using-git-sync
+### Runtime Packages
 
-## Keycloak integration
+Runtime pip installs are useful for demos and local exploration only. Production
+installs should set `airflow.pipPackages.installAtRuntime=false` and build a
+custom image.
 
-The pack uses NebariApp auth blocks for gateway-level Keycloak integration on both endpoints:
+Optional dependency profiles are available:
 
-- `nebariapp.airflow.auth`
-- `nebariapp.marquez.auth`
-
-Defaults:
-
-- `provider: keycloak`
-- `provisionClient: true`
-- `redirectURI: /oauth2/callback`
-
-Airflow app-level auth is also wired for Keycloak SSO (FAB OAuth) when the
-pack is configured with a dedicated Airflow web OIDC client secret.
-This enables role-based authorization inside Airflow using Keycloak groups.
-Gateway-only auth protects the route, but Airflow still needs app-native auth
-for Airflow RBAC, API authorization, and user/session state. Use
-`airflow.keycloakWebSSO.enabled=true` for production Airflow.
-
-Enable it with:
-
-```yaml
-airflow:
-  keycloakWebSSO:
-    enabled: true
-    oidcClientSecretName: your-airflow-web-oidc-secret
-    defaultRole: Viewer
-```
-
-The secret must contain:
-
-- `client-id`
-- `client-secret`
-- `issuer-url`
-
-Important: this must be a Keycloak client whose redirect URI includes
-`https://<airflow-host>/auth/oauth-authorized/keycloak`.
-
-## Airflow operations
-
-Production installs should use remote task logs rather than local log PVCs.
-Set Airflow logging config and provide the referenced Airflow connection through
-`airflow.connections` or an existing secret:
-
-```yaml
-airflow:
-  config:
-    logging:
-      remote_logging: "True"
-      remote_base_log_folder: s3://your-airflow-logs/prefix
-      remote_log_conn_id: aws_default
-```
-
-Metrics are enabled through the upstream chart's StatsD exporter. Keep
-`airflow.statsd.enabled=true`, scrape the `statsd` service, and alert on
-scheduler heartbeat, failed DAG runs, queued/running task saturation, and
-metadata DB connectivity.
-
-## OpenLineage (General)
-
-OpenLineage is treated in this pack as a lineage **standard interface** for the
-platform, independent of any specific service implementation.
-
-This keeps the lineage contract stable while allowing different emitters and
-different lineage backends to be swapped in over time.
-
-Extension direction:
-
-- add more OpenLineage-enabled emitters (for example Spark/dbt jobs)
-- route events to alternate or additional lineage backends
-- keep governance/audit workflows centered on OpenLineage metadata semantics
-
-## OpenLineage Wiring
-
-Current wiring in this pack provides:
-
-- default OpenLineage emission enabled
-- a first-class lineage namespace value
-- configurable transport destination settings
-
-```mermaid
-flowchart LR
-  A[Pipeline Runtime / Emitter] -->|OpenLineage Events| B[OpenLineage Transport]
-  B --> C[Lineage Backend]
-  C --> D[Lineage UI / API]
-  C --> E[Audit and Governance Workflows]
-```
-
-## Provider Profiles
-
-Optional pip dependency bundles are available:
-
-- `airflow.pipPackages.enabledProfiles`
-- built-in profiles: `trino-iceberg`, `azure-blob`, `pandas`
+- `trino-iceberg`
+- `azure-blob`
+- `pandas`
 
 Example:
 
@@ -310,15 +292,10 @@ airflow:
       - azure-blob
 ```
 
-## Connection Bootstrap
+### Connections
 
-You can bootstrap Airflow connections via secret-backed `AIRFLOW_CONN_*` env vars:
-
-- enable with `airflow.connections.enabled=true`
-- create from values with `airflow.connections.createSecret=true`
-- or reuse `airflow.connections.existingSecretName`
-
-Example:
+Airflow connections can be bootstrapped from `AIRFLOW_CONN_*` environment
+variables through a Secret:
 
 ```yaml
 airflow:
@@ -328,6 +305,198 @@ airflow:
     entries:
       trino_default: trino://user:pass@trino-coordinator.trino:8080/iceberg
       azure_blob_connection: wasbs://account:key@container
+```
+
+For production, prefer `airflow.connections.existingSecretName`.
+
+### Remote Logs
+
+Production installs should use remote task logs rather than local log PVCs:
+
+```yaml
+airflow:
+  config:
+    logging:
+      remote_logging: "True"
+      remote_base_log_folder: s3://your-airflow-logs/prefix
+      remote_log_conn_id: aws_default
+```
+
+Provide the referenced Airflow connection through `airflow.connections` or an
+existing secret.
+
+### Metrics
+
+Metrics are enabled through the upstream chart's StatsD exporter. Keep
+`airflow.statsd.enabled=true`, scrape the StatsD service, and alert on scheduler
+heartbeat, failed DAG runs, queued/running task saturation, and metadata database
+connectivity.
+
+## OpenLineage And Marquez
+
+OpenLineage is the lineage contract for this pack. Airflow emits events and
+Marquez stores and visualizes them.
+
+For a quick lineage smoke test after install:
+
+```bash
+./scripts/emit-openlineage-smoke.sh
+```
+
+Then validate that the browser UI includes the emitted job:
+
+```bash
+EXPECT_MARQUEZ_TEXT=nebari_pack_smoke \
+NEBARI_BASE_DOMAIN=<nebari-base-domain> \
+./scripts/validate-nebari-browser.cjs
+```
+
+For a DAG-based test, copy
+`examples/airflow-dags/openlineage_smoke.py` into your configured DAG repository
+and trigger `openlineage_smoke` in Airflow.
+
+## Marquez Database
+
+By default, this pack deploys in-cluster PostgreSQL for Marquez. This is suitable
+for demos, local installs, and small-team evaluation. Production installs should
+use a managed/external PostgreSQL database:
+
+```yaml
+marquez:
+  postgresql:
+    enabled: false
+  externalDatabase:
+    enabled: true
+    host: postgres.example.com
+    port: 5432
+    database: marquez
+    username: marquez
+    sslMode: require
+    existingSecretName: marquez-external-db
+    passwordSecretKey: password
+```
+
+When using the in-cluster database, explicitly set:
+
+- `marquez.postgresql.auth.password`
+
+Marquez migrations run at API startup by default through
+`marquez.api.migrateOnStartup=true`. For production change windows, set it to
+`false`, take a database backup, and run migrations as a controlled release step
+before rolling the API deployment.
+
+Retention can be enabled with `marquez.dbRetention.enabled=true` and tuned with:
+
+- `marquez.dbRetention.frequencyMins`
+- `marquez.dbRetention.numberOfRowsPerBatch`
+- `marquez.dbRetention.retentionDays`
+
+## NebariApp And Auth
+
+The chart uses NebariApp resources for Airflow and Marquez. For each enabled app,
+nebari-operator reconciles the backend route and, when auth is enabled, the
+Keycloak/Envoy Gateway auth glue.
+
+Important values:
+
+- `nebariapp.enabled`
+- `nebariapp.airflow.enabled`
+- `nebariapp.airflow.hostname`
+- `nebariapp.airflow.auth`
+- `nebariapp.marquez.enabled`
+- `nebariapp.marquez.hostname`
+- `nebariapp.marquez.auth`
+
+Defaults:
+
+- `provider: keycloak`
+- `provisionClient: true`
+- `enforceAtGateway: true`
+- `redirectURI: /oauth2/callback`
+- scopes: `openid`, `profile`, `email`, `groups`
+
+When `provisionClient=true`, nebari-operator creates a Keycloak client and a
+Secret named `<nebariapp-name>-oidc-client` with:
+
+- `client-id`
+- `client-secret`
+- `issuer-url` when available
+
+When `enforceAtGateway=true`, Envoy Gateway enforces login before traffic reaches
+the backend Service.
+
+### Airflow Keycloak SSO
+
+Gateway auth protects the Airflow route, but Airflow still needs app-native auth
+for Airflow RBAC, API authorization, and user/session state. Enable Airflow's
+FAB OAuth integration with:
+
+```yaml
+airflow:
+  keycloakWebSSO:
+    enabled: true
+    oidcClientSecretName: data-eng-airflow-web-oidc-client
+    defaultRole: Viewer
+```
+
+The secret must contain:
+
+- `client-id`
+- `client-secret`
+- `issuer-url`
+
+The Keycloak client redirect URI must include:
+
+```text
+https://<airflow-host>/auth/oauth-authorized/keycloak
+```
+
+### App-Native OAuth
+
+Some applications need their own OAuth integration for RBAC. In those cases, use
+the operator-created OIDC Secret as input to the app and decide whether gateway
+enforcement should also stay enabled.
+
+Gateway-only auth:
+
+```yaml
+auth:
+  enabled: true
+  provider: keycloak
+  provisionClient: true
+  enforceAtGateway: true
+```
+
+App-native auth without gateway enforcement:
+
+```yaml
+auth:
+  enabled: true
+  provider: keycloak
+  provisionClient: true
+  enforceAtGateway: false
+```
+
+Typical environment wiring:
+
+```yaml
+extraEnvRaw:
+  - name: OAUTH_CLIENT_ID
+    valueFrom:
+      secretKeyRef:
+        name: <nebariapp-name>-oidc-client
+        key: client-id
+  - name: OAUTH_CLIENT_SECRET
+    valueFrom:
+      secretKeyRef:
+        name: <nebariapp-name>-oidc-client
+        key: client-secret
+  - name: OAUTH_ISSUER_URL
+    valueFrom:
+      secretKeyRef:
+        name: <nebariapp-name>-oidc-client
+        key: issuer-url
+        optional: true
 ```
 
 ## Network Policies
@@ -341,121 +510,118 @@ Optional ingress `NetworkPolicy` resources are included for:
 
 Enable with:
 
-- `networkPolicy.enabled=true`
-- `networkPolicy.allowedNamespaces=[...]` for cross-namespace access
-
-## External Marquez Database
-
-By default, this pack deploys an in-cluster PostgreSQL for Marquez for demos,
-local installs, and small-team evaluation. Production installs should use a
-managed/external Postgres and set `marquez.postgresql.enabled=false`:
-
 ```yaml
-marquez:
-  postgresql:
-    enabled: false
-  externalDatabase:
-    enabled: true
-    host: postgres.example.com
-    port: 5432
-    database: marquez
-    username: marquez
-    sslMode: require
-    existingSecretName: marquez-external-db
-    passwordSecretKey: password
+networkPolicy:
+  enabled: true
+  allowedNamespaces:
+    - data-engineering
 ```
 
-When using in-cluster Marquez Postgres (`marquez.externalDatabase.enabled=false`),
-you must explicitly set:
+## Troubleshooting
 
-- `marquez.postgresql.auth.password`
+### Namespace Is Not Managed By Nebari
 
-Marquez migrations run at API startup by default through
-`marquez.api.migrateOnStartup=true`. For production change windows, set it to
-`false`, take a database backup, and run the migration as a controlled release
-step before rolling the API deployment.
+Symptom: NebariApps do not become Ready, or status mentions
+`NamespaceNotOptedIn`.
 
-Retention can be enabled with `marquez.dbRetention.enabled=true` and tuned with:
+Fix:
 
-- `marquez.dbRetention.frequencyMins`
-- `marquez.dbRetention.numberOfRowsPerBatch`
-- `marquez.dbRetention.retentionDays`
-
-If you prefer chart-managed secret creation instead of `existingSecretName`:
-
-```yaml
-marquez:
-  externalDatabase:
-    enabled: true
-    createSecret: true
-    passwordSecretKey: password
-    password: "<db-password>"
+```bash
+kubectl label namespace data-engineering nebari.dev/managed=true --overwrite
 ```
 
-## Managed Postgres for Airflow + Marquez
+### NebariApp Is Not Ready
 
-You can run both components against managed/external Postgres databases.
+Check conditions:
 
-Example values:
-
-```yaml
-airflow:
-  postgresql:
-    enabled: false
-  data:
-    metadataSecretName: airflow-metadata-db
-    resultBackendSecretName: airflow-result-backend-db
-
-marquez:
-  postgresql:
-    enabled: false
-  externalDatabase:
-    enabled: true
-    host: postgres.example.com
-    port: 5432
-    database: marquez
-    username: marquez
-    sslMode: require
-    existingSecretName: marquez-external-db
-    passwordSecretKey: password
+```bash
+kubectl -n data-engineering get nebariapp data-eng-nebari-data-engineering-pack-airflow -o yaml
+kubectl -n data-engineering get nebariapp data-eng-nebari-data-engineering-pack-marquez -o yaml
 ```
 
-Secret examples:
+Common causes:
 
-```yaml
-apiVersion: v1
-kind: Secret
-metadata:
-  name: airflow-metadata-db
-type: Opaque
-stringData:
-  connection: postgresql+psycopg2://airflow:<password>@postgres.example.com:5432/airflow
----
-apiVersion: v1
-kind: Secret
-metadata:
-  name: airflow-result-backend-db
-type: Opaque
-stringData:
-  connection: db+postgresql://airflow:<password>@postgres.example.com:5432/airflow
----
-apiVersion: v1
-kind: Secret
-metadata:
-  name: marquez-external-db
-type: Opaque
-stringData:
-  password: "<db-password>"
+- backend Service name or port does not exist
+- namespace is not labeled
+- Gateway, TLS, or Keycloak dependencies are not healthy
+- referenced auth or database secrets are missing
+
+### Airflow Login Loop
+
+Gateway login and Airflow app-native login are separate. Browser validation may
+need to complete both:
+
+1. Nebari/Keycloak login for the route
+2. Airflow `Sign In with keycloak` for Airflow RBAC
+
+For production, enable `airflow.keycloakWebSSO.enabled=true` and use a Keycloak
+client whose redirect URI includes:
+
+```text
+https://<airflow-host>/auth/oauth-authorized/keycloak
 ```
 
-## Main files
+### GitSync Failures
 
-- `Chart.yaml` - chart metadata + Airflow dependency
-- `values.yaml` - NebariApp + Airflow + Marquez defaults
-- `templates/` - Marquez stack and NebariApp resources
-- `docs/what-gets-deployed.md` - resource inventory
-- `docs/deployment-recipes.md` - install profiles and examples
-- `docs/troubleshooting.md` - operational troubleshooting
+Check the scheduler, worker, triggerer, and DAG processor pods:
+
+```bash
+kubectl -n data-engineering logs deploy/data-eng-scheduler -c git-sync
+kubectl -n data-engineering describe pod -l release=data-eng,tier=airflow
+```
+
+Common causes:
+
+- `airflow.dags.gitSync.enabled=true` without `repo`
+- private HTTPS repo without `credentialsSecret`
+- SSH repo without `sshKeySecret`
+- SSH repo without `knownHosts`
+- wrong `subPath`
+
+### Marquez Migration Failures
+
+Check the API pod:
+
+```bash
+kubectl -n data-engineering logs deploy/data-eng-nebari-data-engineering-pack-marquez
+```
+
+For production change windows, set `marquez.api.migrateOnStartup=false`, back up
+the database, run migrations as a controlled release step, then roll the API.
+
+### No Lineage Events Visible
+
+Check:
+
+- Airflow image contains `apache-airflow-providers-openlineage`
+- `airflow.openlineage.transport.url` is the Marquez API base URL only
+- `airflow.openlineage.transport.endpoint` is `api/v1/lineage`
+- the Airflow task actually emits OpenLineage events
+- Marquez API is reachable from Airflow pods
+
+Use the bundled smoke emitter to isolate Marquez/API connectivity from Airflow
+DAG scheduling:
+
+```bash
+./scripts/emit-openlineage-smoke.sh
+```
+
+### ArgoCD OutOfSync From Random Secrets
+
+Use `values-gitops.yaml` or `values-production.yaml` and reference existing
+secrets for Airflow Fernet/API/JWT/database/broker values.
+
+## Main Files
+
+- `Chart.yaml` - chart metadata and Airflow dependency
+- `values.yaml` - default Airflow, Marquez, OpenLineage, and NebariApp values
+- `values-nebari.yaml` - Nebari demo profile
+- `values-hardened.yaml` - hardened generic baseline
+- `values-gitops.yaml` - deterministic GitOps profile
+- `values-production.yaml` - production-oriented external-service profile
+- `templates/` - Marquez stack, NebariApp resources, secrets, policies, and helpers
+- `examples/` - ArgoCD, sample Airflow DAGs, and software-pack examples
+- `scripts/` - browser validation and OpenLineage smoke-test helpers
 
 ## Notes
 
