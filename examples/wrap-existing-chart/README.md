@@ -102,7 +102,7 @@ helm dependency update ./chart/
 helm install test-podinfo ./chart/
 
 # Access via port-forward
-kubectl port-forward svc/test-podinfo-podinfo 9898:9898
+kubectl port-forward svc/test-podinfo 9898:9898
 # Open http://localhost:9898
 ```
 

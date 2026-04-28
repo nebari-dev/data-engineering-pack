@@ -15,7 +15,7 @@ Check the NebariApp status:
 
 NebariApp is DISABLED. To access Podinfo locally:
 
-  kubectl port-forward svc/{{ .Release.Name }}-podinfo 9898:9898 -n {{ .Release.Namespace }}
+  kubectl port-forward svc/{{ include "my-pack.podinfo-service-name" . }} 9898:9898 -n {{ .Release.Namespace }}
 
 Then open http://localhost:9898 in your browser.
 

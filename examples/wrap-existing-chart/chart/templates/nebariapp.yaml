@@ -19,7 +19,7 @@ metadata:
 spec:
   hostname: {{ required "nebariapp.hostname is required when nebariapp.enabled is true" .Values.nebariapp.hostname }}
   service:
-    # Point to the upstream chart's service. For podinfo, this is <release>-podinfo.
+    # Point to the upstream chart's service.
     name: {{ .Values.nebariapp.service.name | default (include "my-pack.podinfo-service-name" .) }}
     port: {{ .Values.nebariapp.service.port | default 9898 }}
   {{- with .Values.nebariapp.routing }}

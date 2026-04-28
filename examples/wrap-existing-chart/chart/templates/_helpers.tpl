@@ -51,8 +51,17 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
 {{/*
-Podinfo service name - the upstream chart creates a service named <release>-podinfo.
+Podinfo service name - mirrors the upstream chart's fullname helper.
 */}}
 {{- define "my-pack.podinfo-service-name" -}}
-{{- printf "%s-podinfo" .Release.Name }}
+{{- if .Values.podinfo.fullnameOverride }}
+{{- .Values.podinfo.fullnameOverride | trunc 63 | trimSuffix "-" }}
+{{- else }}
+{{- $name := default "podinfo" .Values.podinfo.nameOverride }}
+{{- if contains $name .Release.Name }}
+{{- .Release.Name | trunc 63 | trimSuffix "-" }}
+{{- else }}
+{{- printf "%s-%s" .Release.Name $name | trunc 63 | trimSuffix "-" }}
+{{- end }}
+{{- end }}
 {{- end }}

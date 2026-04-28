@@ -10,7 +10,7 @@ nebariapp:
   enabled: false
   # hostname: my-pack.nebari.example.com  # Required when enabled
   service:
-    name: ""   # Defaults to <release>-podinfo (the upstream service name)
+    name: ""   # Defaults to the upstream podinfo service name
     port: 9898
   auth:
     enabled: false
