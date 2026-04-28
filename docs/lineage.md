@@ -1,0 +1,92 @@
+# OpenLineage And Marquez
+
+OpenLineage is the lineage contract for this pack. Airflow is the current
+emitter, and Marquez is the current bundled lineage backend. Both can evolve
+independently as additional emitters or backends are added.
+
+## OpenLineage Settings
+
+Airflow is configured with:
+
+- `airflow.openlineage.namespace`
+- `airflow.openlineage.transport.url`
+- `airflow.openlineage.transport.endpoint`
+
+By default, the transport URL points to the in-cluster Marquez API Service and
+the endpoint is `api/v1/lineage`. The chart fails rendering if the endpoint is
+accidentally included in both values.
+
+If Marquez is disabled but Airflow remains enabled, point Airflow at an external
+OpenLineage backend or disable OpenLineage in Airflow config:
+
+```yaml
+airflow:
+  config:
+    openlineage:
+      disabled: "True"
+```
+
+## Marquez
+
+Marquez can be disabled with:
+
+```yaml
+marquez:
+  enabled: false
+nebariapp:
+  marquez:
+    enabled: false
+```
+
+The default profile deploys Marquez API, Marquez Web, and an in-cluster
+PostgreSQL database. Production installs should use managed PostgreSQL:
+
+```yaml
+marquez:
+  postgresql:
+    enabled: false
+  externalDatabase:
+    enabled: true
+    host: postgres.example.com
+    port: 5432
+    database: marquez
+    username: marquez
+    sslMode: require
+    existingSecretName: marquez-external-db
+    passwordSecretKey: password
+```
+
+When using the in-cluster database, explicitly set:
+
+- `marquez.postgresql.auth.password`
+
+Marquez migrations run at API startup by default through
+`marquez.api.migrateOnStartup=true`. For production change windows, set it to
+`false`, take a database backup, and run migrations as a controlled release step
+before rolling the API deployment.
+
+Retention can be enabled with `marquez.dbRetention.enabled=true` and tuned with:
+
+- `marquez.dbRetention.frequencyMins`
+- `marquez.dbRetention.numberOfRowsPerBatch`
+- `marquez.dbRetention.retentionDays`
+
+## Smoke Test
+
+After install, emit a deterministic OpenLineage event:
+
+```bash
+./scripts/emit-openlineage-smoke.sh
+```
+
+Then validate that the browser UI includes the emitted job:
+
+```bash
+EXPECT_MARQUEZ_TEXT=nebari_pack_smoke \
+NEBARI_BASE_DOMAIN=<nebari-base-domain> \
+./scripts/validate-nebari-browser.cjs
+```
+
+For a DAG-based test, copy
+`examples/airflow-dags/openlineage_smoke.py` into your configured DAG repository
+and trigger `openlineage_smoke` in Airflow.

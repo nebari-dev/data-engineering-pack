@@ -169,7 +169,7 @@ chart's volume support.
 ### App-native OAuth for RBAC
 
 If your wrapped application needs role-based access control (not just
-"authenticated or not"), see the [App-Native OAuth](../../README.md#app-native-oauth)
+"authenticated or not"), see the [App-Native OAuth](../../docs/auth-flow.md#app-native-oauth)
 section for how to wire operator-provisioned Keycloak credentials into your app.
 
 See the [main README](../../README.md) for the full customization guide.

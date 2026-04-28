@@ -199,6 +199,9 @@
       "type": "object",
       "additionalProperties": true,
       "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
         "service": {
           "type": "object",
           "additionalProperties": true,
@@ -220,6 +223,9 @@
         {
           "if": {
             "properties": {
+              "enabled": {
+                "const": true
+              },
               "externalDatabase": {
                 "properties": {
                   "enabled": {
@@ -228,7 +234,8 @@
                 },
                 "required": ["enabled"]
               }
-            }
+            },
+            "required": ["enabled", "externalDatabase"]
           },
           "then": {
             "properties": {
@@ -273,8 +280,34 @@
                 ]
               }
             }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "enabled": {
+                "const": true
+              },
+              "externalDatabase": {
+                "properties": {
+                  "enabled": {
+                    "const": false
+                  }
+                },
+                "required": ["enabled"]
+              },
+              "postgresql": {
+                "properties": {
+                  "enabled": {
+                    "const": true
+                  }
+                },
+                "required": ["enabled"]
+              }
+            },
+            "required": ["enabled", "externalDatabase", "postgresql"]
           },
-          "else": {
+          "then": {
             "properties": {
               "postgresql": {
                 "properties": {
