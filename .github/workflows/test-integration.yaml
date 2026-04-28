@@ -214,7 +214,7 @@ jobs:
 
       - name: "Verify wrap-existing-chart NebariApp"
         run: |
-          kubectl wait --for=condition=ready pod -l app.kubernetes.io/instance=test-podinfo --timeout=120s
+          kubectl wait --for=condition=available deployment/test-podinfo --timeout=120s
           kubectl wait --for=condition=Ready nebariapp/test-podinfo-my-pack --timeout=120s
           kubectl get httproute -l app.kubernetes.io/managed-by=nebari-operator
           echo "wrap-existing-chart: NebariApp Ready"
