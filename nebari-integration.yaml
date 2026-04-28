@@ -1,0 +1,5 @@
+required_values:
+  - path: global.nebari.baseDomain
+    description: Nebari base domain used to derive Airflow and Marquez hostnames.
+  - path: marquez.postgresql.auth.password
+    description: Required when using the default in-cluster Marquez PostgreSQL profile.

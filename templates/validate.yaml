@@ -1,0 +1,11 @@
+{{- /*
+Validation-only template. It intentionally renders no Kubernetes object and is
+used to fail fast when value combinations would produce misleading manifests.
+*/ -}}
+{{- $ol := .Values.airflow.openlineage | default dict -}}
+{{- $transport := $ol.transport | default dict -}}
+{{- $url := $transport.url | default "" -}}
+{{- $endpoint := $transport.endpoint | default "" | trimPrefix "/" -}}
+{{- if and $url $endpoint (contains $endpoint $url) -}}
+{{- fail (printf "airflow.openlineage.transport.url must be the Marquez API base URL only; remove %q and keep airflow.openlineage.transport.endpoint=%q" $endpoint $endpoint) -}}
+{{- end -}}

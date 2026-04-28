@@ -1,0 +1,46 @@
+# GitOps profile for deterministic ArgoCD/Flux rendering.
+#
+# This profile intentionally references pre-existing Kubernetes Secrets instead
+# of allowing the Airflow subchart to generate random values during render.
+# Create these secrets out-of-band with External Secrets, Sealed Secrets, SOPS,
+# or your cluster secret manager before syncing this chart.
+
+global:
+  nebari:
+    baseDomain: nebari.example.com
+
+airflow:
+  fernetKeySecretName: data-eng-airflow-fernet-key
+  apiSecretKeySecretName: data-eng-airflow-api-secret-key
+  jwtSecretName: data-eng-airflow-jwt-secret
+
+  data:
+    metadataSecretName: data-eng-airflow-metadata
+    resultBackendSecretName: data-eng-airflow-result-backend
+    brokerUrlSecretName: data-eng-airflow-broker-url
+
+  postgresql:
+    enabled: false
+
+  redis:
+    enabled: true
+    passwordSecretName: data-eng-airflow-redis
+
+  createUserJob:
+    useHelmHooks: false
+  migrateDatabaseJob:
+    useHelmHooks: false
+
+marquez:
+  externalDatabase:
+    enabled: true
+    host: marquez-postgres.example.internal
+    port: 5432
+    database: marquez
+    username: marquez
+    sslMode: require
+    existingSecretName: data-eng-marquez-db
+    passwordSecretKey: password
+    createSecret: false
+  postgresql:
+    enabled: false

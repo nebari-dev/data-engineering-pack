@@ -1,0 +1,94 @@
+# Production Airflow profile.
+#
+# This profile is renderable and GitOps-friendly, but it intentionally assumes
+# you provide the referenced images and secrets before installing.
+
+global:
+  nebari:
+    baseDomain: nebari.example.com
+
+airflow:
+  airflowVersion: "3.2.1"
+  defaultAirflowRepository: ghcr.io/your-org/airflow-data-engineering
+  defaultAirflowTag: "3.2.1-openlineage"
+  images:
+    airflow:
+      repository: ghcr.io/your-org/airflow-data-engineering
+      tag: "3.2.1-openlineage"
+      pullPolicy: IfNotPresent
+    useDefaultImageForMigration: true
+
+  pipPackages:
+    installAtRuntime: false
+
+  fernetKeySecretName: data-eng-airflow-fernet-key
+  apiSecretKeySecretName: data-eng-airflow-api-secret-key
+  jwtSecretName: data-eng-airflow-jwt-secret
+
+  postgresql:
+    enabled: false
+  data:
+    metadataSecretName: data-eng-airflow-metadata
+    resultBackendSecretName: data-eng-airflow-result-backend
+    brokerUrlSecretName: data-eng-airflow-broker-url
+
+  redis:
+    enabled: false
+
+  createUserJob:
+    enabled: false
+    useHelmHooks: false
+  migrateDatabaseJob:
+    useHelmHooks: false
+
+  keycloakWebSSO:
+    enabled: true
+    oidcClientSecretName: data-eng-airflow-web-oidc-client
+    defaultRole: Viewer
+
+  config:
+    core:
+      load_examples: "False"
+    logging:
+      # Set to True only after defining remote_base_log_folder and a matching
+      # Airflow connection, usually injected through airflow.connections.
+      remote_logging: "False"
+
+marquez:
+  api:
+    replicaCount: 2
+    migrateOnStartup: false
+    pdb:
+      enabled: true
+      maxUnavailable: 1
+    topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector:
+          matchLabels:
+            app.kubernetes.io/component: marquez
+  web:
+    replicaCount: 2
+    pdb:
+      enabled: true
+      maxUnavailable: 1
+    topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector:
+          matchLabels:
+            app.kubernetes.io/component: marquez-web
+  externalDatabase:
+    enabled: true
+    host: marquez-postgres.example.internal
+    port: 5432
+    database: marquez
+    username: marquez
+    sslMode: require
+    existingSecretName: data-eng-marquez-db
+    passwordSecretKey: password
+    createSecret: false
+  postgresql:
+    enabled: false

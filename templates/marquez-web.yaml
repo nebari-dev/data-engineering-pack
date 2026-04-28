@@ -18,10 +18,27 @@ spec:
         {{- include "nebari-data-engineering-pack.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: marquez-web
     spec:
+      serviceAccountName: {{ include "nebari-data-engineering-pack.marquezWebServiceAccountName" . }}
+      {{- with .Values.marquez.web.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.marquez.web.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.marquez.web.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: marquez-web
           image: "{{ .Values.marquez.web.image.repository }}:{{ .Values.marquez.web.image.tag }}"
           imagePullPolicy: {{ .Values.marquez.web.image.pullPolicy }}
+          {{- with .Values.marquez.web.containerSecurityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           ports:
             - name: http
               containerPort: {{ .Values.marquez.web.port }}

@@ -20,6 +20,45 @@ jobs:
           curl -sSL https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz | \
             sudo tar -xz -C /usr/local/bin kubeconform
 
+      - name: Build main chart dependencies
+        run: helm dependency build .
+
+      - name: Lint main chart
+        run: |
+          helm lint . \
+            --set global.nebari.baseDomain=nebari.example.com \
+            --set marquez.postgresql.auth.password=test-password
+
+      - name: Render main chart profiles
+        run: |
+          set -euo pipefail
+
+          render_and_validate() {
+            name="$1"
+            shift
+            helm template "$name" . "$@" > "/tmp/${name}.yaml"
+            kubeconform -strict -ignore-missing-schemas "/tmp/${name}.yaml"
+          }
+
+          common_args="--set global.nebari.baseDomain=nebari.example.com --set marquez.postgresql.auth.password=test-password"
+
+          render_and_validate data-eng-nebari -f values-nebari.yaml ${common_args}
+          render_and_validate data-eng-hardened -f values-nebari.yaml -f values-hardened.yaml ${common_args}
+          render_and_validate data-eng-gitops -f values-nebari.yaml -f values-gitops.yaml
+          render_and_validate data-eng-production -f values-nebari.yaml -f values-production.yaml
+          render_and_validate data-eng-gitsync -f values-nebari.yaml ${common_args} \
+            --set airflow.dags.gitSync.enabled=true \
+            --set airflow.dags.gitSync.repo=https://github.com/example/dags.git
+          render_and_validate data-eng-keycloak -f values-nebari.yaml ${common_args} \
+            --set airflow.keycloakWebSSO.enabled=true \
+            --set airflow.keycloakWebSSO.oidcClientSecretName=data-eng-airflow-web-oidc-client
+
+      - name: Verify GitOps render determinism
+        run: |
+          helm template data-eng . -f values-nebari.yaml -f values-gitops.yaml > /tmp/gitops-a.yaml
+          helm template data-eng . -f values-nebari.yaml -f values-gitops.yaml > /tmp/gitops-b.yaml
+          diff -u /tmp/gitops-a.yaml /tmp/gitops-b.yaml
+
       # Vanilla YAML example
       - name: Validate vanilla-yaml manifests
         run: |

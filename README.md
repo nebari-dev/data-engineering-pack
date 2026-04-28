@@ -59,6 +59,16 @@ Then set `global.nebari.baseDomain` and DAG repo details for your environment.
 Note: the chart intentionally has no default `global.nebari.baseDomain`; install
 will fail fast until you set it, to avoid misleading landing links.
 
+The pack creates two NebariApp resources when `nebariapp.enabled=true`:
+
+- Airflow at `airflow.<global.nebari.baseDomain>`
+- Marquez at `lineage.<global.nebari.baseDomain>`
+
+The destination namespace must be labeled `nebari.dev/managed=true`; the ArgoCD
+example configures this through managed namespace metadata. The
+`nebari-integration.yaml` file declares required values for NIC/software-pack
+tooling.
+
 ## Hardened profile (generic)
 
 For a reusable production-oriented baseline, layer `values-hardened.yaml`:
@@ -75,7 +85,7 @@ This profile adds:
 
 - predictable Airflow resources for core components
 - non-hook migration/user jobs (GitOps-friendly)
-- persistent Airflow logs for auditability
+- local-storage-compatible Airflow log settings
 - baseline Marquez API/Web resources + larger PostgreSQL storage
 - Marquez PostgreSQL deployed as a StatefulSet
 - Marquez API/Web PodDisruptionBudgets enabled
@@ -83,7 +93,6 @@ This profile adds:
 Important: for in-cluster Marquez Postgres mode, set strong values for:
 
 - `marquez.postgresql.auth.password`
-- `marquez.postgresql.auth.postgresPassword`
 
 ## ArgoCD GitOps example
 
@@ -91,13 +100,52 @@ An example ArgoCD `Application` is included at:
 
 - `examples/argocd/application.yaml`
 
+For deterministic GitOps rendering, layer `values-gitops.yaml` after
+`values-nebari.yaml`. That profile references pre-existing secrets instead of
+letting Helm render random Airflow secret values. Create the referenced secrets
+with your cluster secret manager before syncing:
+
+- `data-eng-airflow-fernet-key`
+- `data-eng-airflow-api-secret-key`
+- `data-eng-airflow-jwt-secret`
+- `data-eng-airflow-metadata`
+- `data-eng-airflow-result-backend`
+- `data-eng-airflow-broker-url`
+- `data-eng-airflow-redis`
+- `data-eng-marquez-db`
+
 Apply it with:
 
 ```bash
 kubectl apply -f examples/argocd/application.yaml
 ```
 
-Edit `repoURL`, `global.nebari.baseDomain`, and DAG git-sync values before applying.
+Edit `repoURL`, `global.nebari.baseDomain`, DAG git-sync values, and secret
+names before applying.
+
+## Production Airflow profile
+
+For production Airflow, layer `values-production.yaml` after the Nebari profile
+and replace the placeholder image and secret names:
+
+```bash
+helm upgrade --install data-eng . \
+  --namespace data-eng \
+  -f values-nebari.yaml \
+  -f values-production.yaml
+```
+
+That profile disables runtime pip installs, disables in-chart Airflow Postgres,
+requires stable Airflow Fernet/API/JWT/database/broker secrets, disables default
+admin creation, and expects a prebuilt Airflow image such as:
+
+```text
+ghcr.io/your-org/airflow-data-engineering:3.2.1-openlineage
+```
+
+Build that image with `apache-airflow-providers-openlineage` and any required
+provider packages already installed. Keep `_PIP_ADDITIONAL_REQUIREMENTS` for
+local demos only by leaving `airflow.pipPackages.installAtRuntime=true`.
 
 ## GitSync-first defaults
 
@@ -117,8 +165,33 @@ For private DAG repos, set:
 
 - `airflow.dags.gitSync.credentialsSecret` for HTTPS username/password
 - `airflow.dags.gitSync.sshKeySecret` for SSH key access
+- `airflow.dags.gitSync.knownHosts` when using SSH
 - convention: create a secret in the same namespace and set one of those values
   to its name (for example `airflow-git-https-secret`)
+
+HTTPS private repo example:
+
+```yaml
+airflow:
+  dags:
+    gitSync:
+      enabled: true
+      repo: https://github.com/YOUR-ORG/YOUR-AIRFLOW-DAGS.git
+      credentialsSecret: airflow-git-https-secret
+```
+
+SSH private repo example:
+
+```yaml
+airflow:
+  dags:
+    gitSync:
+      enabled: true
+      repo: git@github.com:YOUR-ORG/YOUR-AIRFLOW-DAGS.git
+      sshKeySecret: airflow-git-ssh-secret
+      knownHosts: |
+        github.com ssh-ed25519 <host-key>
+```
 
 `PYTHONPATH` is intentionally not set by default. If your DAG repository relies on
 custom local modules, configure `airflow.extraEnv` explicitly for your environment.
@@ -147,6 +220,9 @@ Defaults:
 Airflow app-level auth is also wired for Keycloak SSO (FAB OAuth) when the
 pack is configured with a dedicated Airflow web OIDC client secret.
 This enables role-based authorization inside Airflow using Keycloak groups.
+Gateway-only auth protects the route, but Airflow still needs app-native auth
+for Airflow RBAC, API authorization, and user/session state. Use
+`airflow.keycloakWebSSO.enabled=true` for production Airflow.
 
 Enable it with:
 
@@ -166,6 +242,26 @@ The secret must contain:
 
 Important: this must be a Keycloak client whose redirect URI includes
 `https://<airflow-host>/auth/oauth-authorized/keycloak`.
+
+## Airflow operations
+
+Production installs should use remote task logs rather than local log PVCs.
+Set Airflow logging config and provide the referenced Airflow connection through
+`airflow.connections` or an existing secret:
+
+```yaml
+airflow:
+  config:
+    logging:
+      remote_logging: "True"
+      remote_base_log_folder: s3://your-airflow-logs/prefix
+      remote_log_conn_id: aws_default
+```
+
+Metrics are enabled through the upstream chart's StatsD exporter. Keep
+`airflow.statsd.enabled=true`, scrape the `statsd` service, and alert on
+scheduler heartbeat, failed DAG runs, queued/running task saturation, and
+metadata DB connectivity.
 
 ## OpenLineage (General)
 
@@ -250,8 +346,9 @@ Enable with:
 
 ## External Marquez Database
 
-By default, this pack deploys an in-cluster PostgreSQL for Marquez. You can
-optionally switch Marquez to a managed/external Postgres:
+By default, this pack deploys an in-cluster PostgreSQL for Marquez for demos,
+local installs, and small-team evaluation. Production installs should use a
+managed/external Postgres and set `marquez.postgresql.enabled=false`:
 
 ```yaml
 marquez:
@@ -272,7 +369,17 @@ When using in-cluster Marquez Postgres (`marquez.externalDatabase.enabled=false`
 you must explicitly set:
 
 - `marquez.postgresql.auth.password`
-- `marquez.postgresql.auth.postgresPassword`
+
+Marquez migrations run at API startup by default through
+`marquez.api.migrateOnStartup=true`. For production change windows, set it to
+`false`, take a database backup, and run the migration as a controlled release
+step before rolling the API deployment.
+
+Retention can be enabled with `marquez.dbRetention.enabled=true` and tuned with:
+
+- `marquez.dbRetention.frequencyMins`
+- `marquez.dbRetention.numberOfRowsPerBatch`
+- `marquez.dbRetention.retentionDays`
 
 If you prefer chart-managed secret creation instead of `existingSecretName`:
 
@@ -346,6 +453,9 @@ stringData:
 - `Chart.yaml` - chart metadata + Airflow dependency
 - `values.yaml` - NebariApp + Airflow + Marquez defaults
 - `templates/` - Marquez stack and NebariApp resources
+- `docs/what-gets-deployed.md` - resource inventory
+- `docs/deployment-recipes.md` - install profiles and examples
+- `docs/troubleshooting.md` - operational troubleshooting
 
 ## Notes
 

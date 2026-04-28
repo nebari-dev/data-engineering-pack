@@ -1,4 +1,4 @@
-{{- if .Values.nebariapp.marquez.enabled }}
+{{- if and .Values.nebariapp.enabled .Values.nebariapp.marquez.enabled }}
 apiVersion: reconcilers.nebari.dev/v1
 kind: NebariApp
 metadata:
@@ -11,6 +11,9 @@ spec:
   service:
     name: {{ .Values.nebariapp.marquez.service.name | default (include "nebari-data-engineering-pack.marquezWebServiceName" .) }}
     port: {{ .Values.nebariapp.marquez.service.port | default 80 }}
+  {{- with .Values.nebariapp.marquez.gateway }}
+  gateway: {{ . | quote }}
+  {{- end }}
   {{- with .Values.nebariapp.marquez.routing }}
   routing:
     {{- toYaml . | nindent 4 }}
@@ -20,9 +23,22 @@ spec:
     enabled: {{ .enabled | default true }}
     provider: {{ .provider | default "keycloak" }}
     provisionClient: {{ .provisionClient | default true }}
+    {{- if hasKey . "enforceAtGateway" }}
+    enforceAtGateway: {{ .enforceAtGateway }}
+    {{- end }}
     redirectURI: {{ .redirectURI | default "/oauth2/callback" }}
+    {{- with .clientSecretRef }}
+    clientSecretRef: {{ . | quote }}
+    {{- end }}
+    {{- with .issuerURL }}
+    issuerURL: {{ . | quote }}
+    {{- end }}
     {{- with .scopes }}
     scopes:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+    {{- with .groups }}
+    groups:
       {{- toYaml . | nindent 6 }}
     {{- end }}
   {{- end }}

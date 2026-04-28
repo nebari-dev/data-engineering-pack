@@ -8,7 +8,7 @@ global:
     # Base domain used to derive NebariApp hostnames by default:
     # - airflow.<baseDomain>
     # - lineage.<baseDomain>
-    # Must be set by the installer (for example, 192.168.1.100.nip.io).
+    # Must be set by the installer (for example, nebari.example.com).
     baseDomain: ""
 
 # =============================================================================
@@ -17,6 +17,7 @@ global:
 # Creates NebariApp CRDs for Airflow and Marquez to enable gateway routing,
 # TLS, and Keycloak authentication via nebari-operator.
 nebariapp:
+  enabled: true
   airflow:
     enabled: true
     # Optional explicit override. If unset, defaults to:
@@ -32,10 +33,12 @@ nebariapp:
           pathType: PathPrefix
       tls:
         enabled: true
+    gateway: public
     auth:
       enabled: true
       provider: keycloak
       provisionClient: true
+      enforceAtGateway: true
       redirectURI: /oauth2/callback
       scopes:
         - openid
@@ -70,10 +73,12 @@ nebariapp:
           pathType: PathPrefix
       tls:
         enabled: true
+    gateway: public
     auth:
       enabled: true
       provider: keycloak
       provisionClient: true
+      enforceAtGateway: true
       redirectURI: /oauth2/callback
       scopes:
         - openid
@@ -120,6 +125,9 @@ airflow:
     #   azure_blob_connection: wasbs://<account>:<key>@<container>
     entries: {}
   pipPackages:
+    # Runtime pip installs are convenient for demos and local exploration, but
+    # production profiles should set this to false and use a prebuilt image.
+    installAtRuntime: true
     # Base pip requirements installed at pod start.
     base:
       - apache-airflow-providers-openlineage
@@ -182,16 +190,18 @@ airflow:
       disabled: "False"
       namespace: "{{ .Values.openlineage.namespace }}"
       transport: >-
-        {"type":"http","url":"{{ if .Values.openlineage.transport.url }}{{ .Values.openlineage.transport.url }}{{ else }}http://{{ .Release.Name }}-nebari-data-engineering-pack-marquez:80/{{ .Values.openlineage.transport.endpoint }}{{ end }}","endpoint":"{{ .Values.openlineage.transport.endpoint }}"}
+        {"type":"http","url":"{{ if .Values.openlineage.transport.url }}{{ .Values.openlineage.transport.url }}{{ else }}http://{{ .Release.Name }}-nebari-data-engineering-pack-marquez:80{{ end }}","endpoint":"{{ .Values.openlineage.transport.endpoint }}"}
 
   # Enable OpenLineage provider package in the Airflow image at startup.
   extraEnv: |
+    {{- if .Values.pipPackages.installAtRuntime }}
     {{- $reqs := .Values.pipPackages.base | default (list) -}}
     {{- range $profile := (.Values.pipPackages.enabledProfiles | default (list)) }}
     {{- $reqs = concat $reqs (index $.Values.pipPackages.profiles $profile | default (list)) -}}
     {{- end }}
     - name: _PIP_ADDITIONAL_REQUIREMENTS
       value: '{{ join " " (uniq $reqs) }}'
+    {{- end }}
     {{- if and .Values.keycloakWebSSO.enabled .Values.keycloakWebSSO.oidcClientSecretName }}
     - name: AIRFLOW_KEYCLOAK_CLIENT_ID
       valueFrom:
@@ -312,6 +322,19 @@ marquez:
     adminPort: 5001
     logLevel: INFO
     resources: {}
+    serviceAccount:
+      create: true
+      name: ""
+      automountServiceAccountToken: false
+      annotations: {}
+    podSecurityContext: {}
+    containerSecurityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+          - ALL
+    affinity: {}
+    topologySpreadConstraints: []
     migrateOnStartup: true
     pdb:
       enabled: false
@@ -326,6 +349,19 @@ marquez:
       pullPolicy: IfNotPresent
     port: 3000
     resources: {}
+    serviceAccount:
+      create: true
+      name: ""
+      automountServiceAccountToken: false
+      annotations: {}
+    podSecurityContext: {}
+    containerSecurityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+          - ALL
+    affinity: {}
+    topologySpreadConstraints: []
     pdb:
       enabled: false
       maxUnavailable: 1
@@ -359,8 +395,20 @@ marquez:
       username: marquez
       password: ""
       database: marquez
+      # Deprecated: the custom in-cluster Postgres template uses POSTGRES_USER
+      # and POSTGRES_PASSWORD only. This value is retained for compatibility
+      # with older overrides and is not rendered into new manifests.
       postgresPassword: ""
     resources: {}
+    serviceAccount:
+      create: true
+      name: ""
+      automountServiceAccountToken: false
+      annotations: {}
+    podSecurityContext: {}
+    containerSecurityContext: {}
+    affinity: {}
+    topologySpreadConstraints: []
     persistence:
       enabled: true
       size: 8Gi

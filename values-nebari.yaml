@@ -46,10 +46,6 @@ airflow:
     existingSecretName: ""
     entries: {}
 
-networkPolicy:
-  enabled: false
-  allowedNamespaces: []
-
   # Production-ish safety defaults (adjust to your environment).
   webserver:
     defaultUser:
@@ -62,6 +58,10 @@ networkPolicy:
       enabled: false
     apiServer:
       enabled: false
+
+networkPolicy:
+  enabled: false
+  allowedNamespaces: []
 
 marquez:
   api:
@@ -92,7 +92,7 @@ marquez:
       # Required for in-cluster Postgres mode.
       password: ""
       database: marquez
-      # Required for in-cluster Postgres mode.
+      # Deprecated and not rendered by the custom in-cluster Postgres template.
       postgresPassword: ""
     resources: {}
     persistence:

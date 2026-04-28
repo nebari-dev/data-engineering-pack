@@ -19,10 +19,27 @@ spec:
         {{- include "nebari-data-engineering-pack.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: marquez-postgresql
     spec:
+      serviceAccountName: {{ include "nebari-data-engineering-pack.marquezPostgresServiceAccountName" . }}
+      {{- with .Values.marquez.postgresql.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.marquez.postgresql.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.marquez.postgresql.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: postgresql
           image: "{{ .Values.marquez.postgresql.image.repository }}:{{ .Values.marquez.postgresql.image.tag }}"
           imagePullPolicy: {{ .Values.marquez.postgresql.image.pullPolicy }}
+          {{- with .Values.marquez.postgresql.containerSecurityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           ports:
             - name: postgresql
               containerPort: 5432

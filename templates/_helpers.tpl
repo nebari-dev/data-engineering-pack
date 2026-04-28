@@ -41,7 +41,7 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end -}}
 
 {{- define "nebari-data-engineering-pack.marquezPostgresName" -}}
-{{- printf "%s-marquez-postgresql" (include "nebari-data-engineering-pack.fullname" .) -}}
+{{- printf "%s-marquez-pg" (include "nebari-data-engineering-pack.fullname" .) | trunc 52 | trimSuffix "-" -}}
 {{- end -}}
 
 {{- define "nebari-data-engineering-pack.airflowServiceName" -}}
@@ -87,5 +87,29 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end -}}
 {{- else -}}
 {{- printf "%s-db" (include "nebari-data-engineering-pack.marquezServiceName" .) -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "nebari-data-engineering-pack.marquezAPIServiceAccountName" -}}
+{{- if .Values.marquez.api.serviceAccount.create -}}
+{{- default (include "nebari-data-engineering-pack.marquezServiceName" .) .Values.marquez.api.serviceAccount.name -}}
+{{- else -}}
+{{- default "default" .Values.marquez.api.serviceAccount.name -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "nebari-data-engineering-pack.marquezWebServiceAccountName" -}}
+{{- if .Values.marquez.web.serviceAccount.create -}}
+{{- default (include "nebari-data-engineering-pack.marquezWebServiceName" .) .Values.marquez.web.serviceAccount.name -}}
+{{- else -}}
+{{- default "default" .Values.marquez.web.serviceAccount.name -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "nebari-data-engineering-pack.marquezPostgresServiceAccountName" -}}
+{{- if .Values.marquez.postgresql.serviceAccount.create -}}
+{{- default (include "nebari-data-engineering-pack.marquezPostgresName" .) .Values.marquez.postgresql.serviceAccount.name -}}
+{{- else -}}
+{{- default "default" .Values.marquez.postgresql.serviceAccount.name -}}
 {{- end -}}
 {{- end -}}

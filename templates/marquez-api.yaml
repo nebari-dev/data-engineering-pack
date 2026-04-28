@@ -32,6 +32,19 @@ spec:
         {{- include "nebari-data-engineering-pack.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: marquez
     spec:
+      serviceAccountName: {{ include "nebari-data-engineering-pack.marquezAPIServiceAccountName" . }}
+      {{- with .Values.marquez.api.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.marquez.api.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.marquez.api.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       initContainers:
         - name: wait-for-db
           image: "{{ .Values.marquez.postgresql.image.repository }}:{{ .Values.marquez.postgresql.image.tag }}"
@@ -54,6 +67,10 @@ spec:
         - name: marquez
           image: "{{ .Values.marquez.api.image.repository }}:{{ .Values.marquez.api.image.tag }}"
           imagePullPolicy: {{ .Values.marquez.api.image.pullPolicy }}
+          {{- with .Values.marquez.api.containerSecurityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           ports:
             - name: http
               containerPort: {{ .Values.marquez.api.port }}

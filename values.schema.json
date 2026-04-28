@@ -1,0 +1,413 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "title": "nebari-data-engineering-pack values",
+  "type": "object",
+  "additionalProperties": true,
+  "properties": {
+    "global": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "nebari": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "baseDomain": {
+              "type": "string",
+              "description": "Nebari base domain used to derive airflow.<baseDomain> and lineage.<baseDomain> hostnames."
+            }
+          }
+        }
+      }
+    },
+    "nebariapp": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "airflow": {
+          "$ref": "#/definitions/nebariAppConfig"
+        },
+        "marquez": {
+          "$ref": "#/definitions/nebariAppConfig"
+        }
+      }
+    },
+    "airflow": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "dags": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "gitSync": {
+              "type": "object",
+              "additionalProperties": true,
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "repo": {
+                  "type": "string"
+                },
+                "branch": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "ref": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "subPath": {
+                  "type": "string"
+                },
+                "credentialsSecret": {
+                  "type": "string"
+                },
+                "sshKeySecret": {
+                  "type": "string"
+                },
+                "knownHosts": {
+                  "type": "string"
+                }
+              },
+              "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "enabled": {
+                        "const": true
+                      }
+                    },
+                    "required": ["enabled"]
+                  },
+                  "then": {
+                    "required": ["repo"],
+                    "properties": {
+                      "repo": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "sshKeySecret": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": ["sshKeySecret"]
+                  },
+                  "then": {
+                    "required": ["knownHosts"],
+                    "properties": {
+                      "knownHosts": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "pipPackages": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "installAtRuntime": {
+              "type": "boolean"
+            },
+            "enabledProfiles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "keycloakWebSSO": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "oidcClientSecretName": {
+              "type": "string"
+            },
+            "defaultRole": {
+              "type": "string",
+              "enum": ["Admin", "Op", "User", "Viewer", "Public"]
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "enabled": {
+                    "const": true
+                  }
+                },
+                "required": ["enabled"]
+              },
+              "then": {
+                "required": ["oidcClientSecretName"],
+                "properties": {
+                  "oidcClientSecretName": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "openlineage": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "namespace": {
+              "type": "string",
+              "minLength": 1
+            },
+            "transport": {
+              "type": "object",
+              "additionalProperties": true,
+              "properties": {
+                "url": {
+                  "type": "string"
+                },
+                "endpoint": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "marquez": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "service": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": ["ClusterIP", "NodePort", "LoadBalancer"]
+            }
+          }
+        },
+        "externalDatabase": {
+          "$ref": "#/definitions/marquezExternalDatabase"
+        },
+        "postgresql": {
+          "$ref": "#/definitions/marquezPostgresql"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "externalDatabase": {
+                "properties": {
+                  "enabled": {
+                    "const": true
+                  }
+                },
+                "required": ["enabled"]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "externalDatabase": {
+                "required": ["host", "database", "username"],
+                "properties": {
+                  "host": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "database": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "username": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "anyOf": [
+                  {
+                    "required": ["existingSecretName"],
+                    "properties": {
+                      "existingSecretName": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  },
+                  {
+                    "required": ["createSecret", "password"],
+                    "properties": {
+                      "createSecret": {
+                        "const": true
+                      },
+                      "password": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "postgresql": {
+                "properties": {
+                  "auth": {
+                    "required": ["password"],
+                    "properties": {
+                      "password": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "postgresPassword": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "definitions": {
+    "nebariAppConfig": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "hostname": {
+          "type": "string"
+        },
+        "auth": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "provider": {
+              "type": "string",
+              "enum": ["keycloak"]
+            },
+            "provisionClient": {
+              "type": "boolean"
+            },
+            "enforceAtGateway": {
+              "type": "boolean"
+            },
+            "clientSecretRef": {
+              "type": "string"
+            },
+            "issuerURL": {
+              "type": "string"
+            }
+          }
+        },
+        "gateway": {
+          "type": "string",
+          "enum": ["public", "internal"]
+        }
+      }
+    },
+    "marquezExternalDatabase": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "host": {
+          "type": "string"
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "database": {
+          "type": "string"
+        },
+        "username": {
+          "type": "string"
+        },
+        "sslMode": {
+          "type": "string",
+          "enum": ["disable", "allow", "prefer", "require", "verify-ca", "verify-full"]
+        },
+        "existingSecretName": {
+          "type": "string"
+        },
+        "passwordSecretKey": {
+          "type": "string",
+          "minLength": 1
+        },
+        "createSecret": {
+          "type": "boolean"
+        },
+        "password": {
+          "type": "string"
+        }
+      }
+    },
+    "marquezPostgresql": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "auth": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "username": {
+              "type": "string",
+              "minLength": 1
+            },
+            "password": {
+              "type": "string"
+            },
+            "database": {
+              "type": "string",
+              "minLength": 1
+            },
+            "postgresPassword": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}
