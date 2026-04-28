@@ -1,14 +1,18 @@
 {{/*
-Expand the name of the chart.
+Helper templates for the basic-nginx example chart.
+
+These helpers intentionally follow the same naming and label conventions as a
+normal production chart, even though the example is small. That makes the
+NebariApp example portable to real charts without changing selector behavior.
 */}}
 {{- define "my-pack.name" -}}
 {{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" }}
 {{- end }}
 
 {{/*
-Create a default fully qualified app name.
-We truncate at 63 chars because some Kubernetes name fields are limited to this (by the DNS naming spec).
-If release name contains chart name it will be used as a full name.
+Create a DNS-safe fullname. If the release name already contains the chart name,
+reuse the release name so installs like "basic-nginx" do not become
+"basic-nginx-basic-nginx".
 */}}
 {{- define "my-pack.fullname" -}}
 {{- if .Values.fullnameOverride }}
@@ -24,14 +28,14 @@ If release name contains chart name it will be used as a full name.
 {{- end }}
 
 {{/*
-Create chart name and version as used by the chart label.
+Label-safe chart/version value used by helm.sh/chart.
 */}}
 {{- define "my-pack.chart" -}}
 {{- printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | trunc 63 | trimSuffix "-" }}
 {{- end }}
 
 {{/*
-Common labels
+Common labels for resources managed by this example chart.
 */}}
 {{- define "my-pack.labels" -}}
 helm.sh/chart: {{ include "my-pack.chart" . }}
@@ -43,7 +47,8 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- end }}
 
 {{/*
-Selector labels
+Selector labels must stay stable because Deployments and Services both depend
+on them.
 */}}
 {{- define "my-pack.selectorLabels" -}}
 app.kubernetes.io/name: {{ include "my-pack.name" . }}
