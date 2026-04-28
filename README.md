@@ -2,8 +2,10 @@
 
 A modular Nebari software pack for data-engineering platforms.
 
-The goal of this pack is to provide a Nebari-native deployment pattern for data
-pipeline tools, lineage services, and production-ready operational defaults.
+The goal of this pack is to provide a Nebari-native deployment pattern for
+modular data engineering services, including pipeline orchestration, lineage
+and metadata, workflow-adjacent platform services, and production-ready
+operational defaults.
 The pack is modular: data-engineering components can be enabled, disabled, or
 extended over time.
 
