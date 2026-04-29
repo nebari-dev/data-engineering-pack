@@ -57,7 +57,7 @@ nebariapp:
       priority: 1
       healthCheck:
         enabled: true
-        path: "/monitor/health"
+        path: "/api/v2/monitor/health"
         intervalSeconds: 30
         timeoutSeconds: 5
 
@@ -328,6 +328,7 @@ marquez:
     image:
       repository: marquezproject/marquez
       tag: "0.51.1"
+      digest: ""
       pullPolicy: IfNotPresent
     port: 5000
     adminPort: 5001
@@ -374,6 +375,7 @@ marquez:
     image:
       repository: marquezproject/marquez-web
       tag: "0.51.1"
+      digest: ""
       pullPolicy: IfNotPresent
     port: 3000
     resources: {}
@@ -418,6 +420,7 @@ marquez:
     image:
       repository: postgres
       tag: "14"
+      digest: ""
       pullPolicy: IfNotPresent
     auth:
       username: marquez

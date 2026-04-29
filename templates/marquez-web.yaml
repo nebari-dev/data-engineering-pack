@@ -33,7 +33,7 @@ spec:
       {{- end }}
       containers:
         - name: marquez-web
-          image: "{{ .Values.marquez.web.image.repository }}:{{ .Values.marquez.web.image.tag }}"
+          image: "{{ include "nebari-data-engineering-pack.image" .Values.marquez.web.image }}"
           imagePullPolicy: {{ .Values.marquez.web.image.pullPolicy }}
           {{- with .Values.marquez.web.containerSecurityContext }}
           securityContext:

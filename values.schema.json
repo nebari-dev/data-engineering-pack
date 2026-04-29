@@ -246,6 +246,27 @@
         "externalDatabase": {
           "$ref": "#/definitions/marquezExternalDatabase"
         },
+        "api": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "image": {
+              "$ref": "#/definitions/image"
+            }
+          }
+        },
+        "web": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "image": {
+              "$ref": "#/definitions/image"
+            }
+          }
+        },
         "migrationJob": {
           "type": "object",
           "additionalProperties": true,
@@ -497,6 +518,9 @@
         "enabled": {
           "type": "boolean"
         },
+        "image": {
+          "$ref": "#/definitions/image"
+        },
         "auth": {
           "type": "object",
           "additionalProperties": true,
@@ -516,6 +540,27 @@
               "type": "string"
             }
           }
+        }
+      }
+    },
+    "image": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "repository": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tag": {
+          "type": "string"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^$|^sha256:[a-f0-9]{64}$"
+        },
+        "pullPolicy": {
+          "type": "string",
+          "enum": ["Always", "IfNotPresent", "Never"]
         }
       }
     }

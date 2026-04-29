@@ -9,12 +9,15 @@ and release steps this chart expects.
 Before installing with `global.production=true`, confirm:
 
 - `global.nebari.baseDomain` is the real Nebari base domain.
-- Airflow uses a prebuilt image with required providers installed.
+- Airflow uses the official pinned image or a digest-pinned derivative image
+  with required providers installed.
 - `airflow.pipPackages.installAtRuntime=false`.
 - Airflow metadata database, result backend, broker, Fernet, API, and JWT
   secrets exist before sync.
 - Airflow remote logging is configured for task logs.
 - Marquez uses managed PostgreSQL through `marquez.externalDatabase`.
+- Airflow, Marquez API, Marquez Web, and the PostgreSQL client image used by
+  Marquez readiness/migration jobs are pinned by digest.
 - `marquez.api.migrateOnStartup=false`.
 - Any Marquez migration is run through `marquez.migrationJob`.
 - NetworkPolicies include the real gateway namespace and any extra approved

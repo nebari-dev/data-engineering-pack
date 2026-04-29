@@ -165,3 +165,23 @@ Marquez database credentials come from one of two places:
 {{- default "default" .Values.marquez.postgresql.serviceAccount.name -}}
 {{- end -}}
 {{- end -}}
+
+{{/*
+Render a container image from a values image block. When digest is provided, keep
+the human-readable tag and append @sha256 so manifests are immutable while still
+showing the intended upstream version.
+*/}}
+{{- define "nebari-data-engineering-pack.image" -}}
+{{- $repository := required "image.repository is required" .repository -}}
+{{- $tag := .tag | default "" -}}
+{{- $digest := .digest | default "" -}}
+{{- if $digest -}}
+{{- if $tag -}}
+{{- printf "%s:%s@%s" $repository $tag $digest -}}
+{{- else -}}
+{{- printf "%s@%s" $repository $digest -}}
+{{- end -}}
+{{- else -}}
+{{- printf "%s:%s" $repository (required "image.tag is required when image.digest is not set" $tag) -}}
+{{- end -}}
+{{- end -}}

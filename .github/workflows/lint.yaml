@@ -10,10 +10,12 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      # actions/checkout v4.2.2
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
 
       - name: Set up Helm
-        uses: azure/setup-helm@v4
+        # azure/setup-helm v4.3.1
+        uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4
 
       - name: Install kubeconform
         run: |
@@ -48,10 +50,9 @@ jobs:
           render_and_validate data-eng-nebari -f values-nebari.yaml ${common_args}
           render_and_validate data-eng-hardened -f values-nebari.yaml -f values-hardened.yaml ${common_args}
           render_and_validate data-eng-gitops -f values-nebari.yaml -f values-gitops.yaml
-          render_and_validate data-eng-production -f values-nebari.yaml -f values-production.yaml \
-            --set global.nebari.baseDomain=prod.nebari.internal \
-            --set airflow.defaultAirflowRepository=registry.internal/data-eng/airflow \
-            --set airflow.images.airflow.repository=registry.internal/data-eng/airflow
+          render_and_validate data-eng-production -f values-production.yaml
+          render_and_validate data-eng-reference-production -f values-reference-production.yaml
+          render_and_validate data-eng-ci-smoke -f values-ci-smoke.yaml
           render_and_validate data-eng-gitsync -f values-nebari.yaml ${common_args} \
             --set airflow.dags.gitSync.enabled=true \
             --set airflow.dags.gitSync.repo=https://github.com/example/dags.git
@@ -102,17 +103,16 @@ jobs:
           }
 
           prod_args=(
-            -f values-nebari.yaml
             -f values-production.yaml
-            --set global.nebari.baseDomain=prod.nebari.internal
-            --set airflow.defaultAirflowRepository=registry.internal/data-eng/airflow
-            --set airflow.images.airflow.repository=registry.internal/data-eng/airflow
           )
 
           expect_failure prod-placeholder-domain "${prod_args[@]}" \
             --set global.nebari.baseDomain=nebari.example.com
           expect_failure prod-placeholder-image "${prod_args[@]}" \
             --set airflow.images.airflow.repository=ghcr.io/your-org/airflow-data-engineering
+          expect_failure prod-missing-airflow-digest "${prod_args[@]}" \
+            --set airflow.images.airflow.digest= \
+            --set airflow.defaultAirflowDigest=
           expect_failure prod-runtime-pip "${prod_args[@]}" \
             --set airflow.pipPackages.installAtRuntime=true
           expect_failure prod-networkpolicy-disabled "${prod_args[@]}" \
@@ -124,6 +124,12 @@ jobs:
             --set marquez.postgresql.enabled=true
           expect_failure prod-missing-marquez-db-secret "${prod_args[@]}" \
             --set marquez.externalDatabase.existingSecretName=
+          expect_failure prod-missing-marquez-api-digest "${prod_args[@]}" \
+            --set marquez.api.image.digest=
+          expect_failure prod-missing-marquez-web-digest "${prod_args[@]}" \
+            --set marquez.web.image.digest=
+          expect_failure prod-missing-marquez-postgres-client-digest "${prod_args[@]}" \
+            --set marquez.postgresql.image.digest=
           expect_failure prod-startup-migrations "${prod_args[@]}" \
             --set marquez.api.migrateOnStartup=true
           expect_failure prod-migration-missing-run-id "${prod_args[@]}" \
@@ -132,3 +138,6 @@ jobs:
             --set global.nebari.baseDomain=nebari.example.com \
             --set marquez.enabled=false \
             --set nebariapp.marquez.enabled=false
+
+      - name: Package chart
+        run: helm package .

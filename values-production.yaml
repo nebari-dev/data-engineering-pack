@@ -1,21 +1,23 @@
-# Production Airflow profile.
-#
-# This profile is GitOps-friendly, but it intentionally fails rendering until
-# you replace placeholder domains/images and provide referenced secrets.
+# Production-oriented profile with externalized state and immutable official
+# runtime images. Override hostnames, secret names, and database endpoints for
+# your environment; the defaults are renderable reference values, not local test
+# infrastructure.
 
 global:
   production: true
   nebari:
-    baseDomain: nebari.example.com
+    baseDomain: prod.nebari.internal
 
 airflow:
   airflowVersion: "3.2.1"
-  defaultAirflowRepository: ghcr.io/your-org/airflow-data-engineering
-  defaultAirflowTag: "3.2.1-openlineage"
+  defaultAirflowRepository: apache/airflow
+  defaultAirflowTag: "3.2.1"
+  defaultAirflowDigest: sha256:069285a766069fc32c6c3a6d6dafc3838936d8b9e71e9e2184126d96b2b8452a
   images:
     airflow:
-      repository: ghcr.io/your-org/airflow-data-engineering
-      tag: "3.2.1-openlineage"
+      repository: apache/airflow
+      tag: "3.2.1"
+      digest: sha256:069285a766069fc32c6c3a6d6dafc3838936d8b9e71e9e2184126d96b2b8452a
       pullPolicy: IfNotPresent
     useDefaultImageForMigration: true
 
@@ -51,8 +53,8 @@ airflow:
     core:
       load_examples: "False"
     logging:
-      # Set to True only after defining remote_base_log_folder and a matching
-      # Airflow connection, usually injected through airflow.connections.
+      # Set to True after defining remote_base_log_folder and a matching Airflow
+      # connection, usually injected through airflow.connections.
       remote_logging: "False"
 
 networkPolicy:
@@ -67,6 +69,11 @@ networkPolicy:
 marquez:
   api:
     replicaCount: 2
+    image:
+      repository: marquezproject/marquez
+      tag: "0.51.1"
+      digest: sha256:0721c976cff17d8b14f7949d85d6dac9c7ea37cb9fe857caa19833730fcb1a50
+      pullPolicy: IfNotPresent
     migrateOnStartup: false
     pdb:
       enabled: true
@@ -80,6 +87,11 @@ marquez:
             app.kubernetes.io/component: marquez
   web:
     replicaCount: 2
+    image:
+      repository: marquezproject/marquez-web
+      tag: "0.51.1"
+      digest: sha256:7312112ca0e611b0a37b00d3da6a677485ae4a97622b23d3ae24d849a927868b
+      pullPolicy: IfNotPresent
     pdb:
       enabled: true
       maxUnavailable: 1
@@ -92,7 +104,7 @@ marquez:
             app.kubernetes.io/component: marquez-web
   externalDatabase:
     enabled: true
-    host: marquez-postgres.example.internal
+    host: marquez-postgresql.data-platform.internal
     port: 5432
     database: marquez
     username: marquez
@@ -102,3 +114,8 @@ marquez:
     createSecret: false
   postgresql:
     enabled: false
+    image:
+      repository: postgres
+      tag: "14"
+      digest: sha256:bbb8851608e3ff4901156bf6a4bf90735a9d44ae014c03811bfdb2f9c354b18b
+      pullPolicy: IfNotPresent

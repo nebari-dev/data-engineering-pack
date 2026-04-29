@@ -44,7 +44,7 @@ spec:
       {{- end }}
       initContainers:
         - name: wait-for-db
-          image: "{{ .Values.marquez.postgresql.image.repository }}:{{ .Values.marquez.postgresql.image.tag }}"
+          image: "{{ include "nebari-data-engineering-pack.image" .Values.marquez.postgresql.image }}"
           imagePullPolicy: IfNotPresent
           command: ["/bin/bash", "-ec"]
           args:
@@ -62,7 +62,7 @@ spec:
               value: {{ $dbUser | quote }}
       containers:
         - name: db-migrate
-          image: "{{ .Values.marquez.api.image.repository }}:{{ .Values.marquez.api.image.tag }}"
+          image: "{{ include "nebari-data-engineering-pack.image" .Values.marquez.api.image }}"
           imagePullPolicy: {{ .Values.marquez.api.image.pullPolicy }}
           args:
             - db-migrate

@@ -37,24 +37,23 @@ API/Web resources, and Marquez PodDisruptionBudgets.
 
 ## Production
 
-Layer `values-production.yaml` after `values-nebari.yaml` and replace the
-placeholder domain/image values before installing. This profile sets
-`global.production=true`, so Helm intentionally fails fast when production
-inputs still point at placeholders or unsafe demo defaults.
+Use `values-production.yaml` or `values-reference-production.yaml` as a
+renderable production baseline. These profiles set `global.production=true`,
+use official Airflow and Marquez images pinned by digest, externalize runtime
+state, and fail fast when unsafe demo defaults are reintroduced.
 
 ```bash
 helm upgrade --install data-eng . \
   --namespace data-engineering \
-  -f values-nebari.yaml \
   -f values-production.yaml \
   --set global.nebari.baseDomain=<nebari-base-domain> \
-  --set airflow.defaultAirflowRepository=<airflow-image-repository> \
-  --set airflow.images.airflow.repository=<airflow-image-repository>
+  --set marquez.externalDatabase.host=<marquez-postgres-host>
 ```
 
 The production profile assumes:
 
-- prebuilt Airflow image with required providers installed
+- official `apache/airflow` image pinned by digest, or an equivalent derivative
+  image pinned by digest when your DAGs need additional providers
 - externally managed Airflow database, result backend, and broker secrets
 - externally managed Marquez PostgreSQL
 - stable Fernet/API/JWT secrets for Airflow
@@ -64,6 +63,7 @@ Production-mode validation rejects:
 
 - placeholder domains such as `nebari.example.com`
 - placeholder Airflow image repositories such as `ghcr.io/your-org/...`
+- missing Airflow or Marquez image digests
 - runtime Airflow pip installs
 - Airflow chart-managed PostgreSQL or Redis
 - missing Airflow Fernet/API/JWT/database/broker secret names
@@ -110,8 +110,8 @@ Common GitOps/production secrets:
 
 Do not rely on Helm-generated random secrets for GitOps production installs.
 
-For production GitOps, include `values-production.yaml`, replace the placeholder
-domain/image values, and pre-create every referenced secret before syncing.
+For production GitOps, include `values-production.yaml`, override the reference
+domain/database values, and pre-create every referenced secret before syncing.
 
 For a local ArgoCD smoke test against a Nebari/NIC cluster, use:
 

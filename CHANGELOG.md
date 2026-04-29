@@ -10,13 +10,13 @@ This release is a production-candidate chart, not a production-certified
 release. It includes production guardrails and local end-to-end validation, but
 production certification still requires environment-specific validation against
 managed Airflow databases, broker/result backend services, managed Marquez
-PostgreSQL, prebuilt/scanned Airflow images, and real GitOps secrets.
+PostgreSQL, scanned runtime images, and real GitOps secrets.
 
 ### Production Readiness Work Included
 
 - `global.production=true` guardrails for unsafe production values.
-- Production profile expectations for prebuilt Airflow images and external
-  Airflow/Marquez backing services.
+- Production profile expectations for digest-pinned official Airflow/Marquez
+  images and external Airflow/Marquez backing services.
 - Controlled Marquez migration Job support.
 - NetworkPolicy profile for gateway-to-service, Airflow-to-Marquez, and
   Marquez-Web-to-API traffic.
@@ -30,9 +30,7 @@ PostgreSQL, prebuilt/scanned Airflow images, and real GitOps secrets.
 - Validate production ArgoCD sync with pre-created production secrets.
 - Validate managed Airflow metadata DB, broker, and result backend.
 - Validate managed Marquez PostgreSQL with SSL and controlled migrations.
-- Pin production images by digest.
 - Run vulnerability scans for production images.
 - Generate SBOM/provenance for any images maintained by this project.
 - Test backup and restore against production-like managed services.
 - Keep browser E2E passing with NetworkPolicies enabled.
-

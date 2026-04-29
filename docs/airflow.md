@@ -86,8 +86,9 @@ on custom local modules, configure `airflow.extraEnv` explicitly.
 ## Runtime Packages
 
 Runtime pip installs are useful for demos and local exploration only. Production
-installs should set `airflow.pipPackages.installAtRuntime=false` and build a
-custom image.
+installs should set `airflow.pipPackages.installAtRuntime=false` and use the
+official pinned image unless your DAGs require extra packages. Build and pin a
+derivative image only for those extra dependencies.
 
 Optional dependency profiles are available:
 
@@ -124,11 +125,16 @@ For production, prefer `airflow.connections.existingSecretName`.
 
 ## Production Image
 
-Production profiles require a prebuilt Airflow image. At minimum, the image
-should include:
+The production profiles use the official `apache/airflow:3.2.1` image pinned by
+digest. That image includes:
 
 - `apache-airflow-providers-openlineage`
 - `apache-airflow-providers-fab`
+
+If your DAGs need additional providers or organization-standard Python
+libraries, publish a derivative image and pin it by digest. At minimum, a
+production Airflow image should include:
+
 - provider packages needed by your DAGs, such as Trino, cloud storage, or
   warehouse providers
 - any organization-standard Python libraries imported by DAG code
@@ -137,18 +143,20 @@ Configure the image with:
 
 ```yaml
 airflow:
-  defaultAirflowRepository: <airflow-image-repository>
-  defaultAirflowTag: 3.2.1-openlineage
+  defaultAirflowRepository: apache/airflow
+  defaultAirflowTag: "3.2.1"
+  defaultAirflowDigest: sha256:069285a766069fc32c6c3a6d6dafc3838936d8b9e71e9e2184126d96b2b8452a
   images:
     airflow:
-      repository: <airflow-image-repository>
-      tag: 3.2.1-openlineage
+      repository: apache/airflow
+      tag: "3.2.1"
+      digest: sha256:069285a766069fc32c6c3a6d6dafc3838936d8b9e71e9e2184126d96b2b8452a
   pipPackages:
     installAtRuntime: false
 ```
 
 When `global.production=true`, the chart rejects runtime pip installs and
-placeholder image repositories.
+missing Airflow image digests.
 
 ## Remote Logs
 

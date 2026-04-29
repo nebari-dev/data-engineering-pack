@@ -34,7 +34,7 @@ spec:
       {{- end }}
       containers:
         - name: postgresql
-          image: "{{ .Values.marquez.postgresql.image.repository }}:{{ .Values.marquez.postgresql.image.tag }}"
+          image: "{{ include "nebari-data-engineering-pack.image" .Values.marquez.postgresql.image }}"
           imagePullPolicy: {{ .Values.marquez.postgresql.image.pullPolicy }}
           {{- with .Values.marquez.postgresql.containerSecurityContext }}
           securityContext:

@@ -48,8 +48,13 @@ used to fail fast when value combinations would produce misleading manifests.
 {{- if $airflowEnabled -}}
 {{- $defaultAirflowRepo := .Values.airflow.defaultAirflowRepository | default "" -}}
 {{- $airflowImageRepo := dig "images" "airflow" "repository" "" .Values.airflow | default $defaultAirflowRepo -}}
+{{- $defaultAirflowDigest := .Values.airflow.defaultAirflowDigest | default "" -}}
+{{- $airflowImageDigest := dig "images" "airflow" "digest" "" .Values.airflow | default $defaultAirflowDigest -}}
 {{- if or (not $airflowImageRepo) (contains "your-org" $airflowImageRepo) (contains "example" $airflowImageRepo) -}}
 {{- fail "set airflow.images.airflow.repository or airflow.defaultAirflowRepository to a real prebuilt Airflow image when global.production=true" -}}
+{{- end -}}
+{{- if not $airflowImageDigest -}}
+{{- fail "set airflow.images.airflow.digest or airflow.defaultAirflowDigest when airflow.enabled=true and global.production=true" -}}
 {{- end -}}
 {{- if .Values.airflow.pipPackages.installAtRuntime -}}
 {{- fail "airflow.pipPackages.installAtRuntime must be false when global.production=true; use a prebuilt Airflow image" -}}
@@ -79,6 +84,15 @@ used to fail fast when value combinations would produce misleading manifests.
 {{- end -}}
 
 {{- if $marquezEnabled -}}
+{{- if not (.Values.marquez.api.image.digest | default "") -}}
+{{- fail "marquez.api.image.digest is required when marquez.enabled=true and global.production=true" -}}
+{{- end -}}
+{{- if and .Values.marquez.web.enabled (not (.Values.marquez.web.image.digest | default "")) -}}
+{{- fail "marquez.web.image.digest is required when marquez.web.enabled=true and global.production=true" -}}
+{{- end -}}
+{{- if not (.Values.marquez.postgresql.image.digest | default "") -}}
+{{- fail "marquez.postgresql.image.digest is required when marquez.enabled=true and global.production=true because pg_isready uses this image" -}}
+{{- end -}}
 {{- if not .Values.marquez.externalDatabase.enabled -}}
 {{- fail "marquez.externalDatabase.enabled must be true when global.production=true" -}}
 {{- end -}}

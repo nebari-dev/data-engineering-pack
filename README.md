@@ -168,7 +168,11 @@ marquez:
 - `values-nebari.yaml` - Nebari demo profile
 - `values-hardened.yaml` - hardened generic baseline
 - `values-gitops.yaml` - deterministic GitOps profile
-- `values-production.yaml` - production-oriented external-service profile
+- `values-production.yaml` - production-oriented external-service profile with
+  official digest-pinned images
+- `values-reference-production.yaml` - complete renderable reference production
+  profile without local test values
+- `values-ci-smoke.yaml` - CI-only profile for k3d/kind smoke validation
 - `templates/` - chart-owned Kubernetes resources and helpers
 - `examples/` - ArgoCD application example and sample Airflow DAGs
 - `scripts/` - browser validation and OpenLineage smoke-test helpers
