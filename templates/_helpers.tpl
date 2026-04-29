@@ -57,12 +57,18 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end -}}
 
 {{/*
-Keep the in-cluster Marquez Postgres base name shorter than 63 characters.
-StatefulSet pods, PVCs, and headless Service DNS names add suffixes, so using
-the full chart name here can push generated names over Kubernetes limits.
+Name the chart-managed Marquez Postgres objects without colliding with the
+Marquez API Service. The common case keeps the standard fullname for continuity;
+very long release names fall back to a shorter release-scoped name that still
+preserves a database-specific suffix.
 */}}
 {{- define "nebari-data-engineering-pack.marquezPostgresName" -}}
-{{- printf "%s-marquez-pg" (include "nebari-data-engineering-pack.fullname" .) | trunc 52 | trimSuffix "-" -}}
+{{- $name := printf "%s-marquez-pg" (include "nebari-data-engineering-pack.fullname" .) -}}
+{{- if gt (len $name) 63 -}}
+{{- printf "%s-mqz-pg" (.Release.Name | trunc 55 | trimSuffix "-") | trunc 63 | trimSuffix "-" -}}
+{{- else -}}
+{{- $name -}}
+{{- end -}}
 {{- end -}}
 
 {{/*
