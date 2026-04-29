@@ -51,7 +51,8 @@ pointing that route at a service you manage separately.
   such as DAGs, sourced from version-controlled repositories.
 - Production deployments should use Kubernetes Secrets and externally managed
   databases where appropriate instead of embedding credentials or relying on
-  chart-managed databases.
+  chart-managed databases; the platform services that own those external stores
+  also own backup, restore, and retention procedures.
 
 ## What Gets Deployed
 
@@ -70,7 +71,9 @@ At a high level:
   auth, and Launchpad metadata.
 
 Production profiles move Airflow and Marquez toward externally managed
-databases/secrets and away from runtime dependency installation.
+databases/secrets and away from runtime dependency installation. See
+[Operations](docs/operations.md) for the backup boundaries and controlled
+migration workflow.
 
 ## Quick Start
 

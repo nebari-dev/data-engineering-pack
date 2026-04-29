@@ -64,9 +64,14 @@ spec:
         - name: db-migrate
           image: "{{ include "nebari-data-engineering-pack.image" .Values.marquez.api.image }}"
           imagePullPolicy: {{ .Values.marquez.api.image.pullPolicy }}
+          command: ["/bin/bash", "-ec"]
           args:
-            - db-migrate
-            - /usr/src/app/config.yml
+            - |
+              exec java ${JAVA_OPTS:-} \
+                -Duser.timezone=UTC \
+                -Dlog4j2.formatMsgNoLookups=true \
+                -jar /usr/src/app/marquez-*.jar \
+                db-migrate /usr/src/app/config.yml
           {{- with .Values.marquez.migrationJob.containerSecurityContext }}
           securityContext:
             {{- toYaml . | nindent 12 }}

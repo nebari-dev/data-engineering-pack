@@ -58,6 +58,8 @@ The production profile assumes:
 - externally managed Marquez PostgreSQL
 - stable Fernet/API/JWT secrets for Airflow
 - Airflow app-native Keycloak SSO enabled
+- backup and restore procedures exist for the external databases and secrets
+  before production upgrades are attempted
 
 Production-mode validation rejects:
 
@@ -76,6 +78,12 @@ The production profile enables NetworkPolicies with
 `networkPolicy.allowedNamespaces=["envoy-gateway-system", "nebari-system"]`.
 Adjust that list if your Nebari gateway or Launchpad health checker runs in a
 different namespace.
+
+Production backups are intentionally not implemented by this chart. Airflow
+metadata, Marquez lineage metadata, result backend state, and durable secrets
+live outside the release in production and should be protected by the managed
+database and secret-management systems that own them. The local backup helper is
+only for demo profiles that use chart-managed PostgreSQL.
 
 ## ArgoCD / GitOps
 

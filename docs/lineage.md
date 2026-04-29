@@ -62,8 +62,9 @@ When using the in-cluster database, explicitly set:
 
 Marquez migrations run at API startup by default through
 `marquez.api.migrateOnStartup=true`. For production change windows, set it to
-`false`, take a database backup, and run migrations as a controlled release step
-before rolling the API deployment.
+`false`, take a managed PostgreSQL backup through your platform's database
+backup system, and run migrations as a controlled release step before rolling
+the API deployment.
 
 The chart includes a disabled-by-default migration Job for that controlled
 release step:
@@ -80,6 +81,11 @@ marquez:
 `runId` is part of the Job name. Use a new value for each migration run so Helm
 or ArgoCD creates a new immutable Job instead of trying to patch a completed
 one.
+
+The migration Job runs the Marquez image's `db-migrate` command against the same
+database configuration used by the API. The CI smoke test validates that this
+controlled Job can run successfully and that Marquez still accepts OpenLineage
+events after the migration step.
 
 Retention can be enabled with `marquez.dbRetention.enabled=true` and tuned with:
 

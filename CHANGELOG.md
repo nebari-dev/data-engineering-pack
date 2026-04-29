@@ -10,7 +10,8 @@ This release is a production-candidate chart, not a production-certified
 release. It includes production guardrails and local end-to-end validation, but
 production certification still requires environment-specific validation against
 managed Airflow databases, broker/result backend services, managed Marquez
-PostgreSQL, scanned runtime images, and real GitOps secrets.
+PostgreSQL, vulnerability review of pinned runtime image references, and real
+GitOps secrets.
 
 ### Production Readiness Work Included
 
@@ -18,6 +19,7 @@ PostgreSQL, scanned runtime images, and real GitOps secrets.
 - Production profile expectations for digest-pinned official Airflow/Marquez
   images and external Airflow/Marquez backing services.
 - Controlled Marquez migration Job support.
+- CI smoke validation for the controlled Marquez migration Job path.
 - NetworkPolicy profile for gateway-to-service, Airflow-to-Marquez, and
   Marquez-Web-to-API traffic.
 - Local browser E2E wrapper for install, upgrade, OpenLineage smoke validation,
@@ -32,5 +34,6 @@ PostgreSQL, scanned runtime images, and real GitOps secrets.
 - Validate managed Marquez PostgreSQL with SSL and controlled migrations.
 - Run vulnerability scans for production images.
 - Generate SBOM/provenance for any images maintained by this project.
-- Test backup and restore against production-like managed services.
+- Confirm backup and restore procedures with the managed services that own
+  production Airflow and Marquez state.
 - Keep browser E2E passing with NetworkPolicies enabled.

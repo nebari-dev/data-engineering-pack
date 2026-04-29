@@ -53,6 +53,10 @@ jobs:
           render_and_validate data-eng-production -f values-production.yaml
           render_and_validate data-eng-reference-production -f values-reference-production.yaml
           render_and_validate data-eng-ci-smoke -f values-ci-smoke.yaml
+          render_and_validate data-eng-ci-smoke-migration -f values-ci-smoke.yaml \
+            --set marquez.api.migrateOnStartup=false \
+            --set marquez.migrationJob.enabled=true \
+            --set marquez.migrationJob.runId=ci-smoke
           render_and_validate data-eng-gitsync -f values-nebari.yaml ${common_args} \
             --set airflow.dags.gitSync.enabled=true \
             --set airflow.dags.gitSync.repo=https://github.com/example/dags.git

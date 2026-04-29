@@ -77,24 +77,39 @@ At minimum, production monitoring should cover:
 
 ## Backup And Restore
 
-Back up before every controlled migration or chart upgrade that changes
-persistent data behavior.
+The pack does not own production backups. In production mode it requires the
+stateful stores to be external services, so the platform team that operates
+those services owns backup scheduling, retention, restore testing, encryption,
+and access control. The chart's responsibility is to make the state boundaries
+clear and to avoid hiding production state inside disposable pods.
+
+Back up before every controlled migration or chart upgrade that changes a
+stateful service version, schema, secret, or persistence setting.
 
 Airflow:
 
-- Back up the metadata database.
+- Back up the external metadata database. This contains DAG run history, task
+  instance state, schedules, variables, connections metadata, and other Airflow
+  control-plane state.
 - Confirm Fernet/API/JWT secrets are stored outside Helm and can be restored.
+  The Fernet key is required to decrypt encrypted Airflow connection and
+  variable values.
 - Keep DAGs in version control.
 - Store task logs remotely and verify read access after restore.
 - Treat broker state as transient unless your executor/backend requires a
-  different recovery procedure.
+  different recovery procedure. If your result backend stores durable records,
+  include it in your platform backup plan.
 
 Marquez:
 
-- Back up the managed PostgreSQL database before migrations.
+- Back up the managed PostgreSQL database. This contains namespaces, jobs,
+  datasets, runs, and ingested OpenLineage event state.
 - Record the Marquez image tag and chart version used for each migration.
 - Test restoring Marquez into a staging namespace and verify the Web UI can read
   restored jobs, datasets, and runs.
+
+The chart-managed PostgreSQL instances in demo/local profiles are not the
+production backup model. They are useful for development and CI only.
 
 For local/demo profiles that use chart-managed PostgreSQL, the helper below can
 create SQL dumps for Airflow metadata and Marquez:
@@ -113,11 +128,38 @@ scripts/backup-local-databases.sh restore
 Do not use that helper as a substitute for managed database snapshot and restore
 procedures in production.
 
+## Migration Validation
+
+There are two migration paths to account for:
+
+- Airflow metadata database migrations are handled by the upstream Airflow Helm
+  chart. Before upgrading Airflow or the Airflow chart in production, back up
+  the external Airflow metadata database and verify the Airflow migration job
+  succeeds in staging.
+- Marquez database migrations are controlled by this pack. Production mode
+  requires `marquez.api.migrateOnStartup=false`; run migrations explicitly with
+  `marquez.migrationJob.enabled=true` and a unique
+  `marquez.migrationJob.runId`.
+
+The CI smoke validator exercises the Marquez migration path against the
+temporary k3d install. It installs the chart, verifies Airflow and Marquez,
+performs a Helm upgrade that disables startup migrations and runs the controlled
+Marquez migration Job, waits for the Job to complete, and then emits another
+OpenLineage event to verify Marquez still accepts writes:
+
+```bash
+scripts/validate-ci-smoke.sh
+```
+
+Set `VALIDATE_MARQUEZ_MIGRATION=false` only when debugging an unrelated smoke
+test failure.
+
 ## Upgrade Procedure
 
 1. Render the new chart and compare the diff.
 2. Confirm production guardrails pass with `global.production=true`.
-3. Back up Airflow metadata and Marquez PostgreSQL.
+3. Back up Airflow metadata and Marquez PostgreSQL through the managed database
+   services that own those stores.
 4. If Marquez migrations are required, run `marquez.migrationJob.enabled=true`
    with a new `marquez.migrationJob.runId`.
 5. Upgrade the release.
