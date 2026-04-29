@@ -21,6 +21,8 @@ Useful overrides:
   FORCE_NEBARIAPP_FINALIZER_CLEANUP=true
   AIRFLOW_USERNAME=<username>
   AIRFLOW_PASSWORD=<password>
+  VALIDATE_DAG_LINEAGE=true
+  EXPECT_LANDING_HEALTHY=false
 
 The script installs from the current working tree, validates browser access
 through Nebari auth with Playwright, emits an OpenLineage smoke event, validates
@@ -28,6 +30,10 @@ lineage in Marquez, performs a harmless Helm upgrade, validates again, and then
 uninstalls unless KEEP_INSTALLED=true.
 Set AIRFLOW_USERNAME and AIRFLOW_PASSWORD when the target Airflow deployment
 should be validated past its own login screen.
+Set VALIDATE_DAG_LINEAGE=true to also copy the sample DAG into Airflow, trigger
+it, and assert that Airflow-emitted lineage reaches Marquez.
+Set EXPECT_LANDING_HEALTHY=false only when intentionally validating an install
+where Launchpad health checks are disabled or still converging externally.
 EOF
 }
 
@@ -54,6 +60,7 @@ keep_installed="${KEEP_INSTALLED:-false}"
 delete_pvcs="${DELETE_PVCS:-false}"
 force_finalizer_cleanup="${FORCE_NEBARIAPP_FINALIZER_CLEANUP:-false}"
 skip_preflight="${SKIP_PREFLIGHT:-false}"
+validate_dag_lineage="${VALIDATE_DAG_LINEAGE:-false}"
 
 value_args=()
 for values_file in ${values_files}; do
@@ -173,13 +180,24 @@ wait_for_ready() {
 
 validate_browser_and_lineage() {
   local pass_name
+  local expected_marquez_text
   pass_name="$1"
+  expected_marquez_text="${EXPECT_MARQUEZ_TEXT:-nebari_pack_smoke}"
 
   NAMESPACE="${namespace}" \
   RELEASE_NAME="${release}" \
   ./scripts/emit-openlineage-smoke.sh
 
-  EXPECT_MARQUEZ_TEXT=nebari_pack_smoke \
+  if [[ "${validate_dag_lineage}" == "true" ]]; then
+    NAMESPACE="${namespace}" \
+    RELEASE_NAME="${release}" \
+    OPENLINEAGE_NAMESPACE="${OPENLINEAGE_NAMESPACE:-data-platform}" \
+    ./scripts/validate-airflow-dag-lineage.sh
+    expected_marquez_text="${DAG_ID:-openlineage_smoke}"
+  fi
+
+  EXPECT_MARQUEZ_TEXT="${expected_marquez_text}" \
+  EXPECT_LANDING_HEALTHY="${EXPECT_LANDING_HEALTHY:-true}" \
   NEBARI_BASE_DOMAIN="${base_domain}" \
   NAMESPACE="${namespace}" \
   ARTIFACT_DIR="${artifact_dir}/${pass_name}" \

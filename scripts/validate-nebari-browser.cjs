@@ -14,6 +14,8 @@ const baseUrl = process.env.NEBARI_BASE_URL || `https://${baseDomain}/`;
 const airflowUrl = process.env.AIRFLOW_URL || `https://airflow.${baseDomain}/`;
 const marquezUrl = process.env.MARQUEZ_URL || `https://lineage.${baseDomain}/`;
 const expectedMarquezText = process.env.EXPECT_MARQUEZ_TEXT || "";
+const expectLandingHealthy = process.env.EXPECT_LANDING_HEALTHY === "true";
+const landingHealthTimeoutSeconds = Number(process.env.LANDING_HEALTH_TIMEOUT_SECONDS || "120");
 const airflowUsername = process.env.AIRFLOW_USERNAME || "";
 const airflowPassword = process.env.AIRFLOW_PASSWORD || "";
 const artifactDir =
@@ -145,6 +147,24 @@ function assertIncludes(result, patterns) {
   }
 }
 
+async function waitForLandingHealth(page) {
+  const deadline = Date.now() + landingHealthTimeoutSeconds * 1000;
+  const healthyPatterns = [/Airflow[\s\S]{0,200}Healthy/i, /Marquez[\s\S]{0,200}Healthy/i];
+
+  while (Date.now() < deadline) {
+    const text = await bodyText(page);
+    if (healthyPatterns.every((pattern) => pattern.test(text))) {
+      return;
+    }
+
+    await page.waitForTimeout(10000);
+    await page.reload({ waitUntil: "domcontentloaded", timeout: 60000 }).catch(() => {});
+  }
+
+  const text = (await bodyText(page)).replace(/\s+/g, " ").trim();
+  throw new Error(`Landing page did not show Airflow and Marquez as Healthy within ${landingHealthTimeoutSeconds}s: ${text}`);
+}
+
 async function validateLanding(context, creds) {
   const page = await context.newPage();
   const logs = [];
@@ -152,6 +172,9 @@ async function validateLanding(context, creds) {
   await page.goto(baseUrl, { waitUntil: "domcontentloaded", timeout: 60000 });
   await completeKeycloakIfPresent(page, creds);
   await page.waitForTimeout(5000);
+  if (expectLandingHealthy) {
+    await waitForLandingHealth(page);
+  }
   const result = await capture(page, "landing", logs);
   assertIncludes(result, [/Nebari|Launchpad/i, /Airflow/i, /Marquez/i]);
   await page.close();

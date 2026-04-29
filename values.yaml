@@ -57,7 +57,7 @@ nebariapp:
       priority: 1
       healthCheck:
         enabled: true
-        path: "/"
+        path: "/monitor/health"
         intervalSeconds: 30
         timeoutSeconds: 5
 
@@ -97,7 +97,7 @@ nebariapp:
       priority: 2
       healthCheck:
         enabled: true
-        path: "/"
+        path: "/healthcheck"
         intervalSeconds: 30
         timeoutSeconds: 5
 
@@ -307,7 +307,8 @@ networkPolicy:
   # should set this to false and use explicit namespace/pod allow rules.
   allowSameNamespace: true
   # Namespaces allowed to reach Airflow/Marquez user-facing ports when policies
-  # are enabled. In Nebari/NIC this is commonly the Envoy Gateway namespace.
+  # are enabled. In Nebari/NIC, include the Envoy Gateway namespace for routed
+  # traffic and the Nebari system namespace for Launchpad health checks.
   allowedNamespaces: []
   # Allow Airflow pods in this release to send OpenLineage events to Marquez API.
   allowAirflowToMarquez: true

@@ -38,6 +38,24 @@ The wrapper does not delete PVCs unless `DELETE_PVCS=true`.
 If a local test operator leaves NebariApp finalizers stuck during uninstall,
 rerun with `FORCE_NEBARIAPP_FINALIZER_CLEANUP=true`.
 
+Set `KEEP_INSTALLED=true` when you want to inspect the deployed Airflow and
+Marquez URLs after validation. Set `VALIDATE_DAG_LINEAGE=true` to also copy the
+sample DAG into Airflow, trigger it, and verify that DAG-emitted OpenLineage
+appears in Marquez.
+
+For hardened local validation, include NetworkPolicies:
+
+```bash
+NEBARI_BASE_DOMAIN=<nebari-base-domain> \
+VALIDATE_DAG_LINEAGE=true \
+HELM_EXTRA_ARGS='--set networkPolicy.enabled=true --set networkPolicy.allowSameNamespace=false --set networkPolicy.allowedNamespaces[0]=envoy-gateway-system --set networkPolicy.allowedNamespaces[1]=nebari-system' \
+./scripts/validate-nebari-e2e.sh
+```
+
+Also include the namespace that runs Nebari Launchpad health checks, commonly
+`nebari-system`, when `allowSameNamespace=false`. Otherwise the public routes
+can work while Launchpad still marks the services unhealthy.
+
 ## Monitoring
 
 At minimum, production monitoring should cover:
@@ -74,6 +92,23 @@ Marquez:
 - Record the Marquez image tag and chart version used for each migration.
 - Test restoring Marquez into a staging namespace and verify the Web UI can read
   restored jobs, datasets, and runs.
+
+For local/demo profiles that use chart-managed PostgreSQL, the helper below can
+create SQL dumps for Airflow metadata and Marquez:
+
+```bash
+scripts/backup-local-databases.sh backup
+```
+
+Restore is intentionally guarded because it overwrites local database state:
+
+```bash
+CONFIRM_RESTORE=true RESTORE_DIR=/tmp/nebari-pack-backups/<timestamp> \
+scripts/backup-local-databases.sh restore
+```
+
+Do not use that helper as a substitute for managed database snapshot and restore
+procedures in production.
 
 ## Upgrade Procedure
 

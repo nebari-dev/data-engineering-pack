@@ -60,6 +60,7 @@ networkPolicy:
   allowSameNamespace: false
   allowedNamespaces:
     - envoy-gateway-system
+    - nebari-system
   allowAirflowToMarquez: true
   allowMarquezWebToApi: true
 

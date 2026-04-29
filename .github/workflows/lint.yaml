@@ -58,6 +58,11 @@ jobs:
           render_and_validate data-eng-keycloak -f values-nebari.yaml ${common_args} \
             --set airflow.keycloakWebSSO.enabled=true \
             --set airflow.keycloakWebSSO.oidcClientSecretName=data-eng-airflow-web-oidc-client
+          render_and_validate data-eng-networkpolicy -f values-nebari.yaml ${common_args} \
+            --set networkPolicy.enabled=true \
+            --set networkPolicy.allowSameNamespace=false \
+            --set networkPolicy.allowedNamespaces[0]=envoy-gateway-system \
+            --set networkPolicy.allowedNamespaces[1]=nebari-system
           render_and_validate data-eng-marquez-migration -f values-nebari.yaml ${common_args} \
             --set marquez.migrationJob.enabled=true \
             --set marquez.migrationJob.runId=test001

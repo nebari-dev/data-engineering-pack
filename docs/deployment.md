@@ -73,8 +73,9 @@ Production-mode validation rejects:
 - disabled NetworkPolicies or broad same-namespace ingress
 
 The production profile enables NetworkPolicies with
-`networkPolicy.allowedNamespaces=["envoy-gateway-system"]`. Adjust that list if
-your Nebari gateway runs in a different namespace.
+`networkPolicy.allowedNamespaces=["envoy-gateway-system", "nebari-system"]`.
+Adjust that list if your Nebari gateway or Launchpad health checker runs in a
+different namespace.
 
 ## ArgoCD / GitOps
 
@@ -111,3 +112,14 @@ Do not rely on Helm-generated random secrets for GitOps production installs.
 
 For production GitOps, include `values-production.yaml`, replace the placeholder
 domain/image values, and pre-create every referenced secret before syncing.
+
+For a local ArgoCD smoke test against a Nebari/NIC cluster, use:
+
+```bash
+NEBARI_BASE_DOMAIN=<nebari-base-domain> \
+./scripts/validate-local-argocd.sh
+```
+
+That helper creates a temporary ArgoCD Application, waits for `Synced` and
+`Healthy`, runs browser/OpenLineage validation, and deletes the Application
+unless `KEEP_ARGOCD_APP=true`.
