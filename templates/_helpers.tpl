@@ -58,13 +58,13 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 
 {{/*
 Name the chart-managed Marquez Postgres objects without colliding with the
-Marquez API Service. The common case keeps the standard fullname for continuity;
-very long release names fall back to a shorter release-scoped name that still
-preserves a database-specific suffix.
+Marquez API Service or exceeding StatefulSet-derived label limits. The common
+case keeps the standard fullname for continuity; longer release names fall back
+to a shorter release-scoped name that still preserves a database-specific suffix.
 */}}
 {{- define "nebari-data-engineering-pack.marquezPostgresName" -}}
 {{- $name := printf "%s-marquez-pg" (include "nebari-data-engineering-pack.fullname" .) -}}
-{{- if gt (len $name) 63 -}}
+{{- if gt (len $name) 52 -}}
 {{- printf "%s-mqz-pg" (.Release.Name | trunc 55 | trimSuffix "-") | trunc 63 | trimSuffix "-" -}}
 {{- else -}}
 {{- $name -}}
