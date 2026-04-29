@@ -89,6 +89,49 @@ wait_for_app() {
   done
 }
 
+wait_for_nebariapp() {
+  local app_name="$1"
+  local condition
+
+  for condition in Ready TLSReady RoutingReady AuthReady; do
+    if ! kubectl -n "${namespace}" wait \
+      "--for=condition=${condition}" "nebariapp/${app_name}" \
+      --timeout=5m; then
+      echo "Timed out waiting for NebariApp ${app_name} condition ${condition}" >&2
+      kubectl -n "${namespace}" get "nebariapp/${app_name}" -o yaml || true
+      exit 1
+    fi
+  done
+}
+
+wait_for_https_endpoint() {
+  local name="$1"
+  local url="$2"
+  local deadline status
+  deadline=$((SECONDS + timeout_seconds))
+  status="unknown"
+
+  until false; do
+    status="$(curl -k -sS --connect-timeout 5 --max-time 10 \
+      -o /dev/null -w '%{http_code}' "${url}" 2>/dev/null || echo 000)"
+
+    # Nebari-protected routes normally return 302 to Keycloak before login.
+    # Treat other non-404 client responses as routable; browser validation
+    # performs the authenticated UI checks immediately after this gate.
+    if [[ "${status}" =~ ^[0-9]{3}$ ]] && (( status >= 200 && status < 500 && status != 404 )); then
+      return
+    fi
+
+    if (( SECONDS >= deadline )); then
+      echo "Timed out waiting for ${name} endpoint ${url}; last HTTP status: ${status}" >&2
+      kubectl -n "${namespace}" get httproute,nebariapp -o wide || true
+      exit 1
+    fi
+
+    sleep 10
+  done
+}
+
 cleanup() {
   if [[ "${keep_argocd_app}" == "true" ]]; then
     return
@@ -118,6 +161,7 @@ create_test_secret() {
 require_command git
 require_command kubectl
 require_command node
+require_command curl
 
 trap cleanup EXIT
 
@@ -223,12 +267,10 @@ EOF
 
 wait_for_app
 
-kubectl -n "${namespace}" wait \
-  --for=condition=Ready "nebariapp/${release}-nebari-data-engineering-pack-airflow" \
-  --timeout=5m
-kubectl -n "${namespace}" wait \
-  --for=condition=Ready "nebariapp/${release}-nebari-data-engineering-pack-marquez" \
-  --timeout=5m
+wait_for_nebariapp "${release}-nebari-data-engineering-pack-airflow"
+wait_for_nebariapp "${release}-nebari-data-engineering-pack-marquez"
+wait_for_https_endpoint Airflow "https://${airflow_hostname}/"
+wait_for_https_endpoint Marquez "https://${marquez_hostname}/"
 
 NAMESPACE="${namespace}" RELEASE_NAME="${release}" ./scripts/emit-openlineage-smoke.sh
 

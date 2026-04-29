@@ -231,36 +231,58 @@ async function validateMarquez(context, creds) {
 
 (async () => {
   fs.mkdirSync(artifactDir, { recursive: true });
-  const creds = credentials();
-  const browser = await chromium.launch({ headless: true });
-  const context = await browser.newContext({
-    ignoreHTTPSErrors: true,
-    timezoneId: process.env.PLAYWRIGHT_TIMEZONE || "America/New_York",
-    viewport: { width: 1440, height: 900 },
-  });
-
   const results = [];
-  results.push(await validateLanding(context, creds));
-  await context.storageState({ path: storageStatePath });
-  results.push(await validateAirflow(context, creds));
-  await context.storageState({ path: storageStatePath });
-  results.push(await validateMarquez(context, creds));
-
-  await browser.close();
-
-  const report = {
-    baseUrl,
-    airflowUrl,
-    marquezUrl,
-    artifactDir,
-    results: results.map((result) => ({
-      ...result,
-      text: result.text.slice(0, 1000),
-    })),
-  };
   const reportPath = path.join(artifactDir, "report.json");
-  fs.writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
-  console.log(JSON.stringify({ status: "ok", artifactDir, reportPath }, null, 2));
+  let browser;
+
+  const writeReport = (status, err) => {
+    const report = {
+      status,
+      baseUrl,
+      airflowUrl,
+      marquezUrl,
+      artifactDir,
+      results: results.map((result) => ({
+        ...result,
+        text: result.text.slice(0, 1000),
+      })),
+    };
+    if (err) {
+      report.error = {
+        message: err.message || String(err),
+        stack: err.stack || "",
+      };
+    }
+    fs.writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
+  };
+
+  try {
+    const creds = credentials();
+    browser = await chromium.launch({ headless: true });
+    const context = await browser.newContext({
+      ignoreHTTPSErrors: true,
+      timezoneId: process.env.PLAYWRIGHT_TIMEZONE || "America/New_York",
+      viewport: { width: 1440, height: 900 },
+    });
+
+    results.push(await validateLanding(context, creds));
+    await context.storageState({ path: storageStatePath });
+    results.push(await validateAirflow(context, creds));
+    await context.storageState({ path: storageStatePath });
+    results.push(await validateMarquez(context, creds));
+
+    await browser.close();
+    browser = undefined;
+    writeReport("ok");
+    console.log(JSON.stringify({ status: "ok", artifactDir, reportPath }, null, 2));
+  } catch (err) {
+    writeReport("failed", err);
+    throw err;
+  } finally {
+    if (browser) {
+      await browser.close().catch(() => {});
+    }
+  }
 })().catch((err) => {
   console.error(err.stack || err.message || String(err));
   process.exit(1);
