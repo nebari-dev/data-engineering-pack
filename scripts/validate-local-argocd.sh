@@ -17,6 +17,10 @@ Useful overrides:
   TARGET_REVISION=<branch-or-sha>
   GATEWAY_NAMESPACE=envoy-gateway-system
   NEBARI_SYSTEM_NAMESPACE=nebari-system
+  AIRFLOW_FERNET_KEY=<local-fernet-key>
+  AIRFLOW_API_SECRET_KEY=<local-api-secret>
+  AIRFLOW_JWT_SECRET=<local-jwt-secret>
+  AIRFLOW_REDIS_PASSWORD=<local-redis-password>
   KEEP_ARGOCD_APP=true
   EXPECT_LANDING_HEALTHY=false
   ARTIFACT_DIR=/tmp/nebari-pack-validation/argocd
@@ -52,6 +56,10 @@ marquez_hostname="${MARQUEZ_HOSTNAME:-lineage-argocd.${base_domain}}"
 airflow_username="${AIRFLOW_USERNAME:-admin}"
 airflow_password="${AIRFLOW_PASSWORD:-admin}"
 marquez_password="${MARQUEZ_POSTGRES_PASSWORD:-test-postgres-password}"
+airflow_fernet_key="${AIRFLOW_FERNET_KEY:-MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=}"
+airflow_api_secret_key="${AIRFLOW_API_SECRET_KEY:-local-api-secret-key}"
+airflow_jwt_secret="${AIRFLOW_JWT_SECRET:-local-jwt-secret}"
+airflow_redis_password="${AIRFLOW_REDIS_PASSWORD:-local-redis-password}"
 gateway_namespace="${GATEWAY_NAMESPACE:-envoy-gateway-system}"
 nebari_system_namespace="${NEBARI_SYSTEM_NAMESPACE:-nebari-system}"
 
@@ -127,6 +135,16 @@ spec:
           value: ${marquez_hostname}
         - name: marquez.postgresql.auth.password
           value: ${marquez_password}
+        - name: airflow.fernetKey
+          value: ${airflow_fernet_key}
+        - name: airflow.apiSecretKey
+          value: ${airflow_api_secret_key}
+        - name: airflow.jwtSecret
+          value: ${airflow_jwt_secret}
+        - name: airflow.redis.password
+          value: ${airflow_redis_password}
+        - name: airflow.data.brokerUrl
+          value: redis://:${airflow_redis_password}@${release}-redis:6379/0
         - name: airflow.webserver.defaultUser.enabled
           value: "true"
         - name: airflow.webserver.defaultUser.role
