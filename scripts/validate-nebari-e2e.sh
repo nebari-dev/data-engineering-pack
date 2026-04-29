@@ -12,17 +12,22 @@ Useful overrides:
   NAMESPACE=data-engineering
   RELEASE_NAME=data-eng
   VALUES_FILES="values-nebari.yaml"
+  HELM_EXTRA_ARGS="--set key=value ..."
   MARQUEZ_POSTGRES_PASSWORD=<password>
   ARTIFACT_DIR=/tmp/nebari-pack-validation/e2e
   SKIP_PREFLIGHT=true
   KEEP_INSTALLED=true
   DELETE_PVCS=true
   FORCE_NEBARIAPP_FINALIZER_CLEANUP=true
+  AIRFLOW_USERNAME=<username>
+  AIRFLOW_PASSWORD=<password>
 
 The script installs from the current working tree, validates browser access
 through Nebari auth with Playwright, emits an OpenLineage smoke event, validates
 lineage in Marquez, performs a harmless Helm upgrade, validates again, and then
 uninstalls unless KEEP_INSTALLED=true.
+Set AIRFLOW_USERNAME and AIRFLOW_PASSWORD when the target Airflow deployment
+should be validated past its own login screen.
 EOF
 }
 
@@ -40,6 +45,7 @@ fi
 namespace="${NAMESPACE:-data-engineering}"
 release="${RELEASE_NAME:-data-eng}"
 values_files="${VALUES_FILES:-values-nebari.yaml}"
+helm_extra_args="${HELM_EXTRA_ARGS:-}"
 marquez_password="${MARQUEZ_POSTGRES_PASSWORD:-test-postgres-password}"
 timeout="${HELM_TIMEOUT:-15m}"
 uninstall_timeout="${HELM_UNINSTALL_TIMEOUT:-5m}"
@@ -53,6 +59,11 @@ value_args=()
 for values_file in ${values_files}; do
   value_args+=("-f" "${values_file}")
 done
+
+extra_args=()
+if [[ -n "${helm_extra_args}" ]]; then
+  read -r -a extra_args <<< "${helm_extra_args}"
+fi
 
 base_set_args=(
   "--set" "global.nebari.baseDomain=${base_domain}"
@@ -103,6 +114,47 @@ uninstall_release() {
   wait_for_nebariapp_delete "nebariapp/${release}-nebari-data-engineering-pack-marquez" || true
 }
 
+delete_release_pvcs() {
+  local pvc_names=()
+  mapfile -t pvc_names < <(
+    {
+      kubectl -n "${namespace}" get pvc \
+        -l "app.kubernetes.io/instance=${release}" \
+        -o name 2>/dev/null || true
+      kubectl -n "${namespace}" get pvc \
+        -l "release=${release}" \
+        -o name 2>/dev/null || true
+    } | sort -u
+  )
+
+  if (( ${#pvc_names[@]} > 0 )); then
+    kubectl -n "${namespace}" delete "${pvc_names[@]}" \
+      --ignore-not-found \
+      --timeout="${uninstall_timeout}"
+  fi
+}
+
+delete_release_released_pvs() {
+  local pv_names=()
+  mapfile -t pv_names < <(
+    kubectl get pv -o jsonpath='{range .items[?(@.status.phase=="Released")]}{.metadata.name}{"\t"}{.spec.claimRef.namespace}{"\t"}{.spec.claimRef.name}{"\n"}{end}' |
+      awk -v namespace="${namespace}" -v release="${release}" '
+        {
+          data_prefix = "^data-" release "-"
+          logs_prefix = "^logs-" release "-"
+          redis_prefix = "^redis-db-" release "-"
+          if ($2 == namespace && ($3 ~ release || $3 ~ data_prefix || $3 ~ logs_prefix || $3 ~ redis_prefix)) {
+            print $1
+          }
+        }
+      '
+  )
+
+  if (( ${#pv_names[@]} > 0 )); then
+    kubectl delete pv "${pv_names[@]}" --ignore-not-found
+  fi
+}
+
 wait_for_ready() {
   kubectl -n "${namespace}" rollout status "deployment/${release}-api-server" --timeout="${timeout}"
   kubectl -n "${namespace}" rollout status "deployment/${release}-scheduler" --timeout="${timeout}"
@@ -150,11 +202,17 @@ kubectl label namespace "${namespace}" nebari.dev/managed=true --overwrite
 helm dependency build .
 
 uninstall_release
+if [[ "${delete_pvcs}" == "true" ]]; then
+  delete_release_released_pvs
+  delete_release_pvcs
+  delete_release_released_pvs
+fi
 
 helm upgrade --install "${release}" . \
   --namespace "${namespace}" \
   "${value_args[@]}" \
   "${base_set_args[@]}" \
+  "${extra_args[@]}" \
   --wait \
   --timeout "${timeout}"
 
@@ -165,6 +223,7 @@ helm upgrade "${release}" . \
   --namespace "${namespace}" \
   "${value_args[@]}" \
   "${base_set_args[@]}" \
+  "${extra_args[@]}" \
   --set nebariapp.airflow.landingPage.priority=10 \
   --wait \
   --timeout "${timeout}"
@@ -175,9 +234,8 @@ validate_browser_and_lineage "upgrade"
 if [[ "${keep_installed}" != "true" ]]; then
   uninstall_release
   if [[ "${delete_pvcs}" == "true" ]]; then
-    kubectl -n "${namespace}" delete pvc \
-      -l "app.kubernetes.io/instance=${release}" \
-      --ignore-not-found
+    delete_release_pvcs
+    delete_release_released_pvs
   fi
 fi
 

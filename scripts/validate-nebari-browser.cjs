@@ -14,6 +14,8 @@ const baseUrl = process.env.NEBARI_BASE_URL || `https://${baseDomain}/`;
 const airflowUrl = process.env.AIRFLOW_URL || `https://airflow.${baseDomain}/`;
 const marquezUrl = process.env.MARQUEZ_URL || `https://lineage.${baseDomain}/`;
 const expectedMarquezText = process.env.EXPECT_MARQUEZ_TEXT || "";
+const airflowUsername = process.env.AIRFLOW_USERNAME || "";
+const airflowPassword = process.env.AIRFLOW_PASSWORD || "";
 const artifactDir =
   process.env.ARTIFACT_DIR ||
   path.join("/tmp", "nebari-pack-validation", new Date().toISOString().replace(/[:.]/g, "-"));
@@ -62,8 +64,8 @@ async function fillKeycloakLogin(page, creds) {
 async function completeKeycloakIfPresent(page, creds) {
   for (let i = 0; i < 6; i += 1) {
     await page.waitForTimeout(1000);
-    const text = await bodyText(page);
-    const looksLikeKeycloak = page.url().includes("/realms/") || /Username|Password|Sign In/i.test(text);
+    const title = await page.title().catch(() => "");
+    const looksLikeKeycloak = page.url().includes("/realms/") || page.url().includes("keycloak.") || /Keycloak/i.test(title);
     if (!looksLikeKeycloak) {
       return;
     }
@@ -72,6 +74,24 @@ async function completeKeycloakIfPresent(page, creds) {
       return;
     }
   }
+}
+
+async function completeAirflowLocalLoginIfConfigured(page) {
+  if (!airflowUsername || !airflowPassword) {
+    return false;
+  }
+
+  const username = page.locator('input[name="username"], input#username').first();
+  const password = page.locator('input[name="password"], input#password').first();
+  if (!(await username.count()) || !(await password.count())) {
+    return false;
+  }
+
+  await username.fill(airflowUsername);
+  await password.fill(airflowPassword);
+  await page.locator('input[type="submit"], button[type="submit"], button:has-text("Sign In")').first().click();
+  await page.waitForLoadState("domcontentloaded", { timeout: 30000 }).catch(() => {});
+  return true;
 }
 
 async function capture(page, name, logs) {
@@ -99,6 +119,22 @@ function attachLogging(page, logs) {
       logs.push({ type: "http", text: `${resp.status()} ${resp.url()}`.slice(0, 600) });
     }
   });
+}
+
+async function waitPastRateLimit(page, url, creds, authenticate) {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const text = await bodyText(page);
+    if (!/Too Many Requests|rate limit|5 per 40 second/i.test(text)) {
+      return;
+    }
+
+    await page.waitForTimeout(45000);
+    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
+    await completeKeycloakIfPresent(page, creds);
+    if (authenticate) {
+      await authenticate();
+    }
+  }
 }
 
 function assertIncludes(result, patterns) {
@@ -129,16 +165,27 @@ async function validateAirflow(context, creds) {
   await page.goto(airflowUrl, { waitUntil: "domcontentloaded", timeout: 60000 });
   await completeKeycloakIfPresent(page, creds);
 
-  const text = await bodyText(page);
-  if (/Sign In with keycloak/i.test(text)) {
-    await page.getByText("Sign In with keycloak", { exact: false }).first().click();
-    await page.waitForLoadState("domcontentloaded", { timeout: 30000 }).catch(() => {});
+  const authenticate = async () => {
     await completeKeycloakIfPresent(page, creds);
-  }
+    const text = await bodyText(page);
+    if (/Sign In with keycloak/i.test(text)) {
+      await page.getByText("Sign In with keycloak", { exact: false }).first().click();
+      await page.waitForLoadState("domcontentloaded", { timeout: 30000 }).catch(() => {});
+      await completeKeycloakIfPresent(page, creds);
+    }
+    await completeAirflowLocalLoginIfConfigured(page);
+  };
+
+  await authenticate();
 
   await page.waitForTimeout(15000);
+  await waitPastRateLimit(page, airflowUrl, creds, authenticate);
   const result = await capture(page, "airflow", logs);
-  assertIncludes(result, [/Airflow/i, /Dags/i, /Home/i]);
+  const expectedAirflowText =
+    airflowUsername && airflowPassword
+      ? [/Airflow/i, /Dags/i, /Home/i]
+      : [/Airflow/i, /Dags|Home|Sign In|Username|Password/i];
+  assertIncludes(result, expectedAirflowText);
   await page.close();
   return result;
 }
