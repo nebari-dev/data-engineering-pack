@@ -48,20 +48,27 @@ jobs:
           render_and_validate data-eng-nebari -f values-nebari.yaml ${common_args}
           render_and_validate data-eng-hardened -f values-nebari.yaml -f values-hardened.yaml ${common_args}
           render_and_validate data-eng-gitops -f values-nebari.yaml -f values-gitops.yaml
-          render_and_validate data-eng-production -f values-nebari.yaml -f values-production.yaml
+          render_and_validate data-eng-production -f values-nebari.yaml -f values-production.yaml \
+            --set global.nebari.baseDomain=prod.nebari.internal \
+            --set airflow.defaultAirflowRepository=registry.internal/data-eng/airflow \
+            --set airflow.images.airflow.repository=registry.internal/data-eng/airflow
           render_and_validate data-eng-gitsync -f values-nebari.yaml ${common_args} \
             --set airflow.dags.gitSync.enabled=true \
             --set airflow.dags.gitSync.repo=https://github.com/example/dags.git
           render_and_validate data-eng-keycloak -f values-nebari.yaml ${common_args} \
             --set airflow.keycloakWebSSO.enabled=true \
             --set airflow.keycloakWebSSO.oidcClientSecretName=data-eng-airflow-web-oidc-client
+          render_and_validate data-eng-marquez-migration -f values-nebari.yaml ${common_args} \
+            --set marquez.migrationJob.enabled=true \
+            --set marquez.migrationJob.runId=test001
           render_and_validate data-eng-no-airflow -f values-nebari.yaml ${common_args} \
             --set airflow.enabled=false \
             --set nebariapp.airflow.enabled=false
           render_and_validate data-eng-no-marquez -f values-nebari.yaml \
             --set global.nebari.baseDomain=nebari.example.com \
             --set marquez.enabled=false \
-            --set nebariapp.marquez.enabled=false
+            --set nebariapp.marquez.enabled=false \
+            --set airflow.config.openlineage.disabled=True
           render_and_validate data-eng-minimal -f values-nebari.yaml \
             --set global.nebari.baseDomain=nebari.example.com \
             --set airflow.enabled=false \
@@ -74,3 +81,49 @@ jobs:
           helm template data-eng . -f values-nebari.yaml -f values-gitops.yaml > /tmp/gitops-a.yaml
           helm template data-eng . -f values-nebari.yaml -f values-gitops.yaml > /tmp/gitops-b.yaml
           diff -u /tmp/gitops-a.yaml /tmp/gitops-b.yaml
+
+      - name: Verify production guardrails fail unsafe renders
+        run: |
+          set -euo pipefail
+
+          expect_failure() {
+            name="$1"
+            shift
+            if helm template "$name" . "$@" >/tmp/"${name}".yaml 2>/tmp/"${name}".err; then
+              echo "Expected $name to fail, but it rendered successfully"
+              exit 1
+            fi
+            cat /tmp/"${name}".err
+          }
+
+          prod_args=(
+            -f values-nebari.yaml
+            -f values-production.yaml
+            --set global.nebari.baseDomain=prod.nebari.internal
+            --set airflow.defaultAirflowRepository=registry.internal/data-eng/airflow
+            --set airflow.images.airflow.repository=registry.internal/data-eng/airflow
+          )
+
+          expect_failure prod-placeholder-domain "${prod_args[@]}" \
+            --set global.nebari.baseDomain=nebari.example.com
+          expect_failure prod-placeholder-image "${prod_args[@]}" \
+            --set airflow.images.airflow.repository=ghcr.io/your-org/airflow-data-engineering
+          expect_failure prod-runtime-pip "${prod_args[@]}" \
+            --set airflow.pipPackages.installAtRuntime=true
+          expect_failure prod-networkpolicy-disabled "${prod_args[@]}" \
+            --set networkPolicy.enabled=false
+          expect_failure prod-broad-same-namespace "${prod_args[@]}" \
+            --set networkPolicy.allowSameNamespace=true
+          expect_failure prod-incluster-marquez-db "${prod_args[@]}" \
+            --set marquez.externalDatabase.enabled=false \
+            --set marquez.postgresql.enabled=true
+          expect_failure prod-missing-marquez-db-secret "${prod_args[@]}" \
+            --set marquez.externalDatabase.existingSecretName=
+          expect_failure prod-startup-migrations "${prod_args[@]}" \
+            --set marquez.api.migrateOnStartup=true
+          expect_failure prod-migration-missing-run-id "${prod_args[@]}" \
+            --set marquez.migrationJob.enabled=true
+          expect_failure no-marquez-without-lineage-backend -f values-nebari.yaml \
+            --set global.nebari.baseDomain=nebari.example.com \
+            --set marquez.enabled=false \
+            --set nebariapp.marquez.enabled=false

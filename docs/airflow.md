@@ -122,6 +122,34 @@ airflow:
 
 For production, prefer `airflow.connections.existingSecretName`.
 
+## Production Image
+
+Production profiles require a prebuilt Airflow image. At minimum, the image
+should include:
+
+- `apache-airflow-providers-openlineage`
+- `apache-airflow-providers-fab`
+- provider packages needed by your DAGs, such as Trino, cloud storage, or
+  warehouse providers
+- any organization-standard Python libraries imported by DAG code
+
+Configure the image with:
+
+```yaml
+airflow:
+  defaultAirflowRepository: <airflow-image-repository>
+  defaultAirflowTag: 3.2.1-openlineage
+  images:
+    airflow:
+      repository: <airflow-image-repository>
+      tag: 3.2.1-openlineage
+  pipPackages:
+    installAtRuntime: false
+```
+
+When `global.production=true`, the chart rejects runtime pip installs and
+placeholder image repositories.
+
 ## Remote Logs
 
 Production installs should use remote task logs rather than local log PVCs:

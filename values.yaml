@@ -4,6 +4,9 @@
 # Global defaults
 # =============================================================================
 global:
+  # Set true in production overlays to enable fail-fast validation for
+  # externally managed images, secrets, databases, and operational defaults.
+  production: false
   nebari:
     # Base domain used to derive NebariApp hostnames by default:
     # - airflow.<baseDomain>
@@ -300,9 +303,16 @@ airflow:
 # =============================================================================
 networkPolicy:
   enabled: false
-  # Namespaces allowed to reach Airflow/Marquez ingress ports when policies are enabled.
-  # Same-namespace traffic is always allowed.
+  # Keep broad same-namespace ingress for demo/dev profiles. Production profiles
+  # should set this to false and use explicit namespace/pod allow rules.
+  allowSameNamespace: true
+  # Namespaces allowed to reach Airflow/Marquez user-facing ports when policies
+  # are enabled. In Nebari/NIC this is commonly the Envoy Gateway namespace.
   allowedNamespaces: []
+  # Allow Airflow pods in this release to send OpenLineage events to Marquez API.
+  allowAirflowToMarquez: true
+  # Allow Marquez Web to query Marquez API.
+  allowMarquezWebToApi: true
 
 # =============================================================================
 # Marquez
@@ -339,6 +349,23 @@ marquez:
     pdb:
       enabled: false
       maxUnavailable: 1
+
+  migrationJob:
+    # Run this only as an explicit release step. Production profiles disable
+    # API startup migrations and expect migrations to be controlled separately.
+    enabled: false
+    # Set a unique value, such as a chart version or timestamp, when enabling
+    # the job so GitOps tools can create a new immutable Job for each run.
+    runId: ""
+    backoffLimit: 1
+    ttlSecondsAfterFinished: 86400
+    annotations: {}
+    podSecurityContext: {}
+    containerSecurityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+          - ALL
 
   web:
     enabled: true

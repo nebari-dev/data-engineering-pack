@@ -14,11 +14,33 @@ spec:
   policyTypes:
     - Ingress
   ingress:
+{{- if .Values.networkPolicy.allowSameNamespace }}
     - from:
         - podSelector: {}
       ports:
         - protocol: TCP
           port: {{ .Values.marquez.api.port }}
+{{- end }}
+{{- if .Values.networkPolicy.allowAirflowToMarquez }}
+    - from:
+        - podSelector:
+            matchLabels:
+              release: {{ .Release.Name }}
+              tier: airflow
+      ports:
+        - protocol: TCP
+          port: {{ .Values.marquez.api.port }}
+{{- end }}
+{{- if .Values.networkPolicy.allowMarquezWebToApi }}
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "nebari-data-engineering-pack.selectorLabels" . | nindent 14 }}
+              app.kubernetes.io/component: marquez-web
+      ports:
+        - protocol: TCP
+          port: {{ .Values.marquez.api.port }}
+{{- end }}
 {{- range $ns := .Values.networkPolicy.allowedNamespaces }}
     - from:
         - namespaceSelector:
@@ -44,11 +66,13 @@ spec:
   policyTypes:
     - Ingress
   ingress:
+{{- if .Values.networkPolicy.allowSameNamespace }}
     - from:
         - podSelector: {}
       ports:
         - protocol: TCP
           port: {{ .Values.marquez.web.port }}
+{{- end }}
 {{- range $ns := .Values.networkPolicy.allowedNamespaces }}
     - from:
         - namespaceSelector:
@@ -103,8 +127,18 @@ spec:
   policyTypes:
     - Ingress
   ingress:
+{{- if .Values.networkPolicy.allowSameNamespace }}
     - from:
         - podSelector: {}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.nebariapp.airflow.service.port | default 8080 }}
+{{- end }}
+    - from:
+        - podSelector:
+            matchLabels:
+              release: {{ .Release.Name }}
+              tier: airflow
       ports:
         - protocol: TCP
           port: {{ .Values.nebariapp.airflow.service.port | default 8080 }}

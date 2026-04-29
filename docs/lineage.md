@@ -65,6 +65,22 @@ Marquez migrations run at API startup by default through
 `false`, take a database backup, and run migrations as a controlled release step
 before rolling the API deployment.
 
+The chart includes a disabled-by-default migration Job for that controlled
+release step:
+
+```yaml
+marquez:
+  api:
+    migrateOnStartup: false
+  migrationJob:
+    enabled: true
+    runId: "2026-04-29"
+```
+
+`runId` is part of the Job name. Use a new value for each migration run so Helm
+or ArgoCD creates a new immutable Job instead of trying to patch a completed
+one.
+
 Retention can be enabled with `marquez.dbRetention.enabled=true` and tuned with:
 
 - `marquez.dbRetention.frequencyMins`

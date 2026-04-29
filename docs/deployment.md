@@ -38,13 +38,18 @@ API/Web resources, and Marquez PodDisruptionBudgets.
 ## Production
 
 Layer `values-production.yaml` after `values-nebari.yaml` and replace the
-placeholder image and secret names before installing:
+placeholder domain/image values before installing. This profile sets
+`global.production=true`, so Helm intentionally fails fast when production
+inputs still point at placeholders or unsafe demo defaults.
 
 ```bash
 helm upgrade --install data-eng . \
   --namespace data-engineering \
   -f values-nebari.yaml \
-  -f values-production.yaml
+  -f values-production.yaml \
+  --set global.nebari.baseDomain=<nebari-base-domain> \
+  --set airflow.defaultAirflowRepository=<airflow-image-repository> \
+  --set airflow.images.airflow.repository=<airflow-image-repository>
 ```
 
 The production profile assumes:
@@ -54,6 +59,22 @@ The production profile assumes:
 - externally managed Marquez PostgreSQL
 - stable Fernet/API/JWT secrets for Airflow
 - Airflow app-native Keycloak SSO enabled
+
+Production-mode validation rejects:
+
+- placeholder domains such as `nebari.example.com`
+- placeholder Airflow image repositories such as `ghcr.io/your-org/...`
+- runtime Airflow pip installs
+- Airflow chart-managed PostgreSQL or Redis
+- missing Airflow Fernet/API/JWT/database/broker secret names
+- Marquez in-cluster PostgreSQL
+- missing Marquez external database secret
+- Marquez startup migrations
+- disabled NetworkPolicies or broad same-namespace ingress
+
+The production profile enables NetworkPolicies with
+`networkPolicy.allowedNamespaces=["envoy-gateway-system"]`. Adjust that list if
+your Nebari gateway runs in a different namespace.
 
 ## ArgoCD / GitOps
 
@@ -87,3 +108,6 @@ Common GitOps/production secrets:
 - `data-eng-marquez-db`
 
 Do not rely on Helm-generated random secrets for GitOps production installs.
+
+For production GitOps, include `values-production.yaml`, replace the placeholder
+domain/image values, and pre-create every referenced secret before syncing.

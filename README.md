@@ -158,6 +158,7 @@ marquez:
 - [Airflow configuration](docs/airflow.md)
 - [Auth and NebariApp flow](docs/auth-flow.md)
 - [OpenLineage and Marquez](docs/lineage.md)
+- [Operations](docs/operations.md)
 - [Troubleshooting](docs/troubleshooting.md)
 
 ## Repo Organization

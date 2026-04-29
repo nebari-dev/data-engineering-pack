@@ -8,6 +8,10 @@
       "type": "object",
       "additionalProperties": true,
       "properties": {
+        "production": {
+          "type": "boolean",
+          "description": "Enable production-mode validation for externally managed images, secrets, databases, and operational defaults."
+        },
         "nebari": {
           "type": "object",
           "additionalProperties": true,
@@ -39,6 +43,33 @@
       "type": "object",
       "additionalProperties": true,
       "properties": {
+        "defaultAirflowRepository": {
+          "type": ["string", "null"]
+        },
+        "fernetKeySecretName": {
+          "type": ["string", "null"]
+        },
+        "apiSecretKeySecretName": {
+          "type": ["string", "null"]
+        },
+        "jwtSecretName": {
+          "type": ["string", "null"]
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "metadataSecretName": {
+              "type": ["string", "null"]
+            },
+            "resultBackendSecretName": {
+              "type": ["string", "null"]
+            },
+            "brokerUrlSecretName": {
+              "type": ["string", "null"]
+            }
+          }
+        },
         "dags": {
           "type": "object",
           "additionalProperties": true,
@@ -215,6 +246,26 @@
         "externalDatabase": {
           "$ref": "#/definitions/marquezExternalDatabase"
         },
+        "migrationJob": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "runId": {
+              "type": "string"
+            },
+            "backoffLimit": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "ttlSecondsAfterFinished": {
+              "type": ["integer", "null"],
+              "minimum": 0
+            }
+          }
+        },
         "postgresql": {
           "$ref": "#/definitions/marquezPostgresql"
         }
@@ -329,6 +380,32 @@
           }
         }
       ]
+    }
+    ,
+    "networkPolicy": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "allowSameNamespace": {
+          "type": "boolean"
+        },
+        "allowedNamespaces": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "allowAirflowToMarquez": {
+          "type": "boolean"
+        },
+        "allowMarquezWebToApi": {
+          "type": "boolean"
+        }
+      }
     }
   },
   "definitions": {

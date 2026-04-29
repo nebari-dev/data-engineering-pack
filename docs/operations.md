@@ -1,0 +1,108 @@
+# Operations
+
+This page describes the production operating model for the pack. It is not a
+replacement for your platform runbooks, but it lists the service-specific checks
+and release steps this chart expects.
+
+## Production Checklist
+
+Before installing with `global.production=true`, confirm:
+
+- `global.nebari.baseDomain` is the real Nebari base domain.
+- Airflow uses a prebuilt image with required providers installed.
+- `airflow.pipPackages.installAtRuntime=false`.
+- Airflow metadata database, result backend, broker, Fernet, API, and JWT
+  secrets exist before sync.
+- Airflow remote logging is configured for task logs.
+- Marquez uses managed PostgreSQL through `marquez.externalDatabase`.
+- `marquez.api.migrateOnStartup=false`.
+- Any Marquez migration is run through `marquez.migrationJob`.
+- NetworkPolicies include the real gateway namespace and any extra approved
+  namespaces.
+- ArgoCD or Helm has a tested rollback path.
+
+## Local E2E Validation
+
+Use the local wrapper when validating against a real Nebari/NIC cluster:
+
+```bash
+NEBARI_BASE_DOMAIN=<nebari-base-domain> \
+./scripts/validate-nebari-e2e.sh
+```
+
+The wrapper installs from the current working tree, waits for readiness, emits
+an OpenLineage smoke event, validates Airflow and Marquez in a browser with
+Playwright, performs a harmless Helm upgrade, validates again, and uninstalls.
+
+The wrapper does not delete PVCs unless `DELETE_PVCS=true`.
+If a local test operator leaves NebariApp finalizers stuck during uninstall,
+rerun with `FORCE_NEBARIAPP_FINALIZER_CLEANUP=true`.
+
+## Monitoring
+
+At minimum, production monitoring should cover:
+
+- Airflow API/UI availability
+- Airflow scheduler heartbeat
+- queued, running, failed, and retrying task counts
+- worker capacity and pod restarts
+- Airflow metadata database connectivity
+- Airflow broker/result backend connectivity
+- Marquez API admin health endpoint
+- Marquez Web availability
+- Marquez PostgreSQL connection count, storage, latency, and backups
+- OpenLineage event ingestion failures
+- NebariApp `Ready`, `RoutingReady`, `TLSReady`, and `AuthReady` conditions
+
+## Backup And Restore
+
+Back up before every controlled migration or chart upgrade that changes
+persistent data behavior.
+
+Airflow:
+
+- Back up the metadata database.
+- Confirm Fernet/API/JWT secrets are stored outside Helm and can be restored.
+- Keep DAGs in version control.
+- Store task logs remotely and verify read access after restore.
+- Treat broker state as transient unless your executor/backend requires a
+  different recovery procedure.
+
+Marquez:
+
+- Back up the managed PostgreSQL database before migrations.
+- Record the Marquez image tag and chart version used for each migration.
+- Test restoring Marquez into a staging namespace and verify the Web UI can read
+  restored jobs, datasets, and runs.
+
+## Upgrade Procedure
+
+1. Render the new chart and compare the diff.
+2. Confirm production guardrails pass with `global.production=true`.
+3. Back up Airflow metadata and Marquez PostgreSQL.
+4. If Marquez migrations are required, run `marquez.migrationJob.enabled=true`
+   with a new `marquez.migrationJob.runId`.
+5. Upgrade the release.
+6. Wait for Airflow, Marquez, and NebariApp readiness.
+7. Run the browser validation wrapper or the equivalent staging gate.
+8. Verify dashboards and logs.
+
+## Rollback Procedure
+
+1. Stop additional deploy automation for the release.
+2. Roll back the Helm release or ArgoCD revision.
+3. If the failed upgrade ran irreversible database migrations, restore the
+   matching database backup instead of relying only on workload rollback.
+4. Wait for Airflow, Marquez, and NebariApp readiness.
+5. Run browser validation and OpenLineage smoke validation.
+6. Resume deploy automation only after the rollback is verified.
+
+## Capacity Notes
+
+Size the environment from observed usage:
+
+- DAG count and parse duration drive Airflow scheduler and DAG processor needs.
+- task concurrency and executor choice drive worker CPU/memory and broker load.
+- OpenLineage event volume drives Marquez API, database write throughput, and
+  retention settings.
+- Marquez retention should be explicit for high-volume environments.
