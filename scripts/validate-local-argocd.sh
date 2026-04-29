@@ -94,6 +94,13 @@ cleanup() {
     return
   fi
   kubectl -n "${argocd_namespace}" delete application "${app_name}" --ignore-not-found --timeout=5m
+  kubectl -n "${namespace}" delete secret \
+    "${release}-airflow-fernet-key" \
+    "${release}-airflow-api-secret-key" \
+    "${release}-airflow-jwt-secret" \
+    "${release}-airflow-redis" \
+    "${release}-airflow-broker-url" \
+    --ignore-not-found || true
   kubectl delete namespace "${namespace}" --ignore-not-found --timeout=5m || true
 }
 

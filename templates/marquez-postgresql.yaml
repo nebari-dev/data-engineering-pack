@@ -65,7 +65,9 @@ spec:
       {{- end }}
   {{- if .Values.marquez.postgresql.persistence.enabled }}
   volumeClaimTemplates:
-    - metadata:
+    - apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata:
         name: postgresql-data
         labels:
           {{- include "nebari-data-engineering-pack.labels" . | nindent 10 }}
@@ -76,6 +78,7 @@ spec:
         resources:
           requests:
             storage: {{ .Values.marquez.postgresql.persistence.size | quote }}
+        volumeMode: Filesystem
         {{- with .Values.marquez.postgresql.persistence.storageClassName }}
         storageClassName: {{ . | quote }}
         {{- end }}
