@@ -97,6 +97,17 @@ cleanup() {
   kubectl delete namespace "${namespace}" --ignore-not-found --timeout=5m || true
 }
 
+create_test_secret() {
+  local secret_name="$1"
+  local key="$2"
+  local value="$3"
+
+  kubectl -n "${namespace}" create secret generic "${secret_name}" \
+    "--from-literal=${key}=${value}" \
+    --dry-run=client \
+    -o yaml | kubectl apply -f -
+}
+
 require_command git
 require_command kubectl
 require_command node
@@ -104,6 +115,21 @@ require_command node
 trap cleanup EXIT
 
 kubectl create namespace "${argocd_namespace}" --dry-run=client -o yaml | kubectl apply -f -
+
+cat <<EOF | kubectl apply -f -
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ${namespace}
+  labels:
+    nebari.dev/managed: "true"
+EOF
+
+create_test_secret "${release}-airflow-fernet-key" fernet-key "${airflow_fernet_key}"
+create_test_secret "${release}-airflow-api-secret-key" api-secret-key "${airflow_api_secret_key}"
+create_test_secret "${release}-airflow-jwt-secret" jwt-secret "${airflow_jwt_secret}"
+create_test_secret "${release}-airflow-redis" password "${airflow_redis_password}"
+create_test_secret "${release}-airflow-broker-url" connection "redis://:${airflow_redis_password}@${release}-redis:6379/0"
 
 cat <<EOF | kubectl apply -f -
 apiVersion: argoproj.io/v1alpha1
@@ -135,16 +161,20 @@ spec:
           value: ${marquez_hostname}
         - name: marquez.postgresql.auth.password
           value: ${marquez_password}
-        - name: airflow.fernetKey
-          value: ${airflow_fernet_key}
-        - name: airflow.apiSecretKey
-          value: ${airflow_api_secret_key}
-        - name: airflow.jwtSecret
-          value: ${airflow_jwt_secret}
-        - name: airflow.redis.password
-          value: ${airflow_redis_password}
-        - name: airflow.data.brokerUrl
-          value: redis://:${airflow_redis_password}@${release}-redis:6379/0
+        - name: airflow.fernetKeySecretName
+          value: ${release}-airflow-fernet-key
+        - name: airflow.apiSecretKeySecretName
+          value: ${release}-airflow-api-secret-key
+        - name: airflow.jwtSecretName
+          value: ${release}-airflow-jwt-secret
+        - name: airflow.redis.passwordSecretName
+          value: ${release}-airflow-redis
+        - name: airflow.data.brokerUrlSecretName
+          value: ${release}-airflow-broker-url
+        - name: airflow.createUserJob.useHelmHooks
+          value: "false"
+        - name: airflow.migrateDatabaseJob.useHelmHooks
+          value: "false"
         - name: airflow.webserver.defaultUser.enabled
           value: "true"
         - name: airflow.webserver.defaultUser.role
