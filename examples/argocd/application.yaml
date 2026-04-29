@@ -10,6 +10,13 @@ spec:
   destination:
     namespace: data-engineering
     server: https://kubernetes.default.svc
+  ignoreDifferences:
+    # Kubernetes can write PVC template status into StatefulSet specs; Helm
+    # never renders that generated field, so ArgoCD should not treat it as drift.
+    - group: apps
+      kind: StatefulSet
+      jsonPointers:
+        - /spec/volumeClaimTemplates/0/status
   source:
     repoURL: https://github.com/YOUR-ORG/nebari-data-engineering-pack.git
     targetRevision: main

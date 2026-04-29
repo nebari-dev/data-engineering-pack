@@ -144,6 +144,11 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: ${namespace}
+  ignoreDifferences:
+    - group: apps
+      kind: StatefulSet
+      jsonPointers:
+        - /spec/volumeClaimTemplates/0/status
   source:
     repoURL: ${repo_url}
     targetRevision: ${target_revision}
