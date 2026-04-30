@@ -139,7 +139,8 @@ There are two migration paths to account for:
 - Marquez database migrations are controlled by this pack. Production mode
   requires `marquez.api.migrateOnStartup=false`; run migrations explicitly with
   `marquez.migrationJob.enabled=true` and a unique
-  `marquez.migrationJob.runId`.
+  `marquez.migrationJob.runId`. The run id must be 20 characters or fewer and
+  label-safe because Kubernetes copies Job names into labels.
 
 The CI smoke validator exercises the Marquez migration path against the
 temporary k3d install. It installs the chart, verifies Airflow and Marquez,

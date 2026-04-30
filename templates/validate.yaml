@@ -113,3 +113,13 @@ used to fail fast when value combinations would produce misleading manifests.
 {{- end -}}
 {{- end -}}
 {{- end -}}
+
+{{- if and .Values.marquez.enabled .Values.marquez.migrationJob.enabled .Values.marquez.migrationJob.runId -}}
+{{- $migrationRunId := .Values.marquez.migrationJob.runId | toString -}}
+{{- if gt (len $migrationRunId) 20 -}}
+{{- fail "marquez.migrationJob.runId must be 20 characters or fewer so the migration Job name stays within Kubernetes label limits" -}}
+{{- end -}}
+{{- if not (regexMatch "^[A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?$" $migrationRunId) -}}
+{{- fail "marquez.migrationJob.runId must be a Kubernetes label-safe value: start and end with an alphanumeric character and use only alphanumeric characters, '-', '_' or '.'" -}}
+{{- end -}}
+{{- end -}}

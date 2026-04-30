@@ -129,14 +129,25 @@ validate_marquez_migration_flow() {
     echo "MARQUEZ_MIGRATION_RUN_ID must be 20 characters or fewer so the rendered Job name is predictable." >&2
     exit 2
   fi
-
-  local migration_job="${release}-nebari-data-engineering-pack-marquez-migration-${marquez_migration_run_id}"
+  if [[ ! "${marquez_migration_run_id}" =~ ^[A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?$ ]]; then
+    echo "MARQUEZ_MIGRATION_RUN_ID must be a Kubernetes label-safe value." >&2
+    exit 2
+  fi
 
   helm_upgrade_chart \
     --wait-for-jobs \
     --set marquez.api.migrateOnStartup=false \
     --set marquez.migrationJob.enabled=true \
     --set "marquez.migrationJob.runId=${marquez_migration_run_id}"
+
+  local migration_job
+  migration_job="$(kubectl -n "${namespace}" get job \
+    -l "app.kubernetes.io/component=marquez-migration,nebari.dev/migration-run-id=${marquez_migration_run_id}" \
+    -o jsonpath='{.items[0].metadata.name}')"
+  if [[ -z "${migration_job}" ]]; then
+    echo "Could not find Marquez migration Job for runId=${marquez_migration_run_id}" >&2
+    exit 1
+  fi
 
   kubectl -n "${namespace}" wait --for=condition=complete "job/${migration_job}" --timeout="${timeout}"
   kubectl -n "${namespace}" logs "job/${migration_job}" --tail=80

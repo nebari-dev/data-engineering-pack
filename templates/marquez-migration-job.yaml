@@ -16,11 +16,14 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: {{ include "nebari-data-engineering-pack.marquezServiceName" . }}-migration{{- with .Values.marquez.migrationJob.runId }}-{{ . | trunc 20 | trimSuffix "-" }}{{- end }}
+  name: {{ include "nebari-data-engineering-pack.marquezMigrationJobName" . }}
   namespace: {{ .Release.Namespace }}
   labels:
     {{- include "nebari-data-engineering-pack.labels" . | nindent 4 }}
     app.kubernetes.io/component: marquez-migration
+    {{- with .Values.marquez.migrationJob.runId }}
+    nebari.dev/migration-run-id: {{ . | trunc 20 | trimSuffix "-" | quote }}
+    {{- end }}
   {{- with .Values.marquez.migrationJob.annotations }}
   annotations:
     {{- toYaml . | nindent 4 }}
@@ -35,6 +38,9 @@ spec:
       labels:
         {{- include "nebari-data-engineering-pack.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: marquez-migration
+        {{- with .Values.marquez.migrationJob.runId }}
+        nebari.dev/migration-run-id: {{ . | trunc 20 | trimSuffix "-" | quote }}
+        {{- end }}
     spec:
       restartPolicy: Never
       serviceAccountName: {{ include "nebari-data-engineering-pack.marquezAPIServiceAccountName" . }}

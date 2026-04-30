@@ -185,3 +185,21 @@ showing the intended upstream version.
 {{- printf "%s:%s" $repository (required "image.tag is required when image.digest is not set" $tag) -}}
 {{- end -}}
 {{- end -}}
+
+{{/*
+Migration Jobs include the runId so GitOps tools create a fresh immutable Job
+for each run, but Kubernetes also copies the Job name into labels that must fit
+within 63 characters. Keep the runId suffix intact and truncate only the stable
+base name when needed.
+*/}}
+{{- define "nebari-data-engineering-pack.marquezMigrationJobName" -}}
+{{- $base := printf "%s-mig" (include "nebari-data-engineering-pack.marquezServiceName" .) -}}
+{{- $runId := .Values.marquez.migrationJob.runId | default "" | trunc 20 | trimSuffix "-" -}}
+{{- if $runId -}}
+{{- $suffix := printf "-%s" $runId -}}
+{{- $baseMax := int (sub 63 (len $suffix)) -}}
+{{- printf "%s%s" ($base | trunc $baseMax | trimSuffix "-") $suffix | trunc 63 | trimSuffix "-" -}}
+{{- else -}}
+{{- $base | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+{{- end -}}

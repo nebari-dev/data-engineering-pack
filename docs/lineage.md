@@ -80,7 +80,8 @@ marquez:
 
 `runId` is part of the Job name. Use a new value for each migration run so Helm
 or ArgoCD creates a new immutable Job instead of trying to patch a completed
-one.
+one. Keep it 20 characters or fewer and label-safe: start and end with an
+alphanumeric character and use only alphanumeric characters, `-`, `_`, or `.`.
 
 The migration Job runs the Marquez image's `db-migrate` command against the same
 database configuration used by the API. The CI smoke test validates that this
