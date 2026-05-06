@@ -53,6 +53,8 @@ spec:
                   key: password
             - name: POSTGRES_DB
               value: {{ .Values.marquez.postgresql.auth.database | quote }}
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
           resources:
             {{- toYaml .Values.marquez.postgresql.resources | nindent 12 }}
           volumeMounts:
