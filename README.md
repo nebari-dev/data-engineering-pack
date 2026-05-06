@@ -83,6 +83,8 @@ Prerequisites:
 - Helm and kubectl configured for the target cluster
 - a namespace labeled for Nebari management
 - a strong Marquez PostgreSQL password when using the default in-cluster Marquez database
+- HTTPS Git credentials with read access to the private DAG repository
+- Airflow connection URIs for Trino and Azure Blob Storage
 
 ```bash
 helm repo add apache-airflow https://airflow.apache.org
@@ -90,6 +92,16 @@ helm dependency build .
 
 kubectl create namespace data-engineering --dry-run=client -o yaml | kubectl apply -f -
 kubectl label namespace data-engineering nebari.dev/managed=true --overwrite
+
+kubectl -n data-engineering create secret generic airflow-git-https-secret \
+  --from-literal=GITSYNC_USERNAME=<github-username-or-x-access-token> \
+  --from-literal=GITSYNC_PASSWORD=<fine-scoped-token-or-github-app-installation-token> \
+  --from-literal=GIT_SYNC_USERNAME=<github-username-or-x-access-token> \
+  --from-literal=GIT_SYNC_PASSWORD=<fine-scoped-token-or-github-app-installation-token>
+
+kubectl -n data-engineering create secret generic airflow-demo-connections \
+  --from-literal=AIRFLOW_CONN_TRINO_DEFAULT=<trino-connection-uri> \
+  --from-literal=AIRFLOW_CONN_AZURE_BLOB_CONNECTION=<azure-blob-connection-uri>
 
 helm upgrade --install data-eng . \
   --namespace data-engineering \
@@ -113,7 +125,12 @@ airflow:
       repo: https://github.com/YOUR-ORG/YOUR-AIRFLOW-DAGS.git
       branch: main
       subPath: dags
+      credentialsSecret: airflow-git-https-secret
 ```
+
+For private GitHub organizations that disable deploy keys, back
+`credentialsSecret` with HTTPS credentials from a fine-scoped token or GitHub
+App installation token.
 
 ### Disable Airflow
 

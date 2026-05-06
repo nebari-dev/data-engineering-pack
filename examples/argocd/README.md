@@ -26,4 +26,6 @@ kubectl apply -f examples/argocd/application.yaml
 - Inline `helm.values` in the Application can override any values from `values-nebari.yaml`.
 - The Application uses sync wave `10`, matching the NIC software-pack ordering convention.
 - `ServerSideApply=true` is enabled to align with Nebari/NIC reconciliation patterns.
-- If your DAG repo is private, create and reference `airflow.dags.gitSync.credentialsSecret` or `airflow.dags.gitSync.sshKeySecret`.
+- If your DAG repo is private, create and reference `airflow.dags.gitSync.credentialsSecret`.
+  For private GitHub organizations that disable deploy keys, use HTTPS
+  credentials from a fine-scoped token or GitHub App installation token.

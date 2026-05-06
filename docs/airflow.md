@@ -32,7 +32,10 @@ airflow:
       subPath: dags
 ```
 
-For private HTTPS repos:
+For private GitHub org repos, prefer HTTPS credentials. This is also the
+required path for organizations that disable repository deploy keys. Use a
+fine-scoped GitHub token or a short-lived GitHub App installation token with
+read access to the DAG repository.
 
 ```yaml
 apiVersion: v1
@@ -43,7 +46,13 @@ type: Opaque
 stringData:
   GITSYNC_USERNAME: <username>
   GITSYNC_PASSWORD: <token>
+  GIT_SYNC_USERNAME: <username>
+  GIT_SYNC_PASSWORD: <token>
 ```
+
+The Airflow chart version used by this pack still reads the `GIT_SYNC_*` keys,
+while the git-sync container also accepts the newer `GITSYNC_*` names. Supplying
+both keeps upgrades across git-sync/chart versions uneventful.
 
 ```yaml
 airflow:
@@ -52,32 +61,6 @@ airflow:
       enabled: true
       repo: https://github.com/YOUR-ORG/YOUR-AIRFLOW-DAGS.git
       credentialsSecret: airflow-git-https-secret
-```
-
-For private SSH repos:
-
-```yaml
-apiVersion: v1
-kind: Secret
-metadata:
-  name: airflow-git-ssh-secret
-type: Opaque
-stringData:
-  gitSshKey: |
-    -----BEGIN OPENSSH PRIVATE KEY-----
-    ...
-    -----END OPENSSH PRIVATE KEY-----
-```
-
-```yaml
-airflow:
-  dags:
-    gitSync:
-      enabled: true
-      repo: git@github.com:YOUR-ORG/YOUR-AIRFLOW-DAGS.git
-      sshKeySecret: airflow-git-ssh-secret
-      knownHosts: |
-        github.com ssh-ed25519 <host-key>
 ```
 
 `PYTHONPATH` is intentionally not set by default. If your DAG repository relies
@@ -176,11 +159,22 @@ existing secret.
 
 ## Keycloak SSO
 
-Gateway auth protects the Airflow route, but Airflow still needs app-native auth
-for Airflow RBAC, API authorization, and user/session state. Enable Airflow's
-FAB OAuth integration with:
+Airflow has its own RBAC, API authorization, and user/session state. To avoid a
+second local Airflow DB login after a user has already authenticated to Nebari,
+configure Airflow for app-native Keycloak OAuth and let NebariApp provision a
+client with Airflow's callback path:
 
 ```yaml
+nebariapp:
+  airflow:
+    auth:
+      enabled: true
+      provider: keycloak
+      provisionClient: true
+      enforceAtGateway: false
+      redirectURI: /auth/oauth-authorized/keycloak
+      clientSecretRef: data-eng-airflow-web-oidc-client
+
 airflow:
   keycloakWebSSO:
     enabled: true
@@ -199,6 +193,10 @@ The Keycloak client redirect URI must include:
 ```text
 https://<airflow-host>/auth/oauth-authorized/keycloak
 ```
+
+With `enforceAtGateway=false`, Airflow is still protected by Keycloak through
+Airflow's OAuth login, but the gateway does not perform a separate OIDC flow in
+front of Airflow.
 
 ## Metrics
 
