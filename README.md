@@ -84,7 +84,7 @@ Prerequisites:
 - a namespace labeled for Nebari management
 - a strong Marquez PostgreSQL password when using the default in-cluster Marquez database
 - HTTPS Git credentials with read access to the private DAG repository
-- Airflow connection URIs for Trino and Azure Blob Storage
+- Airflow connection URIs for Trino and local S3-compatible object storage
 
 ```bash
 helm repo add apache-airflow https://airflow.apache.org
@@ -101,7 +101,7 @@ kubectl -n data-engineering create secret generic airflow-git-https-secret \
 
 kubectl -n data-engineering create secret generic airflow-demo-connections \
   --from-literal=AIRFLOW_CONN_TRINO_DEFAULT=<trino-connection-uri> \
-  --from-literal=AIRFLOW_CONN_AZURE_BLOB_CONNECTION=<azure-blob-connection-uri>
+  --from-literal=AIRFLOW_CONN_MINIO_S3='aws://minioadmin:minioadmin@?endpoint_url=http%3A%2F%2Fminio.dev.svc.cluster.local%3A9000&region_name=us-east-1&bucket=iceberg'
 
 helm upgrade --install data-eng . \
   --namespace data-engineering \

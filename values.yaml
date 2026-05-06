@@ -125,7 +125,7 @@ airflow:
     # Map of Airflow connection IDs to URI values.
     # Example:
     #   trino_default: trino://user:pass@trino-coordinator.trino:8080/iceberg
-    #   azure_blob_connection: wasbs://<account>:<key>@<container>
+    #   minio_s3: aws://minioadmin:minioadmin@?endpoint_url=http%3A%2F%2Fminio.dev.svc.cluster.local%3A9000&region_name=us-east-1&bucket=iceberg
     entries: {}
   pipPackages:
     # Runtime pip installs are convenient for demos and local exploration, but
@@ -141,11 +141,10 @@ airflow:
     profiles:
       trino-iceberg:
         - apache-airflow-providers-trino
-        - pyiceberg[adlfs]
+        - pyiceberg[s3fs]
         - pyarrow
-      azure-blob:
-        - azure-storage-blob
-        - azure-identity
+      s3-object-store:
+        - boto3
       pandas:
         - pandas
         - numpy

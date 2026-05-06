@@ -76,7 +76,7 @@ derivative image only for those extra dependencies.
 Optional dependency profiles are available:
 
 - `trino-iceberg`
-- `azure-blob`
+- `s3-object-store`
 - `pandas`
 
 Example:
@@ -86,7 +86,7 @@ airflow:
   pipPackages:
     enabledProfiles:
       - trino-iceberg
-      - azure-blob
+      - s3-object-store
 ```
 
 ## Connections
@@ -101,7 +101,7 @@ airflow:
     createSecret: true
     entries:
       trino_default: trino://user:pass@trino-coordinator.trino:8080/iceberg
-      azure_blob_connection: wasbs://account:key@container
+      minio_s3: aws://minioadmin:minioadmin@?endpoint_url=http%3A%2F%2Fminio.dev.svc.cluster.local%3A9000&region_name=us-east-1&bucket=iceberg
 ```
 
 For production, prefer `airflow.connections.existingSecretName`.

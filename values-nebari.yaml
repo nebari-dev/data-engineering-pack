@@ -57,7 +57,7 @@ airflow:
   pipPackages:
     enabledProfiles:
       - trino-iceberg
-      - azure-blob
+      - s3-object-store
       - pandas
   # Optional Airflow connections bootstrap from secret.
   connections:
