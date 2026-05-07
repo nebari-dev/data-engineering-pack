@@ -173,14 +173,20 @@ nebariapp:
       provisionClient: true
       enforceAtGateway: false
       redirectURI: /auth/oauth-authorized/keycloak
-      clientSecretRef: data-eng-airflow-web-oidc-client
+      clientSecretRef: data-eng-nebari-data-engineering-pack-airflow-oidc-client
 
 airflow:
   keycloakWebSSO:
     enabled: true
-    oidcClientSecretName: data-eng-airflow-web-oidc-client
+    oidcClientSecretName: data-eng-nebari-data-engineering-pack-airflow-oidc-client
     defaultRole: Viewer
 ```
+
+For the default `data-eng` release name, the Nebari operator provisions the
+Airflow OIDC client secret as
+`data-eng-nebari-data-engineering-pack-airflow-oidc-client`. If you install the
+pack under another Helm release name, set both secret references to the
+operator-created Airflow OIDC secret for that release.
 
 The secret must contain:
 

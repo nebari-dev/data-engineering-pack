@@ -277,6 +277,23 @@ airflow:
                   },
               }
           ]
+
+          from flask import redirect, request
+          from flask_appbuilder import expose
+          from flask_appbuilder.security.views import AuthOAuthView
+
+          class NebariKeycloakAuthOAuthView(AuthOAuthView):
+              @expose("/login/")
+              @expose("/login/<provider>")
+              def login(self, provider=None):
+                  if provider is None and len(self.appbuilder.sm.oauth_providers) == 1:
+                      target = "keycloak"
+                      if request.query_string:
+                          target += "?" + request.query_string.decode("utf-8")
+                      return redirect(target)
+                  return super().login(provider)
+
+          AUTH_VIEW = NebariKeycloakAuthOAuthView
       else:
           # Fallback for non-Nebari or pre-provisioning startup.
           AUTH_TYPE = AUTH_DB

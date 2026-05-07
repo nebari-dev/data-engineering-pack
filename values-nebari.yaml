@@ -20,7 +20,7 @@ nebariapp:
       provisionClient: true
       enforceAtGateway: false
       redirectURI: /auth/oauth-authorized/keycloak
-      clientSecretRef: data-eng-airflow-web-oidc-client
+      clientSecretRef: data-eng-nebari-data-engineering-pack-airflow-oidc-client
       scopes:
         - openid
         - profile
@@ -36,7 +36,7 @@ airflow:
     namespace: "data-platform"
   keycloakWebSSO:
     enabled: true
-    oidcClientSecretName: data-eng-airflow-web-oidc-client
+    oidcClientSecretName: data-eng-nebari-data-engineering-pack-airflow-oidc-client
     # Demo profile: allow authenticated Nebari users to operate Airflow unless
     # the deployment supplies Keycloak group mappings for narrower roles.
     defaultRole: Admin
