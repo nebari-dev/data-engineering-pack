@@ -30,8 +30,11 @@ Common causes:
 
 ## Airflow Login Loop
 
-Gateway login and Airflow app-native login are separate. Browser validation may
-need to complete both:
+Gateway login and Airflow app-native login are separate. The Nebari demo profile
+intentionally sets `nebariapp.airflow.auth.enforceAtGateway=false` so Airflow
+can use app-native Keycloak OAuth for its own RBAC instead of gateway OAuth plus
+a second Airflow login. Browser validation may still need to complete both when
+gateway enforcement is enabled in another profile:
 
 1. Nebari/Keycloak login for the route
 2. Airflow `Sign In with keycloak` for Airflow RBAC

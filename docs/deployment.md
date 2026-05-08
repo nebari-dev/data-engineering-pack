@@ -15,8 +15,9 @@ helm upgrade --install data-eng . \
   --set marquez.postgresql.auth.password=<marquez-password>
 ```
 
-This profile keeps DAG GitSync disabled until you provide a repository and uses
-in-cluster Marquez PostgreSQL by default.
+This profile enables DAG GitSync for a demo DAG repository, configures
+Nebari-native Airflow SSO, and uses in-cluster Marquez PostgreSQL by default.
+Override the DAG repository and credentials for your environment.
 
 ## Hardened Baseline
 

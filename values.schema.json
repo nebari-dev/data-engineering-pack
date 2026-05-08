@@ -177,6 +177,10 @@
             "defaultRole": {
               "type": "string",
               "enum": ["Admin", "Op", "User", "Viewer", "Public"]
+            },
+            "internalIssuerURL": {
+              "type": "string",
+              "description": "Internal Keycloak issuer URL used by Airflow pods for server-side OAuth metadata, token, and userinfo calls when public DNS is not reachable from the cluster."
             }
           },
           "allOf": [
