@@ -84,6 +84,16 @@ clusters that customize the upstream Airflow service name.
 {{- end -}}
 {{- end -}}
 
+{{/* OIDC secret name provisioned by nebari-operator for the Airflow NebariApp. */}}
+{{- define "nebari-data-engineering-pack.airflowOIDCSecretName" -}}
+{{- printf "%s-airflow-oidc-client" (include "nebari-data-engineering-pack.fullname" .) -}}
+{{- end -}}
+
+{{/* ConfigMap mounted by the upstream Airflow chart as webserver_config.py. */}}
+{{- define "nebari-data-engineering-pack.airflowApiServerConfigMapName" -}}
+{{- tpl (.Values.airflow.apiServer.apiServerConfigConfigMapName | default (printf "%s-airflow-api-server-config" (include "nebari-data-engineering-pack.fullname" .))) . -}}
+{{- end -}}
+
 {{/*
 Default the public Airflow hostname from the Nebari base domain, but fail render
 early when neither an explicit hostname nor base domain is provided. This avoids
@@ -109,6 +119,113 @@ rather than an implementation detail in the URL. Explicit hostnames still win.
 {{- $base := required "set global.nebari.baseDomain or nebariapp.marquez.hostname" .Values.global.nebari.baseDomain -}}
 {{- printf "lineage.%s" $base -}}
 {{- end -}}
+{{- end -}}
+
+{{/*
+Default the public Marquez API hostname separately from the Web UI because the
+NebariApp CRD routes all paths in one app to one backend Service.
+*/}}
+{{- define "nebari-data-engineering-pack.marquezAPIHostname" -}}
+{{- if .Values.nebariapp.marquezApi.hostname -}}
+{{- .Values.nebariapp.marquezApi.hostname -}}
+{{- else -}}
+{{- $base := required "set global.nebari.baseDomain or nebariapp.marquezApi.hostname" .Values.global.nebari.baseDomain -}}
+{{- printf "api.lineage.%s" $base -}}
+{{- end -}}
+{{- end -}}
+
+{{/* Server-side Marquez API proxy host consumed by Marquez Web. */}}
+{{- define "nebari-data-engineering-pack.marquezAPIProxyHost" -}}
+{{- if .Values.marquez.web.apiProxy.host -}}
+{{- .Values.marquez.web.apiProxy.host -}}
+{{- else -}}
+{{- include "nebari-data-engineering-pack.marquezServiceName" . -}}
+{{- end -}}
+{{- end -}}
+
+{{/* Server-side Marquez API proxy port consumed by Marquez Web. */}}
+{{- define "nebari-data-engineering-pack.marquezAPIProxyPort" -}}
+{{- if .Values.marquez.web.apiProxy.port -}}
+{{- .Values.marquez.web.apiProxy.port -}}
+{{- else -}}
+{{- .Values.marquez.service.port -}}
+{{- end -}}
+{{- end -}}
+
+{{/* Shared NebariApp spec body. */}}
+{{- define "nebari-data-engineering-pack.nebariAppSpec" -}}
+{{- $ctx := .ctx -}}
+{{- $values := .values -}}
+{{- $hostname := .hostname -}}
+{{- $serviceName := .serviceName -}}
+{{- $servicePort := .servicePort -}}
+hostname: {{ $hostname }}
+service:
+  name: {{ $serviceName }}
+  port: {{ $servicePort }}
+{{- with $values.gateway }}
+gateway: {{ . | quote }}
+{{- end }}
+{{- with $values.routing }}
+routing:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- with $values.auth }}
+auth:
+  enabled: {{ if hasKey . "enabled" }}{{ .enabled }}{{ else }}true{{ end }}
+  provider: {{ .provider | default "keycloak" }}
+  provisionClient: {{ if hasKey . "provisionClient" }}{{ .provisionClient }}{{ else }}true{{ end }}
+  {{- if hasKey . "enforceAtGateway" }}
+  enforceAtGateway: {{ .enforceAtGateway }}
+  {{- end }}
+  redirectURI: {{ .redirectURI | default "/oauth2/callback" }}
+  {{- if or .clientSecretRef $.clientSecretRefDefault }}
+  clientSecretRef: {{ (.clientSecretRef | default $.clientSecretRefDefault) | quote }}
+  {{- end }}
+  {{- with .issuerURL }}
+  issuerURL: {{ . | quote }}
+  {{- end }}
+  {{- with .scopes }}
+  scopes:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with .groups }}
+  groups:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+{{- end }}
+{{- with $values.landingPage }}
+landingPage:
+  enabled: {{ if hasKey . "enabled" }}{{ .enabled }}{{ else }}false{{ end }}
+  {{- with .displayName }}
+  displayName: {{ . | quote }}
+  {{- end }}
+  {{- with .description }}
+  description: {{ . | quote }}
+  {{- end }}
+  {{- with .icon }}
+  icon: {{ . | quote }}
+  {{- end }}
+  {{- with .category }}
+  category: {{ . | quote }}
+  {{- end }}
+  {{- with .priority }}
+  priority: {{ . }}
+  {{- end }}
+  {{- with .healthCheck }}
+  healthCheck:
+    enabled: {{ if hasKey . "enabled" }}{{ .enabled }}{{ else }}false{{ end }}
+    {{- with .path }}
+    path: {{ . | quote }}
+    {{- end }}
+    {{- with .intervalSeconds }}
+    intervalSeconds: {{ . }}
+    {{- end }}
+    {{- with .timeoutSeconds }}
+    timeoutSeconds: {{ . }}
+    {{- end }}
+  {{- end }}
+{{- end }}
 {{- end -}}
 
 {{/*

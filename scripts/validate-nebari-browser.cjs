@@ -2,7 +2,6 @@
 
 const fs = require("fs");
 const path = require("path");
-const { execFileSync } = require("child_process");
 const { chromium } = require("playwright");
 
 const baseDomain = process.env.NEBARI_BASE_DOMAIN || "";
@@ -23,25 +22,17 @@ const artifactDir =
   path.join("/tmp", "nebari-pack-validation", new Date().toISOString().replace(/[:.]/g, "-"));
 const storageStatePath = process.env.STORAGE_STATE || path.join(artifactDir, "storage-state.json");
 
-function readSecretValue(namespace, name, key) {
-  const jsonpath = `{.data.${key}}`;
-  const encoded = execFileSync("kubectl", ["-n", namespace, "get", "secret", name, "-o", `jsonpath=${jsonpath}`], {
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  return Buffer.from(encoded, "base64").toString("utf8");
-}
-
 function credentials() {
+  const username = process.env.KEYCLOAK_USERNAME || process.env.KEYCLOAK_USER || "";
+  const password = process.env.KEYCLOAK_PASSWORD || process.env.KEYCLOAK_PASS || "";
+  if (!username || !password) {
+    console.error("Set KEYCLOAK_USERNAME and KEYCLOAK_PASSWORD for browser validation.");
+    process.exit(2);
+  }
+
   return {
-    username:
-      process.env.KEYCLOAK_USERNAME ||
-      process.env.KEYCLOAK_USER ||
-      readSecretValue("keycloak", "nebari-realm-admin-credentials", "username"),
-    password:
-      process.env.KEYCLOAK_PASSWORD ||
-      process.env.KEYCLOAK_PASS ||
-      readSecretValue("keycloak", "nebari-realm-admin-credentials", "password"),
+    username,
+    password,
   };
 }
 

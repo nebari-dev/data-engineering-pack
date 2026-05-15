@@ -7,71 +7,12 @@ metadata:
   labels:
     {{- include "nebari-data-engineering-pack.labels" . | nindent 4 }}
 spec:
-  hostname: {{ include "nebari-data-engineering-pack.airflowHostname" . }}
-  service:
-    name: {{ include "nebari-data-engineering-pack.airflowServiceName" . }}
-    port: {{ .Values.nebariapp.airflow.service.port | default 8080 }}
-  {{- with .Values.nebariapp.airflow.gateway }}
-  gateway: {{ . | quote }}
-  {{- end }}
-  {{- with .Values.nebariapp.airflow.routing }}
-  routing:
-    {{- toYaml . | nindent 4 }}
-  {{- end }}
-  {{- with .Values.nebariapp.airflow.auth }}
-  auth:
-    enabled: {{ .enabled | default true }}
-    provider: {{ .provider | default "keycloak" }}
-    provisionClient: {{ .provisionClient | default true }}
-    {{- if hasKey . "enforceAtGateway" }}
-    enforceAtGateway: {{ .enforceAtGateway }}
-    {{- end }}
-    redirectURI: {{ .redirectURI | default "/oauth2/callback" }}
-    {{- with .clientSecretRef }}
-    clientSecretRef: {{ . | quote }}
-    {{- end }}
-    {{- with .issuerURL }}
-    issuerURL: {{ . | quote }}
-    {{- end }}
-    {{- with .scopes }}
-    scopes:
-      {{- toYaml . | nindent 6 }}
-    {{- end }}
-    {{- with .groups }}
-    groups:
-      {{- toYaml . | nindent 6 }}
-    {{- end }}
-  {{- end }}
-  {{- with .Values.nebariapp.airflow.landingPage }}
-  landingPage:
-    enabled: {{ .enabled | default false }}
-    {{- with .displayName }}
-    displayName: {{ . | quote }}
-    {{- end }}
-    {{- with .description }}
-    description: {{ . | quote }}
-    {{- end }}
-    {{- with .icon }}
-    icon: {{ . | quote }}
-    {{- end }}
-    {{- with .category }}
-    category: {{ . | quote }}
-    {{- end }}
-    {{- with .priority }}
-    priority: {{ . }}
-    {{- end }}
-    {{- with .healthCheck }}
-    healthCheck:
-      enabled: {{ .enabled | default false }}
-      {{- with .path }}
-      path: {{ . | quote }}
-      {{- end }}
-      {{- with .intervalSeconds }}
-      intervalSeconds: {{ . }}
-      {{- end }}
-      {{- with .timeoutSeconds }}
-      timeoutSeconds: {{ . }}
-      {{- end }}
-    {{- end }}
-  {{- end }}
+  {{- include "nebari-data-engineering-pack.nebariAppSpec" (dict
+    "ctx" .
+    "values" .Values.nebariapp.airflow
+    "hostname" (include "nebari-data-engineering-pack.airflowHostname" .)
+    "serviceName" (include "nebari-data-engineering-pack.airflowServiceName" .)
+    "servicePort" (.Values.nebariapp.airflow.service.port | default 8080)
+    "clientSecretRefDefault" (include "nebari-data-engineering-pack.airflowOIDCSecretName" .)
+  ) | nindent 2 }}
 {{- end }}

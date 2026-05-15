@@ -1,0 +1,13 @@
+{{- if and .Values.airflow.enabled .Values.airflow.apiServer.apiServerConfigConfigMapName }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "nebari-data-engineering-pack.airflowApiServerConfigMapName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "nebari-data-engineering-pack.labels" . | nindent 4 }}
+    app.kubernetes.io/component: airflow-api-server-config
+data:
+  webserver_config.py: |-
+    {{- .Files.Get "files/airflow/api_server_config.py" | nindent 4 }}
+{{- end }}

@@ -28,6 +28,9 @@ jobs:
       - name: Build main chart dependencies
         run: helm dependency build .
 
+      - name: Check embedded Python
+        run: python -m py_compile files/airflow/api_server_config.py
+
       - name: Lint main chart
         run: |
           helm lint . \
@@ -66,6 +69,8 @@ jobs:
           render_and_validate data-eng-networkpolicy -f values-nebari.yaml ${common_args} \
             --set networkPolicy.enabled=true \
             --set networkPolicy.allowSameNamespace=false \
+            --set networkPolicy.airflowPodSelector.app=airflow-worker \
+            --set networkPolicy.airflowApiServerPodSelector.app=airflow-api \
             --set networkPolicy.allowedNamespaces[0]=envoy-gateway-system \
             --set networkPolicy.allowedNamespaces[1]=nebari-system
           render_and_validate data-eng-marquez-migration -f values-nebari.yaml ${common_args} \
@@ -78,13 +83,15 @@ jobs:
             --set global.nebari.baseDomain=nebari.example.com \
             --set marquez.enabled=false \
             --set nebariapp.marquez.enabled=false \
+            --set nebariapp.marquezApi.enabled=false \
             --set airflow.config.openlineage.disabled=True
           render_and_validate data-eng-minimal -f values-nebari.yaml \
             --set global.nebari.baseDomain=nebari.example.com \
             --set airflow.enabled=false \
             --set nebariapp.airflow.enabled=false \
             --set marquez.enabled=false \
-            --set nebariapp.marquez.enabled=false
+            --set nebariapp.marquez.enabled=false \
+            --set nebariapp.marquezApi.enabled=false
 
       - name: Verify GitOps render determinism
         run: |
@@ -142,6 +149,56 @@ jobs:
             --set global.nebari.baseDomain=nebari.example.com \
             --set marquez.enabled=false \
             --set nebariapp.marquez.enabled=false
+          cat >/tmp/airflow-connection-collision.yaml <<'EOF'
+          airflow:
+            connections:
+              createSecret: true
+              entries:
+                db-1: postgresql://example
+                db.1: postgresql://example
+          EOF
+
+          expect_failure airflow-connection-env-collision -f values-nebari.yaml -f /tmp/airflow-connection-collision.yaml \
+            --set global.nebari.baseDomain=nebari.example.com \
+            --set marquez.postgresql.auth.password=test-password
+
+      - name: Verify review-thread regressions
+        run: |
+          set -euo pipefail
+
+          helm template customrel . -f values-nebari.yaml \
+            --set global.nebari.baseDomain=nebari.example.com \
+            --set marquez.postgresql.auth.password=test-password \
+            > /tmp/customrel.yaml
+
+          grep -q 'enforceAtGateway: false' /tmp/customrel.yaml
+          grep -q 'redirectURI: /auth/oauth-authorized/keycloak' /tmp/customrel.yaml
+          grep -q 'customrel-nebari-data-engineering-pack-airflow-oidc-client' /tmp/customrel.yaml
+          ! grep -q 'data-eng-nebari-data-engineering-pack-airflow-oidc-client' /tmp/customrel.yaml
+          grep -q 'name: customrel-nebari-data-engineering-pack-marquez-api' /tmp/customrel.yaml
+          grep -q 'hostname: api.lineage.nebari.example.com' /tmp/customrel.yaml
+          grep -q 'value: "api.lineage.nebari.example.com"' /tmp/customrel.yaml
+          grep -q 'pg_isready' /tmp/customrel.yaml
+
+          helm template netpol . -f values-nebari.yaml \
+            --set global.nebari.baseDomain=nebari.example.com \
+            --set marquez.postgresql.auth.password=test-password \
+            --set networkPolicy.enabled=true \
+            --set networkPolicy.allowSameNamespace=false \
+            --set networkPolicy.airflowPodSelector.app=airflow-worker \
+            --set networkPolicy.airflowApiServerPodSelector.app=airflow-api \
+            > /tmp/netpol.yaml
+
+          grep -q 'app: "airflow-worker"' /tmp/netpol.yaml
+          grep -q 'app: "airflow-api"' /tmp/netpol.yaml
+
+      - name: Verify release workflow safety
+        run: |
+          set -euo pipefail
+
+          ! grep -q 'git push .*--force' .github/workflows/release.yaml
+          grep -q -- '--merge index.yaml' .github/workflows/release.yaml
+          grep -q 'git push origin gh-pages' .github/workflows/release.yaml
 
       - name: Package chart
         run: helm package .

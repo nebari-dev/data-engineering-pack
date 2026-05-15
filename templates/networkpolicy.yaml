@@ -25,8 +25,9 @@ spec:
     - from:
         - podSelector:
             matchLabels:
-              release: {{ .Release.Name }}
-              tier: airflow
+              {{- range $key, $value := .Values.networkPolicy.airflowPodSelector }}
+              {{ $key }}: {{ tpl (toString $value) $ | quote }}
+              {{- end }}
       ports:
         - protocol: TCP
           port: {{ .Values.marquez.api.port }}
@@ -121,9 +122,9 @@ metadata:
 spec:
   podSelector:
     matchLabels:
-      release: {{ .Release.Name }}
-      tier: airflow
-      component: api-server
+      {{- range $key, $value := .Values.networkPolicy.airflowApiServerPodSelector }}
+      {{ $key }}: {{ tpl (toString $value) $ | quote }}
+      {{- end }}
   policyTypes:
     - Ingress
   ingress:
@@ -137,8 +138,9 @@ spec:
     - from:
         - podSelector:
             matchLabels:
-              release: {{ .Release.Name }}
-              tier: airflow
+              {{- range $key, $value := .Values.networkPolicy.airflowPodSelector }}
+              {{ $key }}: {{ tpl (toString $value) $ | quote }}
+              {{- end }}
       ports:
         - protocol: TCP
           port: {{ .Values.nebariapp.airflow.service.port | default 8080 }}

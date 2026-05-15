@@ -15,6 +15,10 @@ used to fail fast when value combinations would produce misleading manifests.
 {{- fail "nebariapp.marquez.enabled=true requires marquez.enabled=true unless nebariapp.marquez.service.name points at an externally managed Marquez service" -}}
 {{- end -}}
 
+{{- if and .Values.nebariapp.enabled .Values.nebariapp.marquezApi.enabled (not $marquezEnabled) (not .Values.nebariapp.marquezApi.service.name) -}}
+{{- fail "nebariapp.marquezApi.enabled=true requires marquez.enabled=true unless nebariapp.marquezApi.service.name points at an externally managed Marquez API service" -}}
+{{- end -}}
+
 {{- $ol := .Values.airflow.openlineage | default dict -}}
 {{- $transport := $ol.transport | default dict -}}
 {{- $url := $transport.url | default "" -}}

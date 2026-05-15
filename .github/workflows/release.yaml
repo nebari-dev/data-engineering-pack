@@ -57,13 +57,15 @@ jobs:
       - name: Check if release exists
         id: check
         run: |
-          if gh release view "${{ steps.chart.outputs.name }}-${{ steps.chart.outputs.version }}" &>/dev/null; then
+          if gh release view "${CHART_NAME}-${CHART_VERSION}" &>/dev/null; then
             echo "exists=true" >> $GITHUB_OUTPUT
           else
             echo "exists=false" >> $GITHUB_OUTPUT
           fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CHART_NAME: ${{ steps.chart.outputs.name }}
+          CHART_VERSION: ${{ steps.chart.outputs.version }}
 
       - name: Package chart
         if: steps.check.outputs.exists == 'false'
@@ -72,25 +74,46 @@ jobs:
       - name: Create GitHub release
         if: steps.check.outputs.exists == 'false'
         run: |
-          gh release create "${{ steps.chart.outputs.name }}-${{ steps.chart.outputs.version }}" \
-            --title "${{ steps.chart.outputs.name }}-${{ steps.chart.outputs.version }}" \
+          gh release create "${CHART_NAME}-${CHART_VERSION}" \
+            --title "${CHART_NAME}-${CHART_VERSION}" \
             --generate-notes \
             *.tgz
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CHART_NAME: ${{ steps.chart.outputs.name }}
+          CHART_VERSION: ${{ steps.chart.outputs.version }}
 
       - name: Update Helm repo index
         if: steps.check.outputs.exists == 'false'
         run: |
-          mkdir -p gh-pages
-          cp *.tgz gh-pages/
-          cd gh-pages
-          git init
-          git checkout -b gh-pages
+          if git ls-remote --exit-code --heads origin gh-pages >/dev/null; then
+            git fetch origin gh-pages
+            git worktree add gh-pages origin/gh-pages
+            cd gh-pages
+            git checkout -B gh-pages origin/gh-pages
+          else
+            git worktree add --detach gh-pages
+            cd gh-pages
+            git checkout --orphan gh-pages
+            git rm -rf . >/dev/null 2>&1 || true
+          fi
+
           git config user.name "$GITHUB_ACTOR"
           git config user.email "$GITHUB_ACTOR@users.noreply.github.com"
-          git remote add origin https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}
-          helm repo index . --url https://github.com/${{ github.repository }}/releases/download/${{ steps.chart.outputs.name }}-${{ steps.chart.outputs.version }}
+
+          cp ../*.tgz .
+          if [[ -f index.yaml ]]; then
+            helm repo index . \
+              --merge index.yaml \
+              --url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${CHART_NAME}-${CHART_VERSION}"
+          else
+            helm repo index . \
+              --url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${CHART_NAME}-${CHART_VERSION}"
+          fi
+
           git add .
-          git commit -m "Release ${{ steps.chart.outputs.name }}-${{ steps.chart.outputs.version }}"
-          git push origin gh-pages --force
+          git commit -m "Release ${CHART_NAME}-${CHART_VERSION}"
+          git push origin gh-pages
+        env:
+          CHART_NAME: ${{ steps.chart.outputs.name }}
+          CHART_VERSION: ${{ steps.chart.outputs.version }}

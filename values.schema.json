@@ -36,6 +36,9 @@
         },
         "marquez": {
           "$ref": "#/definitions/nebariAppConfig"
+        },
+        "marquezApi": {
+          "$ref": "#/definitions/nebariAppConfig"
         }
       }
     },
@@ -268,6 +271,18 @@
             },
             "image": {
               "$ref": "#/definitions/image"
+            },
+            "apiProxy": {
+              "type": "object",
+              "additionalProperties": true,
+              "properties": {
+                "host": {
+                  "type": "string"
+                },
+                "port": {
+                  "type": ["string", "integer"]
+                }
+              }
             }
           }
         },
@@ -429,6 +444,18 @@
         },
         "allowMarquezWebToApi": {
           "type": "boolean"
+        },
+        "airflowPodSelector": {
+          "type": "object",
+          "additionalProperties": {
+            "type": ["string", "number", "boolean"]
+          }
+        },
+        "airflowApiServerPodSelector": {
+          "type": "object",
+          "additionalProperties": {
+            "type": ["string", "number", "boolean"]
+          }
         }
       }
     }
@@ -542,6 +569,21 @@
             },
             "postgresPassword": {
               "type": "string"
+            }
+          }
+        },
+        "pdb": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "maxUnavailable": {
+              "type": ["integer", "string"]
+            },
+            "minAvailable": {
+              "type": ["integer", "string"]
             }
           }
         }

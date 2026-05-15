@@ -106,6 +106,11 @@ airflow:
 
 For production, prefer `airflow.connections.existingSecretName`.
 
+When this chart creates the Secret from `airflow.connections.entries`, every
+connection ID is normalized into an `AIRFLOW_CONN_*` environment variable. The
+render fails if two IDs normalize to the same variable name, such as `db-1` and
+`db.1`.
+
 ## Production Image
 
 The production profiles use the official `apache/airflow:3.2.1` image pinned by
@@ -173,20 +178,20 @@ nebariapp:
       provisionClient: true
       enforceAtGateway: false
       redirectURI: /auth/oauth-authorized/keycloak
-      clientSecretRef: data-eng-nebari-data-engineering-pack-airflow-oidc-client
 
 airflow:
   keycloakWebSSO:
     enabled: true
-    oidcClientSecretName: data-eng-nebari-data-engineering-pack-airflow-oidc-client
+    oidcClientSecretName: "{{ .Release.Name }}-nebari-data-engineering-pack-airflow-oidc-client"
     defaultRole: Viewer
 ```
 
-For the default `data-eng` release name, the Nebari operator provisions the
-Airflow OIDC client secret as
-`data-eng-nebari-data-engineering-pack-airflow-oidc-client`. If you install the
-pack under another Helm release name, set both secret references to the
-operator-created Airflow OIDC secret for that release.
+By default, the Airflow NebariApp template sets `clientSecretRef` to the
+operator-created Airflow OIDC secret:
+`<release>-nebari-data-engineering-pack-airflow-oidc-client`. The
+`airflow.keycloakWebSSO.oidcClientSecretName` value in `values-nebari.yaml`
+uses the same release-derived name so installs do not depend on the Helm release
+being named `data-eng`.
 
 The secret must contain:
 

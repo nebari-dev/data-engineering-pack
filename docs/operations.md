@@ -59,6 +59,11 @@ Also include the namespace that runs Nebari Launchpad health checks, commonly
 `nebari-system`, when `allowSameNamespace=false`. Otherwise the public routes
 can work while Launchpad still marks the services unhealthy.
 
+The Airflow-to-Marquez NetworkPolicy selector is configurable through
+`networkPolicy.airflowPodSelector`, and the Airflow API Server selector through
+`networkPolicy.airflowApiServerPodSelector`. Override these values if the
+upstream Airflow chart changes pod labels in a future version.
+
 ## Monitoring
 
 At minimum, production monitoring should cover:

@@ -17,6 +17,8 @@ Useful overrides:
   TARGET_REVISION=<branch-or-sha>
   GATEWAY_NAMESPACE=envoy-gateway-system
   NEBARI_SYSTEM_NAMESPACE=nebari-system
+  KEYCLOAK_USERNAME=<test-user>
+  KEYCLOAK_PASSWORD=<test-password>
   AIRFLOW_FERNET_KEY=<local-fernet-key>
   AIRFLOW_API_SECRET_KEY=<local-api-secret>
   AIRFLOW_JWT_SECRET=<local-jwt-secret>
@@ -53,6 +55,7 @@ keep_argocd_app="${KEEP_ARGOCD_APP:-false}"
 artifact_dir="${ARTIFACT_DIR:-/tmp/nebari-pack-validation/argocd}"
 airflow_hostname="${AIRFLOW_HOSTNAME:-airflow-argocd.${base_domain}}"
 marquez_hostname="${MARQUEZ_HOSTNAME:-lineage-argocd.${base_domain}}"
+marquez_api_hostname="${MARQUEZ_API_HOSTNAME:-api.lineage-argocd.${base_domain}}"
 airflow_username="${AIRFLOW_USERNAME:-admin}"
 airflow_password="${AIRFLOW_PASSWORD:-admin}"
 marquez_password="${MARQUEZ_POSTGRES_PASSWORD:-test-postgres-password}"
@@ -215,6 +218,8 @@ spec:
           value: ${airflow_hostname}
         - name: nebariapp.marquez.hostname
           value: ${marquez_hostname}
+        - name: nebariapp.marquezApi.hostname
+          value: ${marquez_api_hostname}
         - name: marquez.postgresql.auth.password
           value: ${marquez_password}
         - name: airflow.fernetKeySecretName
@@ -269,8 +274,10 @@ wait_for_app
 
 wait_for_nebariapp "${release}-nebari-data-engineering-pack-airflow"
 wait_for_nebariapp "${release}-nebari-data-engineering-pack-marquez"
+wait_for_nebariapp "${release}-nebari-data-engineering-pack-marquez-api"
 wait_for_https_endpoint Airflow "https://${airflow_hostname}/"
 wait_for_https_endpoint Marquez "https://${marquez_hostname}/"
+wait_for_https_endpoint "Marquez API" "https://${marquez_api_hostname}/api/v1/namespaces"
 
 NAMESPACE="${namespace}" RELEASE_NAME="${release}" ./scripts/emit-openlineage-smoke.sh
 
@@ -279,6 +286,8 @@ EXPECT_LANDING_HEALTHY="${EXPECT_LANDING_HEALTHY:-true}" \
 NEBARI_BASE_URL="https://${base_domain}/" \
 AIRFLOW_URL="https://${airflow_hostname}/" \
 MARQUEZ_URL="https://${marquez_hostname}/" \
+KEYCLOAK_USERNAME="${KEYCLOAK_USERNAME:-}" \
+KEYCLOAK_PASSWORD="${KEYCLOAK_PASSWORD:-}" \
 AIRFLOW_USERNAME="${airflow_username}" \
 AIRFLOW_PASSWORD="${airflow_password}" \
 ARTIFACT_DIR="${artifact_dir}" \

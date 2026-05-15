@@ -1,8 +1,8 @@
 # Complete reference production profile.
 #
-# This file is intentionally renderable as-is and contains no local
-# 192.168.1.100.nip.io settings. Replace the reference domain, external database
-# host, and secret names with your environment's real values before installing.
+# This file is intentionally renderable as-is. Replace the reference domain,
+# external database host, and secret names with your environment's real values
+# before installing.
 
 global:
   production: true

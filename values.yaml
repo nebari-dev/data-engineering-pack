@@ -41,8 +41,10 @@ nebariapp:
       enabled: true
       provider: keycloak
       provisionClient: true
-      enforceAtGateway: true
-      redirectURI: /oauth2/callback
+      # Airflow owns its FAB OAuth/session flow. NebariApp provisions the
+      # Keycloak client, but gateway enforcement stays off for this app.
+      enforceAtGateway: false
+      redirectURI: /auth/oauth-authorized/keycloak
       scopes:
         - openid
         - profile
@@ -100,6 +102,36 @@ nebariapp:
         path: "/healthcheck"
         intervalSeconds: 30
         timeoutSeconds: 5
+
+  marquezApi:
+    enabled: true
+    # Optional explicit override. If unset, defaults to:
+    # api.lineage.<global.nebari.baseDomain>
+    hostname: ""
+    service:
+      # Route browser/API traffic to Marquez API.
+      name: ""
+      port: 80
+    routing:
+      routes:
+        - pathPrefix: /
+          pathType: PathPrefix
+      tls:
+        enabled: true
+    gateway: public
+    auth:
+      enabled: true
+      provider: keycloak
+      provisionClient: true
+      enforceAtGateway: true
+      redirectURI: /oauth2/callback
+      scopes:
+        - openid
+        - profile
+        - email
+        - groups
+    landingPage:
+      enabled: false
 
 # =============================================================================
 # Airflow (subchart)
@@ -208,19 +240,19 @@ airflow:
     - name: AIRFLOW_KEYCLOAK_CLIENT_ID
       valueFrom:
         secretKeyRef:
-          name: "{{ .Values.keycloakWebSSO.oidcClientSecretName }}"
+          name: "{{ tpl .Values.keycloakWebSSO.oidcClientSecretName . }}"
           key: client-id
           optional: true
     - name: AIRFLOW_KEYCLOAK_CLIENT_SECRET
       valueFrom:
         secretKeyRef:
-          name: "{{ .Values.keycloakWebSSO.oidcClientSecretName }}"
+          name: "{{ tpl .Values.keycloakWebSSO.oidcClientSecretName . }}"
           key: client-secret
           optional: true
     - name: AIRFLOW_KEYCLOAK_ISSUER_URL
       valueFrom:
         secretKeyRef:
-          name: "{{ .Values.keycloakWebSSO.oidcClientSecretName }}"
+          name: "{{ tpl .Values.keycloakWebSSO.oidcClientSecretName . }}"
           key: issuer-url
           optional: true
     - name: AIRFLOW_AUTH_DEFAULT_ROLE
@@ -238,68 +270,8 @@ airflow:
   # Configure Airflow FAB auth manager for Keycloak OAuth SSO when OIDC
   # credentials are available (from NebariApp-provisioned secret).
   apiServer:
-    apiServerConfig: |
-      import os
-      from flask_appbuilder.const import AUTH_DB, AUTH_OAUTH
-
-      {{- if and .Values.keycloakWebSSO.enabled .Values.keycloakWebSSO.oidcClientSecretName }}
-      issuer = os.getenv("AIRFLOW_KEYCLOAK_ISSUER_URL", "")
-      internal_issuer = os.getenv("AIRFLOW_KEYCLOAK_INTERNAL_ISSUER_URL", "") or issuer
-      client_id = os.getenv("AIRFLOW_KEYCLOAK_CLIENT_ID", "")
-      client_secret = os.getenv("AIRFLOW_KEYCLOAK_CLIENT_SECRET", "")
-
-      if issuer and client_id and client_secret:
-          AUTH_TYPE = AUTH_OAUTH
-          AUTH_USER_REGISTRATION = True
-          AUTH_USER_REGISTRATION_ROLE = os.getenv("AIRFLOW_AUTH_DEFAULT_ROLE", "Viewer")
-          AUTH_ROLES_SYNC_AT_LOGIN = True
-          AUTH_OAUTH_ROLE_KEYS = {"keycloak": "groups"}
-          AUTH_ROLES_MAPPING = {
-              "airflow-admin": ["Admin"],
-              "airflow-op": ["Op"],
-              "airflow-user": ["User"],
-              "airflow-viewer": ["Viewer"],
-          }
-          OAUTH_PROVIDERS = [
-              {
-                  "name": "keycloak",
-                  "icon": "fa-key",
-                  "token_key": "access_token",
-                  "remote_app": {
-                      "client_id": client_id,
-                      "client_secret": client_secret,
-                      "server_metadata_url": f"{internal_issuer}/.well-known/openid-configuration",
-                      "api_base_url": f"{internal_issuer}/protocol/",
-                      "request_token_url": None,
-                      "access_token_url": f"{internal_issuer}/protocol/openid-connect/token",
-                      "authorize_url": f"{issuer}/protocol/openid-connect/auth",
-                      "client_kwargs": {"scope": "openid email profile groups"},
-                  },
-              }
-          ]
-
-          from flask import redirect, request
-          from flask_appbuilder import expose
-          from flask_appbuilder.security.views import AuthOAuthView
-
-          class NebariKeycloakAuthOAuthView(AuthOAuthView):
-              @expose("/login/")
-              @expose("/login/<provider>")
-              def login(self, provider=None):
-                  if provider is None and len(self.appbuilder.sm.oauth_providers) == 1:
-                      target = "keycloak"
-                      if request.query_string:
-                          target += "?" + request.query_string.decode("utf-8")
-                      return redirect(target)
-                  return super().login(provider)
-
-          AUTH_VIEW = NebariKeycloakAuthOAuthView
-      else:
-          # Fallback for non-Nebari or pre-provisioning startup.
-          AUTH_TYPE = AUTH_DB
-      {{- else }}
-      AUTH_TYPE = AUTH_DB
-      {{- end }}
+    apiServerConfig: ""
+    apiServerConfigConfigMapName: "{{ .Release.Name }}-nebari-data-engineering-pack-airflow-api-server-config"
 
   # Use chart-managed PostgreSQL/Redis for scaffold convenience.
   postgresql:
@@ -328,6 +300,15 @@ networkPolicy:
   allowedNamespaces: []
   # Allow Airflow pods in this release to send OpenLineage events to Marquez API.
   allowAirflowToMarquez: true
+  # Upstream Airflow pod labels used by allowAirflowToMarquez and the Airflow
+  # API Server ingress policy. Override this if the Airflow chart changes labels.
+  airflowPodSelector:
+    release: "{{ .Release.Name }}"
+    tier: airflow
+  airflowApiServerPodSelector:
+    release: "{{ .Release.Name }}"
+    tier: airflow
+    component: api-server
   # Allow Marquez Web to query Marquez API.
   allowMarquezWebToApi: true
 
@@ -408,6 +389,12 @@ marquez:
           - ALL
     affinity: {}
     topologySpreadConstraints: []
+    apiProxy:
+      # Host/port Marquez Web uses server-side when proxying /api requests.
+      # Keep this on the in-cluster Service by default so Web pods do not depend
+      # on public DNS, ingress, or gateway egress to reach Marquez API.
+      host: ""
+      port: ""
     pdb:
       enabled: false
       maxUnavailable: 1
@@ -460,6 +447,10 @@ marquez:
       enabled: true
       size: 8Gi
       storageClassName: ""
+    pdb:
+      enabled: false
+      minAvailable: 1
+      maxUnavailable: ""
 
 # =============================================================================
 # OpenMetadata (future extension)

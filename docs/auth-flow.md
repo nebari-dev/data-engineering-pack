@@ -15,9 +15,13 @@ Default auth behavior:
 
 - `provider: keycloak`
 - `provisionClient: true`
-- `enforceAtGateway: true`
-- `redirectURI: /oauth2/callback`
+- `enforceAtGateway: true` for gateway-protected apps
+- `redirectURI: /oauth2/callback` for gateway-protected apps
 - scopes: `openid`, `profile`, `email`, `groups`
+
+Airflow is the exception in this pack: it defaults to
+`enforceAtGateway=false` and `/auth/oauth-authorized/keycloak` because Airflow
+uses app-native FAB OAuth for its own RBAC/session flow.
 
 When `provisionClient=true`, nebari-operator creates a Keycloak client and a
 Secret named `<nebariapp-name>-oidc-client` with:

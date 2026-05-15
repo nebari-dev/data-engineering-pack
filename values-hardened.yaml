@@ -117,3 +117,6 @@ marquez:
     persistence:
       enabled: true
       size: 20Gi
+    pdb:
+      enabled: true
+      minAvailable: 1

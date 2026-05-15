@@ -20,7 +20,6 @@ nebariapp:
       provisionClient: true
       enforceAtGateway: false
       redirectURI: /auth/oauth-authorized/keycloak
-      clientSecretRef: data-eng-nebari-data-engineering-pack-airflow-oidc-client
       scopes:
         - openid
         - profile
@@ -29,6 +28,9 @@ nebariapp:
   marquez:
     # Optional explicit override; defaults to lineage.<global.nebari.baseDomain>
     hostname: ""
+  marquezApi:
+    # Optional explicit override; defaults to api.lineage.<global.nebari.baseDomain>
+    hostname: ""
 
 airflow:
   defaultAirflowTag: "3.2.1"
@@ -36,7 +38,7 @@ airflow:
     namespace: "data-platform"
   keycloakWebSSO:
     enabled: true
-    oidcClientSecretName: data-eng-nebari-data-engineering-pack-airflow-oidc-client
+    oidcClientSecretName: "{{ .Release.Name }}-nebari-data-engineering-pack-airflow-oidc-client"
     # Demo profile: allow authenticated Nebari users to operate Airflow unless
     # the deployment supplies Keycloak group mappings for narrower roles.
     defaultRole: Admin

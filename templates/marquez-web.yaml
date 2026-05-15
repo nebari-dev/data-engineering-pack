@@ -44,9 +44,9 @@ spec:
               containerPort: {{ .Values.marquez.web.port }}
           env:
             - name: MARQUEZ_HOST
-              value: {{ include "nebari-data-engineering-pack.marquezServiceName" . | quote }}
+              value: {{ include "nebari-data-engineering-pack.marquezAPIProxyHost" . | quote }}
             - name: MARQUEZ_PORT
-              value: {{ .Values.marquez.service.port | quote }}
+              value: {{ include "nebari-data-engineering-pack.marquezAPIProxyPort" . | quote }}
             - name: WEB_PORT
               value: {{ .Values.marquez.web.port | quote }}
           resources:

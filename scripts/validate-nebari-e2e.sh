@@ -13,6 +13,8 @@ Useful overrides:
   RELEASE_NAME=data-eng
   VALUES_FILES="values-nebari.yaml"
   HELM_EXTRA_ARGS="--set key=value ..."
+  KEYCLOAK_USERNAME=<test-user>
+  KEYCLOAK_PASSWORD=<test-password>
   MARQUEZ_POSTGRES_PASSWORD=<password>
   ARTIFACT_DIR=/tmp/nebari-pack-validation/e2e
   SKIP_PREFLIGHT=true
@@ -28,6 +30,8 @@ The script installs from the current working tree, validates browser access
 through Nebari auth with Playwright, emits an OpenLineage smoke event, validates
 lineage in Marquez, performs a harmless Helm upgrade, validates again, and then
 uninstalls unless KEEP_INSTALLED=true.
+Set KEYCLOAK_USERNAME and KEYCLOAK_PASSWORD to an unprivileged test user with
+access to the routed apps.
 Set AIRFLOW_USERNAME and AIRFLOW_PASSWORD when the target Airflow deployment
 should be validated past its own login screen.
 Set VALIDATE_DAG_LINEAGE=true to also copy the sample DAG into Airflow, trigger
@@ -119,6 +123,7 @@ uninstall_release() {
 
   wait_for_nebariapp_delete "nebariapp/${release}-nebari-data-engineering-pack-airflow" || true
   wait_for_nebariapp_delete "nebariapp/${release}-nebari-data-engineering-pack-marquez" || true
+  wait_for_nebariapp_delete "nebariapp/${release}-nebari-data-engineering-pack-marquez-api" || true
 }
 
 delete_release_pvcs() {
@@ -175,6 +180,9 @@ wait_for_ready() {
     --timeout="${timeout}"
   kubectl -n "${namespace}" wait \
     --for=condition=Ready "nebariapp/${release}-nebari-data-engineering-pack-marquez" \
+    --timeout="${timeout}"
+  kubectl -n "${namespace}" wait \
+    --for=condition=Ready "nebariapp/${release}-nebari-data-engineering-pack-marquez-api" \
     --timeout="${timeout}"
 }
 

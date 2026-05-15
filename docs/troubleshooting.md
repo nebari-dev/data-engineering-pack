@@ -18,6 +18,7 @@ Check conditions:
 ```bash
 kubectl -n data-engineering get nebariapp data-eng-nebari-data-engineering-pack-airflow -o yaml
 kubectl -n data-engineering get nebariapp data-eng-nebari-data-engineering-pack-marquez -o yaml
+kubectl -n data-engineering get nebariapp data-eng-nebari-data-engineering-pack-marquez-api -o yaml
 ```
 
 Common causes:
@@ -27,6 +28,13 @@ Common causes:
 - Gateway, TLS, or Keycloak dependencies are not healthy
 - referenced auth or database secrets are missing
 - the component is disabled but the matching NebariApp route is still enabled
+
+## Browser Validation Credentials
+
+`scripts/validate-nebari-browser.cjs` requires an ordinary test user's
+`KEYCLOAK_USERNAME` and `KEYCLOAK_PASSWORD`. It does not read the realm-admin
+secret by default; CI and shared validation runs should use an unprivileged user
+that has access to Airflow and Marquez.
 
 ## Airflow Login Loop
 
