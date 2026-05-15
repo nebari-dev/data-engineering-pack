@@ -177,7 +177,7 @@ jobs:
           ! grep -q 'data-eng-nebari-data-engineering-pack-airflow-oidc-client' /tmp/customrel.yaml
           grep -q 'name: customrel-nebari-data-engineering-pack-marquez-api' /tmp/customrel.yaml
           grep -q 'hostname: api.lineage.nebari.example.com' /tmp/customrel.yaml
-          grep -q 'value: "api.lineage.nebari.example.com"' /tmp/customrel.yaml
+          grep -q 'value: "customrel-nebari-data-engineering-pack-marquez"' /tmp/customrel.yaml
           grep -q 'pg_isready' /tmp/customrel.yaml
 
           helm template netpol . -f values-nebari.yaml \
