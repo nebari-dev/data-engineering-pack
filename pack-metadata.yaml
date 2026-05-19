@@ -62,7 +62,7 @@ product_owner: null
 # sourced from the GitHub repo description (set via repo settings or
 # `gh repo edit -d`), NOT from this field, so it is optional. If you do set
 # it, it is still validated against the 200-char limit.
-description: Airflow, OpenLineage, and Marquez for Nebari data-engineering workflows.
+description: Modular data-engineering tools for Nebari using standards like OpenLineage.
 
 # How the pack integrates with the NebariApp CRD.
 # Allowed: full | partial | none | na    Default: na
