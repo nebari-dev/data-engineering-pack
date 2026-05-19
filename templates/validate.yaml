@@ -6,9 +6,20 @@ used to fail fast when value combinations would produce misleading manifests.
 {{- $baseDomain := .Values.global.nebari.baseDomain | default "" -}}
 {{- $airflowEnabled := .Values.airflow.enabled | default false -}}
 {{- $marquezEnabled := .Values.marquez.enabled | default false -}}
+{{- $airflowChartVersion := "" -}}
+{{- range .Chart.Dependencies -}}
+{{- if eq .Name "airflow" -}}
+{{- $airflowChartVersion = .Version -}}
+{{- end -}}
+{{- end -}}
+{{- $pinnedAirflowChartVersion := "1.21.0" -}}
 
 {{- if and .Values.nebariapp.enabled .Values.nebariapp.airflow.enabled (not $airflowEnabled) (not .Values.nebariapp.airflow.service.name) -}}
 {{- fail "nebariapp.airflow.enabled=true requires airflow.enabled=true unless nebariapp.airflow.service.name points at an externally managed Airflow service" -}}
+{{- end -}}
+
+{{- if and .Values.nebariapp.enabled .Values.nebariapp.airflow.enabled $airflowEnabled (not .Values.nebariapp.airflow.service.name) (ne $airflowChartVersion $pinnedAirflowChartVersion) -}}
+{{- fail (printf "nebariapp.airflow.service.name must be set or the default Airflow service-name helper must be rechecked when the airflow chart dependency changes from %s to %s" $pinnedAirflowChartVersion ($airflowChartVersion | default "unknown")) -}}
 {{- end -}}
 
 {{- if and .Values.nebariapp.enabled .Values.nebariapp.marquez.enabled (not $marquezEnabled) (not .Values.nebariapp.marquez.service.name) -}}

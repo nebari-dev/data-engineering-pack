@@ -72,9 +72,11 @@ to a shorter release-scoped name that still preserves a database-specific suffix
 {{- end -}}
 
 {{/*
-The upstream Airflow chart names the Airflow 3 API/UI Service
-<release>-api-server. Allow an explicit override for chart/version drift or
-clusters that customize the upstream Airflow service name.
+Apache Airflow Helm chart 1.21.0 names the Airflow 3 API/UI Service
+<release>-api-server. Keep templates/validate.yaml in sync with this pinned
+dependency assumption so chart bumps fail fast unless this default is rechecked.
+Allow an explicit override for chart/version drift or clusters that customize
+the upstream Airflow service name.
 */}}
 {{- define "nebari-data-engineering-pack.airflowServiceName" -}}
 {{- if .Values.nebariapp.airflow.service.name -}}
