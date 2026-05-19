@@ -95,5 +95,5 @@ marquez:
       registry: docker.io
       repository: bitnamilegacy/postgresql
       tag: "14.17.0-debian-12-r3"
-      digest: sha256:bbb8851608e3ff4901156bf6a4bf90735a9d44ae014c03811bfdb2f9c354b18b
+      digest: sha256:277def15c4f58098f7f1829c60afc6a52e96ac92796d076dc5d06eecce761c26
       pullPolicy: IfNotPresent

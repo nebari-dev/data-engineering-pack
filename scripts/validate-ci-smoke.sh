@@ -10,7 +10,7 @@ Useful overrides:
   RELEASE_NAME=data-eng
   VALUES_FILES="values-ci-smoke.yaml"
   HELM_EXTRA_ARGS="--set key=value ..."
-  TIMEOUT=15m
+  TIMEOUT=25m
   CLEANUP=true
 
 The script builds chart dependencies, installs the chart with NebariApp disabled
@@ -29,7 +29,7 @@ namespace="${NAMESPACE:-data-engineering-smoke}"
 release="${RELEASE_NAME:-data-eng}"
 values_files="${VALUES_FILES:-values-ci-smoke.yaml}"
 helm_extra_args="${HELM_EXTRA_ARGS:-}"
-timeout="${TIMEOUT:-15m}"
+timeout="${TIMEOUT:-25m}"
 cleanup_enabled="${CLEANUP:-true}"
 
 require_command() {
@@ -47,13 +47,42 @@ cleanup() {
   kubectl delete namespace "${namespace}" --ignore-not-found --timeout=5m >/dev/null 2>&1 || true
 }
 
+dump_diagnostics() {
+  echo "::group::CI smoke diagnostics"
+  kubectl get pods -A -o wide || true
+  kubectl -n "${namespace}" get all,pvc -o wide || true
+  kubectl -n "${namespace}" get events --sort-by=.lastTimestamp || true
+  kubectl -n "${namespace}" describe pods || true
+  kubectl -n "${namespace}" logs -l tier=airflow --all-containers --tail=120 || true
+  kubectl -n "${namespace}" logs -l app.kubernetes.io/component=marquez --all-containers --tail=120 || true
+  kubectl -n "${namespace}" logs -l app.kubernetes.io/name=marquez-postgresql --all-containers --tail=120 || true
+  kubectl -n "${namespace}" logs "job/${release}-run-airflow-migrations" --all-containers --tail=120 || true
+  kubectl -n "${namespace}" logs "job/${release}-create-user" --all-containers --tail=120 || true
+  echo "::endgroup::"
+}
+
+on_exit() {
+  local status=$?
+  if (( status != 0 )); then
+    dump_diagnostics
+  fi
+  cleanup
+  exit "${status}"
+}
+
 wait_for_resource() {
   local kind="$1"
   local name="$2"
 
-  if kubectl -n "${namespace}" get "${kind}/${name}" >/dev/null 2>&1; then
-    kubectl -n "${namespace}" rollout status "${kind}/${name}" --timeout="${timeout}"
-  fi
+  kubectl -n "${namespace}" get "${kind}/${name}" >/dev/null
+  kubectl -n "${namespace}" rollout status "${kind}/${name}" --timeout="${timeout}"
+}
+
+wait_for_job() {
+  local name="$1"
+
+  kubectl -n "${namespace}" get "job/${name}" >/dev/null
+  kubectl -n "${namespace}" wait --for=condition=complete "job/${name}" --timeout="${timeout}"
 }
 
 check_airflow_health() {
@@ -98,11 +127,15 @@ PY
 helm_upgrade_chart() {
   helm upgrade --install "${release}" . \
     --namespace "${namespace}" \
-    --wait \
     --timeout "${timeout}" \
     "${value_args[@]}" \
     "${extra_args[@]}" \
     "$@"
+}
+
+wait_for_airflow_jobs() {
+  wait_for_job "${release}-run-airflow-migrations"
+  wait_for_job "${release}-create-user"
 }
 
 wait_for_workloads() {
@@ -119,7 +152,7 @@ wait_for_workloads() {
 require_command helm
 require_command kubectl
 
-trap cleanup EXIT
+trap on_exit EXIT
 
 helm repo add apache-airflow https://airflow.apache.org >/dev/null 2>&1 || true
 helm repo add bitnami https://charts.bitnami.com/bitnami >/dev/null 2>&1 || true
@@ -139,6 +172,7 @@ if [[ -n "${helm_extra_args}" ]]; then
 fi
 
 helm_upgrade_chart
+wait_for_airflow_jobs
 wait_for_workloads
 
 check_airflow_health
