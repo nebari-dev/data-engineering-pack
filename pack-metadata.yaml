@@ -1,0 +1,12 @@
+name: nebari-data-engineering-pack
+display_name: Data Engineering Pack
+description: Airflow, OpenLineage, and Marquez for Nebari data-engineering workflows.
+level: alpha
+owner: ns-mkusper
+deprecated: false
+product_owner: null
+nebariapp_integration: full
+scope:
+  standalone-supported: yes
+links:
+  docs: https://github.com/nebari-dev/nebari-data-engineering-pack/blob/main/README.md
