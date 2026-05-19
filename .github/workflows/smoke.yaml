@@ -3,8 +3,30 @@ name: Smoke
 on:
   push:
     branches: [main]
+    paths:
+      - Chart.yaml
+      - Chart.lock
+      - charts/**
+      - templates/**
+      - values*.yaml
+      - values.schema.json
+      - files/**
+      - examples/airflow-dags/**
+      - scripts/**
+      - .github/workflows/smoke.yaml
   pull_request:
     branches: [main]
+    paths:
+      - Chart.yaml
+      - Chart.lock
+      - charts/**
+      - templates/**
+      - values*.yaml
+      - values.schema.json
+      - files/**
+      - examples/airflow-dags/**
+      - scripts/**
+      - .github/workflows/smoke.yaml
 
 jobs:
   k3d-smoke:

@@ -4,6 +4,7 @@
 
 # Helm
 *.tgz
+/site/
 
 # Python
 __pycache__/

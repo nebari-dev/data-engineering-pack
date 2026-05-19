@@ -87,9 +87,11 @@ GitHub App installation token.
   images, external Airflow and Marquez state, and stricter validation.
 - `values-reference-production.yaml` - renderable production reference without
   local test values.
-- `values-ci-smoke.yaml` - CI-only k3d/kind smoke-test profile.
+- `values-ci-smoke.yaml` - CI-only k3d smoke-test profile.
 
 ## Documentation
+
+Published docs: <https://nebari-dev.github.io/nebari-data-engineering-pack/docs/>
 
 - [Deployment profiles](docs/deployment.md)
 - [Airflow configuration](docs/airflow.md)

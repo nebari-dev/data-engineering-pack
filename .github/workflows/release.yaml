@@ -16,6 +16,10 @@ on:
         options:
           - "."
 
+concurrency:
+  group: gh-pages
+  cancel-in-progress: false
+
 jobs:
   release:
     runs-on: ubuntu-latest
