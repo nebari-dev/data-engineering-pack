@@ -67,55 +67,34 @@ networkPolicy:
   allowMarquezWebToApi: true
 
 marquez:
-  api:
+  marquez:
     replicaCount: 2
     image:
+      registry: docker.io
       repository: marquezproject/marquez
       tag: "0.51.1"
       digest: sha256:0721c976cff17d8b14f7949d85d6dac9c7ea37cb9fe857caa19833730fcb1a50
       pullPolicy: IfNotPresent
     migrateOnStartup: false
-    pdb:
-      enabled: true
-      maxUnavailable: 1
-    topologySpreadConstraints:
-      - maxSkew: 1
-        topologyKey: kubernetes.io/hostname
-        whenUnsatisfiable: ScheduleAnyway
-        labelSelector:
-          matchLabels:
-            app.kubernetes.io/component: marquez
+    existingSecretName: data-eng-marquez-db
+    db:
+      host: marquez-postgresql.data-platform.internal
+      port: 5432
+      name: marquez
+      user: marquez
   web:
     replicaCount: 2
     image:
+      registry: docker.io
       repository: marquezproject/marquez-web
       tag: "0.51.1"
       digest: sha256:7312112ca0e611b0a37b00d3da6a677485ae4a97622b23d3ae24d849a927868b
       pullPolicy: IfNotPresent
-    pdb:
-      enabled: true
-      maxUnavailable: 1
-    topologySpreadConstraints:
-      - maxSkew: 1
-        topologyKey: kubernetes.io/hostname
-        whenUnsatisfiable: ScheduleAnyway
-        labelSelector:
-          matchLabels:
-            app.kubernetes.io/component: marquez-web
-  externalDatabase:
-    enabled: true
-    host: marquez-postgresql.data-platform.internal
-    port: 5432
-    database: marquez
-    username: marquez
-    sslMode: require
-    existingSecretName: data-eng-marquez-db
-    passwordSecretKey: password
-    createSecret: false
   postgresql:
     enabled: false
     image:
-      repository: postgres
-      tag: "14"
+      registry: docker.io
+      repository: bitnamilegacy/postgresql
+      tag: "14.17.0-debian-12-r3"
       digest: sha256:bbb8851608e3ff4901156bf6a4bf90735a9d44ae014c03811bfdb2f9c354b18b
       pullPolicy: IfNotPresent

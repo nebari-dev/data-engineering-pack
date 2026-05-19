@@ -3,7 +3,7 @@ set -euo pipefail
 
 namespace="${NAMESPACE:-data-engineering}"
 release="${RELEASE_NAME:-data-eng}"
-marquez_service="${MARQUEZ_SERVICE:-${release}-nebari-data-engineering-pack-marquez}"
+marquez_service="${MARQUEZ_SERVICE:-${release}-marquez}"
 job_namespace="${OPENLINEAGE_NAMESPACE:-nebari-pack-smoke}"
 job_name="${OPENLINEAGE_JOB_NAME:-nebari_pack_smoke}"
 output_name="${OPENLINEAGE_OUTPUT_NAME:-nebari_pack_smoke_output}"

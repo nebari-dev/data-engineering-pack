@@ -50,8 +50,8 @@ backup_airflow() {
 
 backup_marquez() {
   local password
-  password="$(secret_value "${release}-nebari-data-engineering-pack-marquez-db" password)"
-  kubectl -n "${namespace}" exec "${release}-nebari-data-engineering-pack-marquez-pg-0" -- \
+  password="$(secret_value "${release}-marquez-postgresql" password)"
+  kubectl -n "${namespace}" exec "${release}-marquez-postgresql-0" -- \
     env PGPASSWORD="${password}" pg_dump --clean --if-exists -U marquez -d marquez \
     > "${backup_dir}/marquez.sql"
 }
@@ -66,8 +66,8 @@ restore_airflow() {
 
 restore_marquez() {
   local password
-  password="$(secret_value "${release}-nebari-data-engineering-pack-marquez-db" password)"
-  kubectl -n "${namespace}" exec -i "${release}-nebari-data-engineering-pack-marquez-pg-0" -- \
+  password="$(secret_value "${release}-marquez-postgresql" password)"
+  kubectl -n "${namespace}" exec -i "${release}-marquez-postgresql-0" -- \
     env PGPASSWORD="${password}" psql -v ON_ERROR_STOP=1 -U marquez -d marquez \
     < "${restore_dir}/marquez.sql"
 }
@@ -102,4 +102,3 @@ case "${mode}" in
     exit 2
     ;;
 esac
-

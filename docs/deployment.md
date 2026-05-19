@@ -33,8 +33,8 @@ helm upgrade --install data-eng . \
   --set marquez.postgresql.auth.password=<marquez-password>
 ```
 
-This profile adds predictable resources, GitOps-friendly Airflow jobs, Marquez
-API/Web resources, and Marquez PodDisruptionBudgets.
+This profile adds predictable resources, GitOps-friendly Airflow jobs, and
+Marquez API/Web resource settings.
 
 ## Production
 
@@ -48,7 +48,8 @@ helm upgrade --install data-eng . \
   --namespace data-engineering \
   -f values-production.yaml \
   --set global.nebari.baseDomain=<nebari-base-domain> \
-  --set marquez.externalDatabase.host=<marquez-postgres-host>
+  --set marquez.marquez.db.host=<marquez-postgres-host> \
+  --set marquez.marquez.existingSecretName=data-eng-marquez-db
 ```
 
 The production profile assumes:

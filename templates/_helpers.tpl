@@ -48,27 +48,16 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 
 {{/* Marquez API Service name used by OpenLineage transport defaults. */}}
 {{- define "nebari-data-engineering-pack.marquezServiceName" -}}
-{{- printf "%s-marquez" (include "nebari-data-engineering-pack.fullname" .) -}}
+{{- if contains "marquez" .Release.Name -}}
+{{- .Release.Name | trunc 63 | trimSuffix "-" -}}
+{{- else -}}
+{{- printf "%s-marquez" .Release.Name | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
 {{- end -}}
 
 {{/* Marquez Web Service name used by the Marquez NebariApp route. */}}
 {{- define "nebari-data-engineering-pack.marquezWebServiceName" -}}
-{{- printf "%s-marquez-web" (include "nebari-data-engineering-pack.fullname" .) -}}
-{{- end -}}
-
-{{/*
-Name the chart-managed Marquez Postgres objects without colliding with the
-Marquez API Service or exceeding StatefulSet-derived label limits. The common
-case keeps the standard fullname for continuity; longer release names fall back
-to a shorter release-scoped name that still preserves a database-specific suffix.
-*/}}
-{{- define "nebari-data-engineering-pack.marquezPostgresName" -}}
-{{- $name := printf "%s-marquez-pg" (include "nebari-data-engineering-pack.fullname" .) -}}
-{{- if gt (len $name) 52 -}}
-{{- printf "%s-mqz-pg" (.Release.Name | trunc 55 | trimSuffix "-") | trunc 63 | trimSuffix "-" -}}
-{{- else -}}
-{{- $name -}}
-{{- end -}}
+{{- printf "%s-web" (include "nebari-data-engineering-pack.marquezServiceName" .) | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
 {{/*
@@ -133,24 +122,6 @@ NebariApp CRD routes all paths in one app to one backend Service.
 {{- else -}}
 {{- $base := required "set global.nebari.baseDomain or nebariapp.marquezApi.hostname" .Values.global.nebari.baseDomain -}}
 {{- printf "api.lineage.%s" $base -}}
-{{- end -}}
-{{- end -}}
-
-{{/* Server-side Marquez API proxy host consumed by Marquez Web. */}}
-{{- define "nebari-data-engineering-pack.marquezAPIProxyHost" -}}
-{{- if .Values.marquez.web.apiProxy.host -}}
-{{- .Values.marquez.web.apiProxy.host -}}
-{{- else -}}
-{{- include "nebari-data-engineering-pack.marquezServiceName" . -}}
-{{- end -}}
-{{- end -}}
-
-{{/* Server-side Marquez API proxy port consumed by Marquez Web. */}}
-{{- define "nebari-data-engineering-pack.marquezAPIProxyPort" -}}
-{{- if .Values.marquez.web.apiProxy.port -}}
-{{- .Values.marquez.web.apiProxy.port -}}
-{{- else -}}
-{{- .Values.marquez.service.port -}}
 {{- end -}}
 {{- end -}}
 
@@ -240,85 +211,5 @@ both modes stay consistent.
 {{- .Values.airflow.connections.existingSecretName -}}
 {{- else -}}
 {{- printf "%s-airflow-connections" .Release.Name -}}
-{{- end -}}
-{{- end -}}
-
-{{/*
-Marquez database credentials come from one of two places:
-- an external/managed database Secret in production profiles
-- the chart-managed in-cluster Postgres Secret for demos and small installs
-*/}}
-{{- define "nebari-data-engineering-pack.marquezDBSecretName" -}}
-{{- if .Values.marquez.externalDatabase.enabled -}}
-{{- if .Values.marquez.externalDatabase.existingSecretName -}}
-{{- .Values.marquez.externalDatabase.existingSecretName -}}
-{{- else -}}
-{{- printf "%s-marquez-external-db" .Release.Name -}}
-{{- end -}}
-{{- else -}}
-{{- printf "%s-db" (include "nebari-data-engineering-pack.marquezServiceName" .) -}}
-{{- end -}}
-{{- end -}}
-
-{{/* ServiceAccount helpers mirror Kubernetes defaults when creation is disabled. */}}
-{{- define "nebari-data-engineering-pack.marquezAPIServiceAccountName" -}}
-{{- if .Values.marquez.api.serviceAccount.create -}}
-{{- default (include "nebari-data-engineering-pack.marquezServiceName" .) .Values.marquez.api.serviceAccount.name -}}
-{{- else -}}
-{{- default "default" .Values.marquez.api.serviceAccount.name -}}
-{{- end -}}
-{{- end -}}
-
-{{- define "nebari-data-engineering-pack.marquezWebServiceAccountName" -}}
-{{- if .Values.marquez.web.serviceAccount.create -}}
-{{- default (include "nebari-data-engineering-pack.marquezWebServiceName" .) .Values.marquez.web.serviceAccount.name -}}
-{{- else -}}
-{{- default "default" .Values.marquez.web.serviceAccount.name -}}
-{{- end -}}
-{{- end -}}
-
-{{- define "nebari-data-engineering-pack.marquezPostgresServiceAccountName" -}}
-{{- if .Values.marquez.postgresql.serviceAccount.create -}}
-{{- default (include "nebari-data-engineering-pack.marquezPostgresName" .) .Values.marquez.postgresql.serviceAccount.name -}}
-{{- else -}}
-{{- default "default" .Values.marquez.postgresql.serviceAccount.name -}}
-{{- end -}}
-{{- end -}}
-
-{{/*
-Render a container image from a values image block. When digest is provided, keep
-the human-readable tag and append @sha256 so manifests are immutable while still
-showing the intended upstream version.
-*/}}
-{{- define "nebari-data-engineering-pack.image" -}}
-{{- $repository := required "image.repository is required" .repository -}}
-{{- $tag := .tag | default "" -}}
-{{- $digest := .digest | default "" -}}
-{{- if $digest -}}
-{{- if $tag -}}
-{{- printf "%s:%s@%s" $repository $tag $digest -}}
-{{- else -}}
-{{- printf "%s@%s" $repository $digest -}}
-{{- end -}}
-{{- else -}}
-{{- printf "%s:%s" $repository (required "image.tag is required when image.digest is not set" $tag) -}}
-{{- end -}}
-{{- end -}}
-
-{{/*
-Migration Jobs include the runId so GitOps tools create a fresh immutable Job
-for each run, but Kubernetes also copies the Job name into labels that must fit
-within 63 characters. Keep the runId suffix intact and truncate only the stable
-base name when needed.
-*/}}
-{{- define "nebari-data-engineering-pack.marquezMigrationJobName" -}}
-{{- $base := printf "%s-mig" (include "nebari-data-engineering-pack.marquezServiceName" .) -}}
-{{- $runId := .Values.marquez.migrationJob.runId | default "" | trunc 20 | trimSuffix "-" -}}
-{{- if $runId -}}
-{{- $suffix := printf "-%s" $runId -}}
-{{- $baseMax := int (sub 63 (len $suffix)) -}}
-{{- printf "%s%s" ($base | trunc $baseMax | trimSuffix "-") $suffix | trunc 63 | trimSuffix "-" -}}
-{{- else -}}
-{{- $base | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 {{- end -}}

@@ -15,11 +15,12 @@ Before installing with `global.production=true`, confirm:
 - Airflow metadata database, result backend, broker, Fernet, API, and JWT
   secrets exist before sync.
 - Airflow remote logging is configured for task logs.
-- Marquez uses managed PostgreSQL through `marquez.externalDatabase`.
-- Airflow, Marquez API, Marquez Web, and the PostgreSQL client image used by
-  Marquez readiness/migration jobs are pinned by digest.
-- `marquez.api.migrateOnStartup=false`.
-- Any Marquez migration is run through `marquez.migrationJob`.
+- Marquez uses managed PostgreSQL with `marquez.postgresql.enabled=false`,
+  `marquez.marquez.db.host`, and `marquez.marquez.existingSecretName`.
+- Airflow, Marquez API, and Marquez Web images are pinned by digest.
+- `marquez.marquez.migrateOnStartup=false`.
+- Any Marquez database migration is handled as a controlled release step around
+  a managed PostgreSQL backup.
 - NetworkPolicies include the real gateway namespace and any extra approved
   namespaces.
 - ArgoCD or Helm has a tested rollback path.
@@ -141,24 +142,18 @@ There are two migration paths to account for:
   chart. Before upgrading Airflow or the Airflow chart in production, back up
   the external Airflow metadata database and verify the Airflow migration job
   succeeds in staging.
-- Marquez database migrations are controlled by this pack. Production mode
-  requires `marquez.api.migrateOnStartup=false`; run migrations explicitly with
-  `marquez.migrationJob.enabled=true` and a unique
-  `marquez.migrationJob.runId`. The run id must be 20 characters or fewer and
-  label-safe because Kubernetes copies Job names into labels.
+- Marquez database migrations are provided by the official Marquez chart. The
+  local/demo profiles allow startup migrations by default; production mode
+  requires `marquez.marquez.migrateOnStartup=false` so migrations happen during
+  an explicit release window after a managed PostgreSQL backup.
 
-The CI smoke validator exercises the Marquez migration path against the
-temporary k3d install. It installs the chart, verifies Airflow and Marquez,
-performs a Helm upgrade that disables startup migrations and runs the controlled
-Marquez migration Job, waits for the Job to complete, and then emits another
-OpenLineage event to verify Marquez still accepts writes:
+The CI smoke validator exercises the install path against a temporary k3d
+cluster. It installs the chart, verifies Airflow and Marquez, emits an
+OpenLineage event, and checks Marquez Web:
 
 ```bash
 scripts/validate-ci-smoke.sh
 ```
-
-Set `VALIDATE_MARQUEZ_MIGRATION=false` only when debugging an unrelated smoke
-test failure.
 
 ## Upgrade Procedure
 
@@ -166,8 +161,8 @@ test failure.
 2. Confirm production guardrails pass with `global.production=true`.
 3. Back up Airflow metadata and Marquez PostgreSQL through the managed database
    services that own those stores.
-4. If Marquez migrations are required, run `marquez.migrationJob.enabled=true`
-   with a new `marquez.migrationJob.runId`.
+4. If Marquez migrations are required, run them as a controlled database change
+   using the Marquez image version being deployed.
 5. Upgrade the release.
 6. Wait for Airflow, Marquez, and NebariApp readiness.
 7. Run the browser validation wrapper or the equivalent staging gate.

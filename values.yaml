@@ -224,7 +224,7 @@ airflow:
       disabled: "False"
       namespace: "{{ .Values.openlineage.namespace }}"
       transport: >-
-        {"type":"http","url":"{{ if .Values.openlineage.transport.url }}{{ .Values.openlineage.transport.url }}{{ else }}http://{{ .Release.Name }}-nebari-data-engineering-pack-marquez:80{{ end }}","endpoint":"{{ .Values.openlineage.transport.endpoint }}"}
+        {"type":"http","url":"{{ if .Values.openlineage.transport.url }}{{ .Values.openlineage.transport.url }}{{ else }}http://{{ .Release.Name }}-marquez:80{{ end }}","endpoint":"{{ .Values.openlineage.transport.endpoint }}"}
 
   # Enable OpenLineage provider package in the Airflow image at startup.
   extraEnv: |
@@ -275,7 +275,6 @@ airflow:
 
   # Use chart-managed PostgreSQL/Redis for scaffold convenience.
   postgresql:
-    # Ignored when marquez.externalDatabase.enabled=true.
     enabled: true
   redis:
     enabled: true
@@ -317,140 +316,72 @@ networkPolicy:
 # =============================================================================
 marquez:
   enabled: true
-  dbRetention:
-    enabled: false
-
-  api:
+  # Values below are passed to the official Marquez Helm chart vendored under
+  # charts/marquez. Keep nameOverride empty so Marquez API/Web service names are
+  # <release>-marquez and <release>-marquez-web.
+  nameOverride: marquez
+  marquez:
     replicaCount: 1
     image:
+      registry: docker.io
       repository: marquezproject/marquez
       tag: "0.51.1"
       digest: ""
       pullPolicy: IfNotPresent
+    serviceAccount: default
+    db:
+      host: localhost
+      port: 5432
+      name: marquez
+      user: marquez
+      password: ""
+    dbRetention:
+      enabled: false
+      frequencyMins: 15
+      numberOfRowsPerBatch: 1000
+      retentionDays: 7
     port: 5000
     adminPort: 5001
+    migrateOnStartup: true
     logLevel: INFO
     resources: {}
-    serviceAccount:
-      create: true
-      name: ""
-      automountServiceAccountToken: false
-      annotations: {}
-    podSecurityContext: {}
-    containerSecurityContext:
-      allowPrivilegeEscalation: false
-      capabilities:
-        drop:
-          - ALL
-    affinity: {}
-    topologySpreadConstraints: []
-    migrateOnStartup: true
-    pdb:
-      enabled: false
-      maxUnavailable: 1
-
-  migrationJob:
-    # Run this only as an explicit release step. Production profiles disable
-    # API startup migrations and expect migrations to be controlled separately.
-    enabled: false
-    # Set a unique value, such as a chart version or timestamp, when enabling
-    # the job so GitOps tools can create a new immutable Job for each run.
-    runId: ""
-    backoffLimit: 1
-    ttlSecondsAfterFinished: 86400
-    annotations: {}
-    podSecurityContext: {}
-    containerSecurityContext:
-      allowPrivilegeEscalation: false
-      capabilities:
-        drop:
-          - ALL
 
   web:
     enabled: true
     replicaCount: 1
     image:
+      registry: docker.io
       repository: marquezproject/marquez-web
       tag: "0.51.1"
       digest: ""
       pullPolicy: IfNotPresent
     port: 3000
     resources: {}
-    serviceAccount:
-      create: true
-      name: ""
-      automountServiceAccountToken: false
-      annotations: {}
-    podSecurityContext: {}
-    containerSecurityContext:
-      allowPrivilegeEscalation: false
-      capabilities:
-        drop:
-          - ALL
-    affinity: {}
-    topologySpreadConstraints: []
-    apiProxy:
-      # Host/port Marquez Web uses server-side when proxying /api requests.
-      # Keep this on the in-cluster Service by default so Web pods do not depend
-      # on public DNS, ingress, or gateway egress to reach Marquez API.
-      host: ""
-      port: ""
-    pdb:
-      enabled: false
-      maxUnavailable: 1
 
   service:
     type: ClusterIP
     port: 80
 
-  externalDatabase:
-    # Optional managed/external Postgres for Marquez.
-    enabled: false
-    host: ""
-    port: 5432
-    database: marquez
-    username: marquez
-    sslMode: disable
-    # Reuse an existing secret containing the DB password key.
-    existingSecretName: ""
-    passwordSecretKey: password
-    # Create a secret from `password` when no existing secret is provided.
-    createSecret: false
-    password: ""
-
   postgresql:
     enabled: true
+    # Avoid colliding with Airflow's data-eng-postgresql service/statefulset.
+    nameOverride: marquez-postgresql
     image:
-      repository: postgres
-      tag: "14"
+      registry: docker.io
+      repository: bitnamilegacy/postgresql
+      tag: "14.17.0-debian-12-r3"
       digest: ""
       pullPolicy: IfNotPresent
     auth:
       username: marquez
       password: ""
       database: marquez
-      # Deprecated: the custom in-cluster Postgres template uses POSTGRES_USER
-      # and POSTGRES_PASSWORD only. This value is retained for compatibility
-      # with older overrides and is not rendered into new manifests.
-      postgresPassword: ""
     resources: {}
-    serviceAccount:
-      create: true
-      name: ""
-      automountServiceAccountToken: false
-      annotations: {}
-    podSecurityContext: {}
-    containerSecurityContext: {}
-    affinity: {}
-    topologySpreadConstraints: []
-    persistence:
-      enabled: true
-      size: 8Gi
-      storageClassName: ""
-    pdb:
-      enabled: false
-      minAvailable: 1
-      maxUnavailable: ""
+    primary:
+      persistence:
+        enabled: true
+        size: 8Gi
+        storageClass: ""
 
 # =============================================================================
 # OpenMetadata (future extension)

@@ -173,8 +173,8 @@ wait_for_ready() {
   kubectl -n "${namespace}" rollout status "deployment/${release}-dag-processor" --timeout="${timeout}"
   kubectl -n "${namespace}" rollout status "statefulset/${release}-worker" --timeout="${timeout}"
   kubectl -n "${namespace}" rollout status "statefulset/${release}-triggerer" --timeout="${timeout}"
-  kubectl -n "${namespace}" rollout status "deployment/${release}-nebari-data-engineering-pack-marquez" --timeout="${timeout}"
-  kubectl -n "${namespace}" rollout status "deployment/${release}-nebari-data-engineering-pack-marquez-web" --timeout="${timeout}"
+  kubectl -n "${namespace}" rollout status "deployment/${release}-marquez" --timeout="${timeout}"
+  kubectl -n "${namespace}" rollout status "deployment/${release}-marquez-web" --timeout="${timeout}"
   kubectl -n "${namespace}" wait \
     --for=condition=Ready "nebariapp/${release}-nebari-data-engineering-pack-airflow" \
     --timeout="${timeout}"
@@ -225,6 +225,9 @@ fi
 kubectl create namespace "${namespace}" --dry-run=client -o yaml | kubectl apply -f -
 kubectl label namespace "${namespace}" nebari.dev/managed=true --overwrite
 
+helm repo add apache-airflow https://airflow.apache.org >/dev/null 2>&1 || true
+helm repo add bitnami https://charts.bitnami.com/bitnami >/dev/null 2>&1 || true
+helm dependency build charts/marquez
 helm dependency build .
 
 uninstall_release

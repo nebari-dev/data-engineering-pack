@@ -56,6 +56,8 @@ under `nebariapp.<component>.hostname`.
 
 ```bash
 helm repo add apache-airflow https://airflow.apache.org
+helm repo add bitnami https://charts.bitnami.com/bitnami
+helm dependency build charts/marquez
 helm dependency build .
 
 kubectl create namespace data-engineering --dry-run=client -o yaml | kubectl apply -f -
@@ -77,8 +79,8 @@ GitHub App installation token.
 
 - `values-nebari.yaml` - Nebari demo profile with Airflow app-native Keycloak
   SSO, DAG GitSync, and in-cluster Marquez PostgreSQL.
-- `values-hardened.yaml` - generic hardened baseline with resources and
-  PodDisruptionBudgets.
+- `values-hardened.yaml` - generic hardened baseline with resource requests and
+  limits.
 - `values-gitops.yaml` - deterministic GitOps values that rely on externally
   created secrets.
 - `values-production.yaml` - production-oriented profile with digest-pinned

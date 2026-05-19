@@ -84,7 +84,7 @@ airflow:
       load_examples: "False"
 
 marquez:
-  api:
+  marquez:
     resources:
       requests:
         cpu: 200m
@@ -92,9 +92,6 @@ marquez:
       limits:
         cpu: 1
         memory: 1Gi
-    pdb:
-      enabled: true
-      maxUnavailable: 1
   web:
     resources:
       requests:
@@ -103,9 +100,6 @@ marquez:
       limits:
         cpu: 500m
         memory: 512Mi
-    pdb:
-      enabled: true
-      maxUnavailable: 1
   postgresql:
     resources:
       requests:
@@ -114,9 +108,7 @@ marquez:
       limits:
         cpu: 1
         memory: 1Gi
-    persistence:
-      enabled: true
-      size: 20Gi
-    pdb:
-      enabled: true
-      minAvailable: 1
+    primary:
+      persistence:
+        enabled: true
+        size: 20Gi

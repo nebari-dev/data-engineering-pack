@@ -12,13 +12,11 @@ Useful overrides:
   HELM_EXTRA_ARGS="--set key=value ..."
   TIMEOUT=15m
   CLEANUP=true
-  VALIDATE_MARQUEZ_MIGRATION=true
-  MARQUEZ_MIGRATION_RUN_ID=ci-<timestamp>
 
 The script builds chart dependencies, installs the chart with NebariApp disabled
 by the values file, waits for Airflow and Marquez workloads, checks service
-health from inside the cluster, emits an OpenLineage smoke event, validates the
-controlled Marquez migration Job path, and uninstalls unless CLEANUP=false.
+health from inside the cluster, emits an OpenLineage smoke event, and
+uninstalls unless CLEANUP=false.
 EOF
 }
 
@@ -33,8 +31,6 @@ values_files="${VALUES_FILES:-values-ci-smoke.yaml}"
 helm_extra_args="${HELM_EXTRA_ARGS:-}"
 timeout="${TIMEOUT:-15m}"
 cleanup_enabled="${CLEANUP:-true}"
-validate_marquez_migration="${VALIDATE_MARQUEZ_MIGRATION:-true}"
-marquez_migration_run_id="${MARQUEZ_MIGRATION_RUN_ID:-ci-$(date -u +%H%M%S)}"
 
 require_command() {
   command -v "$1" >/dev/null || {
@@ -84,7 +80,7 @@ PY
 
 check_marquez_web() {
   kubectl -n "${namespace}" exec -i "deploy/${release}-api-server" -c api-server -- \
-    python - "${release}-nebari-data-engineering-pack-marquez-web" <<'PY'
+    python - "${release}-marquez-web" <<'PY'
 import sys
 import urllib.request
 
@@ -115,49 +111,9 @@ wait_for_workloads() {
   wait_for_resource deployment "${release}-dag-processor"
   wait_for_resource statefulset "${release}-worker"
   wait_for_resource statefulset "${release}-triggerer"
-  wait_for_resource deployment "${release}-nebari-data-engineering-pack-marquez"
-  wait_for_resource deployment "${release}-nebari-data-engineering-pack-marquez-web"
-  wait_for_resource statefulset "${release}-nebari-data-engineering-pack-marquez-pg"
-}
-
-validate_marquez_migration_flow() {
-  if [[ "${validate_marquez_migration}" != "true" ]]; then
-    return
-  fi
-
-  if (( ${#marquez_migration_run_id} > 20 )); then
-    echo "MARQUEZ_MIGRATION_RUN_ID must be 20 characters or fewer so the rendered Job name is predictable." >&2
-    exit 2
-  fi
-  if [[ ! "${marquez_migration_run_id}" =~ ^[A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?$ ]]; then
-    echo "MARQUEZ_MIGRATION_RUN_ID must be a Kubernetes label-safe value." >&2
-    exit 2
-  fi
-
-  helm_upgrade_chart \
-    --wait-for-jobs \
-    --set marquez.api.migrateOnStartup=false \
-    --set marquez.migrationJob.enabled=true \
-    --set "marquez.migrationJob.runId=${marquez_migration_run_id}"
-
-  local migration_job
-  migration_job="$(kubectl -n "${namespace}" get job \
-    -l "app.kubernetes.io/component=marquez-migration,nebari.dev/migration-run-id=${marquez_migration_run_id}" \
-    -o jsonpath='{.items[0].metadata.name}')"
-  if [[ -z "${migration_job}" ]]; then
-    echo "Could not find Marquez migration Job for runId=${marquez_migration_run_id}" >&2
-    exit 1
-  fi
-
-  kubectl -n "${namespace}" wait --for=condition=complete "job/${migration_job}" --timeout="${timeout}"
-  kubectl -n "${namespace}" logs "job/${migration_job}" --tail=80
-
-  wait_for_workloads
-  check_marquez_web
-  OPENLINEAGE_RUN_ID="$(cat /proc/sys/kernel/random/uuid)" \
-    NAMESPACE="${namespace}" \
-    RELEASE_NAME="${release}" \
-    ./scripts/emit-openlineage-smoke.sh
+  wait_for_resource deployment "${release}-marquez"
+  wait_for_resource deployment "${release}-marquez-web"
+  wait_for_resource statefulset "${release}-marquez-postgresql"
 }
 
 require_command helm
@@ -166,6 +122,8 @@ require_command kubectl
 trap cleanup EXIT
 
 helm repo add apache-airflow https://airflow.apache.org >/dev/null 2>&1 || true
+helm repo add bitnami https://charts.bitnami.com/bitnami >/dev/null 2>&1 || true
+helm dependency build charts/marquez
 helm dependency build .
 
 kubectl create namespace "${namespace}" --dry-run=client -o yaml | kubectl apply -f -
@@ -186,6 +144,5 @@ wait_for_workloads
 check_airflow_health
 NAMESPACE="${namespace}" RELEASE_NAME="${release}" ./scripts/emit-openlineage-smoke.sh
 check_marquez_web
-validate_marquez_migration_flow
 
 echo "CI smoke validation completed successfully for ${release} in ${namespace}."

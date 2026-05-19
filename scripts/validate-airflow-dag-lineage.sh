@@ -11,7 +11,7 @@ Useful overrides:
   DAG_FILE=examples/airflow-dags/openlineage_smoke.py
   DAG_ID=openlineage_smoke
   OPENLINEAGE_NAMESPACE=data-platform
-  MARQUEZ_SERVICE=<release>-nebari-data-engineering-pack-marquez
+  MARQUEZ_SERVICE=<release>-marquez
   TIMEOUT_SECONDS=600
 
 This script is intended for local E2E validation. It copies the sample DAG into
@@ -30,7 +30,7 @@ release="${RELEASE_NAME:-data-eng}"
 dag_file="${DAG_FILE:-examples/airflow-dags/openlineage_smoke.py}"
 dag_id="${DAG_ID:-openlineage_smoke}"
 openlineage_namespace="${OPENLINEAGE_NAMESPACE:-data-platform}"
-marquez_service="${MARQUEZ_SERVICE:-${release}-nebari-data-engineering-pack-marquez}"
+marquez_service="${MARQUEZ_SERVICE:-${release}-marquez}"
 timeout_seconds="${TIMEOUT_SECONDS:-600}"
 target_path="${AIRFLOW_DAG_TARGET_PATH:-/opt/airflow/dags/$(basename "${dag_file}")}"
 run_id="${AIRFLOW_DAG_RUN_ID:-nebari-pack-lineage-$(date -u +%Y%m%dT%H%M%SZ)}"

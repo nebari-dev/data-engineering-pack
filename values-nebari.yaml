@@ -86,38 +86,17 @@ networkPolicy:
   allowedNamespaces: []
 
 marquez:
-  api:
-    pdb:
-      enabled: false
-      maxUnavailable: 1
-  web:
-    pdb:
-      enabled: false
-      maxUnavailable: 1
   service:
     type: ClusterIP
-  externalDatabase:
-    # Set enabled=true to use managed/external Postgres for Marquez.
-    enabled: false
-    host: ""
-    port: 5432
-    database: marquez
-    username: marquez
-    sslMode: disable
-    existingSecretName: ""
-    passwordSecretKey: password
-    createSecret: false
-    password: ""
   postgresql:
     auth:
       username: marquez
       # Required for in-cluster Postgres mode.
       password: ""
       database: marquez
-      # Deprecated and not rendered by the custom in-cluster Postgres template.
-      postgresPassword: ""
     resources: {}
-    persistence:
-      enabled: true
-      size: 20Gi
-      storageClassName: ""
+    primary:
+      persistence:
+        enabled: true
+        size: 20Gi
+        storageClass: ""

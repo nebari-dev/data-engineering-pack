@@ -42,10 +42,14 @@ jobs:
         uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4
 
       - name: Add Helm repositories
-        run: helm repo add apache-airflow https://airflow.apache.org
+        run: |
+          helm repo add apache-airflow https://airflow.apache.org
+          helm repo add bitnami https://charts.bitnami.com/bitnami
 
       - name: Build dependencies
-        run: helm dependency build "${CHART_PATH}"
+        run: |
+          helm dependency build "${CHART_PATH}/charts/marquez"
+          helm dependency build "${CHART_PATH}"
 
       - name: Get chart version
         id: chart

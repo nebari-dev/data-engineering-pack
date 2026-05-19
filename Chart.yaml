@@ -10,3 +10,7 @@ dependencies:
     version: 1.21.0
     repository: https://airflow.apache.org
     condition: airflow.enabled
+  - name: marquez
+    version: 0.51.1
+    repository: file://charts/marquez
+    condition: marquez.enabled

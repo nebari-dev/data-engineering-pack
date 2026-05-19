@@ -45,15 +45,13 @@ PostgreSQL database. Production installs should use managed PostgreSQL:
 marquez:
   postgresql:
     enabled: false
-  externalDatabase:
-    enabled: true
-    host: postgres.example.com
-    port: 5432
-    database: marquez
-    username: marquez
-    sslMode: require
+  marquez:
     existingSecretName: marquez-external-db
-    passwordSecretKey: password
+    db:
+      host: postgres.example.com
+      port: 5432
+      name: marquez
+      user: marquez
 ```
 
 On Nebari installs, Marquez Web and Marquez API are exposed through separate
@@ -72,39 +70,23 @@ When using the in-cluster database, explicitly set:
 
 - `marquez.postgresql.auth.password`
 
-Marquez migrations run at API startup by default through
-`marquez.api.migrateOnStartup=true`. For production change windows, set it to
-`false`, take a managed PostgreSQL backup through your platform's database
-backup system, and run migrations as a controlled release step before rolling
-the API deployment.
-
-The chart includes a disabled-by-default migration Job for that controlled
-release step:
+The official Marquez chart can run migrations at API startup through
+`marquez.marquez.migrateOnStartup=true`. Production profiles set it to `false`
+so database migration timing is controlled by the release process around a
+managed PostgreSQL backup and staged rollout.
 
 ```yaml
 marquez:
-  api:
+  marquez:
     migrateOnStartup: false
-  migrationJob:
-    enabled: true
-    runId: "2026-04-29"
 ```
 
-`runId` is part of the Job name. Use a new value for each migration run so Helm
-or ArgoCD creates a new immutable Job instead of trying to patch a completed
-one. Keep it 20 characters or fewer and label-safe: start and end with an
-alphanumeric character and use only alphanumeric characters, `-`, `_`, or `.`.
+Retention can be enabled with `marquez.marquez.dbRetention.enabled=true` and
+tuned with:
 
-The migration Job runs the Marquez image's `db-migrate` command against the same
-database configuration used by the API. The CI smoke test validates that this
-controlled Job can run successfully and that Marquez still accepts OpenLineage
-events after the migration step.
-
-Retention can be enabled with `marquez.dbRetention.enabled=true` and tuned with:
-
-- `marquez.dbRetention.frequencyMins`
-- `marquez.dbRetention.numberOfRowsPerBatch`
-- `marquez.dbRetention.retentionDays`
+- `marquez.marquez.dbRetention.frequencyMins`
+- `marquez.marquez.dbRetention.numberOfRowsPerBatch`
+- `marquez.marquez.dbRetention.retentionDays`
 
 ## Smoke Test
 

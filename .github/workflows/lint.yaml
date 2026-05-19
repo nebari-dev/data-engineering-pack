@@ -23,10 +23,14 @@ jobs:
             sudo tar -xz -C /usr/local/bin kubeconform
 
       - name: Add Helm repositories
-        run: helm repo add apache-airflow https://airflow.apache.org
+        run: |
+          helm repo add apache-airflow https://airflow.apache.org
+          helm repo add bitnami https://charts.bitnami.com/bitnami
 
-      - name: Build main chart dependencies
-        run: helm dependency build .
+      - name: Build chart dependencies
+        run: |
+          helm dependency build charts/marquez
+          helm dependency build .
 
       - name: Check embedded Python
         run: python -m py_compile files/airflow/api_server_config.py
@@ -56,10 +60,6 @@ jobs:
           render_and_validate data-eng-production -f values-production.yaml
           render_and_validate data-eng-reference-production -f values-reference-production.yaml
           render_and_validate data-eng-ci-smoke -f values-ci-smoke.yaml
-          render_and_validate data-eng-ci-smoke-migration -f values-ci-smoke.yaml \
-            --set marquez.api.migrateOnStartup=false \
-            --set marquez.migrationJob.enabled=true \
-            --set marquez.migrationJob.runId=ci-smoke
           render_and_validate data-eng-gitsync -f values-nebari.yaml ${common_args} \
             --set airflow.dags.gitSync.enabled=true \
             --set airflow.dags.gitSync.repo=https://github.com/example/dags.git
@@ -73,9 +73,6 @@ jobs:
             --set networkPolicy.airflowApiServerPodSelector.app=airflow-api \
             --set networkPolicy.allowedNamespaces[0]=envoy-gateway-system \
             --set networkPolicy.allowedNamespaces[1]=nebari-system
-          render_and_validate data-eng-marquez-migration -f values-nebari.yaml ${common_args} \
-            --set marquez.migrationJob.enabled=true \
-            --set marquez.migrationJob.runId=test001
           render_and_validate data-eng-no-airflow -f values-nebari.yaml ${common_args} \
             --set airflow.enabled=false \
             --set nebariapp.airflow.enabled=false
@@ -131,20 +128,17 @@ jobs:
           expect_failure prod-broad-same-namespace "${prod_args[@]}" \
             --set networkPolicy.allowSameNamespace=true
           expect_failure prod-incluster-marquez-db "${prod_args[@]}" \
-            --set marquez.externalDatabase.enabled=false \
             --set marquez.postgresql.enabled=true
           expect_failure prod-missing-marquez-db-secret "${prod_args[@]}" \
-            --set marquez.externalDatabase.existingSecretName=
+            --set marquez.marquez.existingSecretName=
+          expect_failure prod-missing-marquez-db-host "${prod_args[@]}" \
+            --set marquez.marquez.db.host=localhost
           expect_failure prod-missing-marquez-api-digest "${prod_args[@]}" \
-            --set marquez.api.image.digest=
+            --set marquez.marquez.image.digest=
           expect_failure prod-missing-marquez-web-digest "${prod_args[@]}" \
             --set marquez.web.image.digest=
-          expect_failure prod-missing-marquez-postgres-client-digest "${prod_args[@]}" \
-            --set marquez.postgresql.image.digest=
           expect_failure prod-startup-migrations "${prod_args[@]}" \
-            --set marquez.api.migrateOnStartup=true
-          expect_failure prod-migration-missing-run-id "${prod_args[@]}" \
-            --set marquez.migrationJob.enabled=true
+            --set marquez.marquez.migrateOnStartup=true
           expect_failure no-marquez-without-lineage-backend -f values-nebari.yaml \
             --set global.nebari.baseDomain=nebari.example.com \
             --set marquez.enabled=false \
@@ -177,7 +171,7 @@ jobs:
           ! grep -q 'data-eng-nebari-data-engineering-pack-airflow-oidc-client' /tmp/customrel.yaml
           grep -q 'name: customrel-nebari-data-engineering-pack-marquez-api' /tmp/customrel.yaml
           grep -q 'hostname: api.lineage.nebari.example.com' /tmp/customrel.yaml
-          grep -q 'value: "customrel-nebari-data-engineering-pack-marquez"' /tmp/customrel.yaml
+          grep -q '"url":"http://customrel-marquez:80"' /tmp/customrel.yaml
           grep -q 'pg_isready' /tmp/customrel.yaml
 
           helm template netpol . -f values-nebari.yaml \

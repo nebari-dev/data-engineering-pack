@@ -76,11 +76,12 @@ Common causes:
 Check the API pod:
 
 ```bash
-kubectl -n data-engineering logs deploy/data-eng-nebari-data-engineering-pack-marquez
+kubectl -n data-engineering logs deploy/data-eng-marquez
 ```
 
-For production change windows, set `marquez.api.migrateOnStartup=false`, back up
-the database, run migrations as a controlled release step, then roll the API.
+For production change windows, set `marquez.marquez.migrateOnStartup=false`,
+back up the database, run migrations as a controlled release step, then roll the
+API.
 
 ## No Lineage Events Visible
 

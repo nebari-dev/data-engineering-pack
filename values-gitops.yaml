@@ -32,15 +32,12 @@ airflow:
     useHelmHooks: false
 
 marquez:
-  externalDatabase:
-    enabled: true
-    host: marquez-postgres.example.internal
-    port: 5432
-    database: marquez
-    username: marquez
-    sslMode: require
+  marquez:
     existingSecretName: data-eng-marquez-db
-    passwordSecretKey: password
-    createSecret: false
+    db:
+      host: marquez-postgres.example.internal
+      port: 5432
+      name: marquez
+      user: marquez
   postgresql:
     enabled: false
