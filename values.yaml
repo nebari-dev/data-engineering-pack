@@ -317,7 +317,7 @@ networkPolicy:
 marquez:
   enabled: true
   # Values below are passed to the official Marquez Helm chart vendored under
-  # charts/marquez. Keep nameOverride empty so Marquez API/Web service names are
+  # charts/marquez. Keep nameOverride set so Marquez API/Web service names are
   # <release>-marquez and <release>-marquez-web.
   nameOverride: marquez
   marquez:
