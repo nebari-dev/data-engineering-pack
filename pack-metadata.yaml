@@ -91,6 +91,6 @@ scope:
 links:
   # Extended documentation (NOT the README - that is auto-linked from the
   # pack name column).
-  docs: https://github.com/nebari-dev/nebari-data-engineering-pack/blob/main/README.md
+  docs: https://github.com/nebari-dev/nebari-data-engineering-pack/blob/main/docs/deployment.md
   # Recorded or live demo URL.
   # demo: https://example.com/demos/my-pack
