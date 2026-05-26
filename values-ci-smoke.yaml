@@ -1,0 +1,76 @@
+# CI smoke-test profile.
+#
+# This profile is intentionally not a production profile. It disables NebariApp
+# because CI does not install Nebari/NIC, keeps in-cluster demo databases, and
+# uses immutable official runtime images to exercise the same image path as the
+# reference production values.
+
+global:
+  nebari:
+    baseDomain: ci.nebari.local
+
+nebariapp:
+  enabled: false
+
+airflow:
+  airflowVersion: "3.2.1"
+  defaultAirflowRepository: apache/airflow
+  defaultAirflowTag: "3.2.1"
+  defaultAirflowDigest: sha256:069285a766069fc32c6c3a6d6dafc3838936d8b9e71e9e2184126d96b2b8452a
+  images:
+    airflow:
+      repository: apache/airflow
+      tag: "3.2.1"
+      digest: sha256:069285a766069fc32c6c3a6d6dafc3838936d8b9e71e9e2184126d96b2b8452a
+      pullPolicy: IfNotPresent
+    useDefaultImageForMigration: true
+
+  pipPackages:
+    installAtRuntime: false
+
+  webserver:
+    defaultUser:
+      enabled: true
+      role: Admin
+      username: admin
+      email: admin@example.com
+      firstName: admin
+      lastName: user
+      password: admin
+
+  config:
+    core:
+      load_examples: "False"
+
+  createUserJob:
+    useHelmHooks: false
+  migrateDatabaseJob:
+    useHelmHooks: false
+
+marquez:
+  marquez:
+    image:
+      registry: docker.io
+      repository: marquezproject/marquez
+      tag: "0.51.1"
+      digest: sha256:0721c976cff17d8b14f7949d85d6dac9c7ea37cb9fe857caa19833730fcb1a50
+      pullPolicy: IfNotPresent
+  web:
+    image:
+      registry: docker.io
+      repository: marquezproject/marquez-web
+      tag: "0.51.1"
+      digest: sha256:7312112ca0e611b0a37b00d3da6a677485ae4a97622b23d3ae24d849a927868b
+      pullPolicy: IfNotPresent
+  postgresql:
+    image:
+      registry: docker.io
+      repository: bitnamilegacy/postgresql
+      tag: "14.17.0-debian-12-r3"
+      digest: sha256:277def15c4f58098f7f1829c60afc6a52e96ac92796d076dc5d06eecce761c26
+      pullPolicy: IfNotPresent
+    auth:
+      password: ci-marquez-password
+    primary:
+      persistence:
+        enabled: false

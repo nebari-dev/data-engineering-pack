@@ -1,0 +1,114 @@
+# Generic hardened profile for nebari-data-engineering-pack.
+# This is intentionally environment-agnostic: set base domain, DAG repo,
+# and (optionally) storage classes in your own overlay.
+
+global:
+  nebari:
+    baseDomain: nebari.example.com
+
+airflow:
+  # Keep Nebari gateway in control of ingress/auth policy.
+  ingress:
+    enabled: false
+    web:
+      enabled: false
+    apiServer:
+      enabled: false
+
+  # Avoid Helm hook jobs so GitOps controllers can reconcile deterministically.
+  createUserJob:
+    useHelmHooks: false
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
+  migrateDatabaseJob:
+    useHelmHooks: false
+    resources:
+      requests:
+        cpu: 100m
+        memory: 512Mi
+      limits:
+        cpu: 1
+        memory: 1Gi
+
+  # Pin conservative baseline resources for control-plane components.
+  apiServer:
+    resources:
+      requests:
+        cpu: 250m
+        memory: 512Mi
+      limits:
+        cpu: 1
+        memory: 1Gi
+  scheduler:
+    resources:
+      requests:
+        cpu: 250m
+        memory: 512Mi
+      limits:
+        cpu: 1
+        memory: 1Gi
+  workers:
+    resources:
+      requests:
+        cpu: 500m
+        memory: 1Gi
+      limits:
+        cpu: 2
+        memory: 4Gi
+  triggerer:
+    resources:
+      requests:
+        cpu: 150m
+        memory: 256Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
+
+  # Keep chart-managed log persistence disabled in the generic hardened profile.
+  # The upstream Airflow chart creates this PVC as ReadWriteMany, which is not
+  # supported by common single-node/local storage classes. Production installs
+  # should use remote logging or provide an environment-specific RWX claim.
+  logs:
+    persistence:
+      enabled: false
+      size: 20Gi
+
+  # Keep examples off in hardened mode.
+  config:
+    core:
+      load_examples: "False"
+
+marquez:
+  marquez:
+    resources:
+      requests:
+        cpu: 200m
+        memory: 512Mi
+      limits:
+        cpu: 1
+        memory: 1Gi
+  web:
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
+  postgresql:
+    resources:
+      requests:
+        cpu: 250m
+        memory: 512Mi
+      limits:
+        cpu: 1
+        memory: 1Gi
+    primary:
+      persistence:
+        enabled: true
+        size: 20Gi

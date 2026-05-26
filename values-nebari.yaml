@@ -1,0 +1,102 @@
+# Opinionated Nebari profile for nebari-data-engineering-pack.
+#
+# Update base domain and DAG repo before use.
+
+global:
+  nebari:
+    # Required: set this to your Nebari base domain.
+    baseDomain: ""
+
+nebariapp:
+  airflow:
+    # Optional explicit override; defaults to airflow.<global.nebari.baseDomain>
+    hostname: ""
+    auth:
+      # Airflow has its own RBAC/session layer. Let Airflow perform app-native
+      # Keycloak OAuth so users do not hit the local Airflow DB login after
+      # already authenticating to Nebari.
+      enabled: true
+      provider: keycloak
+      provisionClient: true
+      enforceAtGateway: false
+      redirectURI: /auth/oauth-authorized/keycloak
+      scopes:
+        - openid
+        - profile
+        - email
+        - groups
+  marquez:
+    # Optional explicit override; defaults to lineage.<global.nebari.baseDomain>
+    hostname: ""
+  marquezApi:
+    # Optional explicit override; defaults to api.lineage.<global.nebari.baseDomain>
+    hostname: ""
+
+airflow:
+  defaultAirflowTag: "3.2.1"
+  openlineage:
+    namespace: "data-platform"
+  keycloakWebSSO:
+    enabled: true
+    oidcClientSecretName: "{{ .Release.Name }}-nebari-data-engineering-pack-airflow-oidc-client"
+    # Demo profile: allow authenticated Nebari users to operate Airflow unless
+    # the deployment supplies Keycloak group mappings for narrower roles.
+    defaultRole: Admin
+  dags:
+    gitSync:
+      enabled: true
+      # GitOps-first DAG source.
+      # Set to your DAG repository when enabling gitSync.
+      repo: https://github.com/openteams-ai/lvpetroleum-demo.git
+      branch: main
+      ref: main
+      subPath: airflow/dags
+      # Private GitHub orgs that disable deploy keys should use HTTPS
+      # credentials backed by a fine-scoped GitHub token or GitHub App token.
+      credentialsSecret: airflow-git-https-secret
+      sshKeySecret: ""
+  # Optional dependency profiles for common data-engineering stacks.
+  pipPackages:
+    enabledProfiles:
+      - trino-iceberg
+      - s3-object-store
+      - pandas
+  # Optional Airflow connections bootstrap from secret.
+  connections:
+    enabled: true
+    createSecret: false
+    existingSecretName: airflow-demo-connections
+    entries: {}
+
+  # Production-ish safety defaults (adjust to your environment).
+  webserver:
+    defaultUser:
+      enabled: false
+
+  # Keep ingress off; NebariApp handles routing + auth.
+  ingress:
+    enabled: false
+    web:
+      enabled: false
+    apiServer:
+      enabled: false
+
+networkPolicy:
+  enabled: false
+  allowedNamespaces: []
+
+marquez:
+  service:
+    type: ClusterIP
+  postgresql:
+    auth:
+      username: marquez
+      # Required for in-cluster Postgres mode.
+      password: ""
+      database: marquez
+    resources: {}
+    primary:
+      persistence:
+        enabled: true
+        size: 20Gi
+        storageClass: ""

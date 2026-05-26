@@ -1,0 +1,50 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: nebari-data-engineering-pack
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "10"
+spec:
+  project: default
+  destination:
+    namespace: data-engineering
+    server: https://kubernetes.default.svc
+  ignoreDifferences:
+    # Kubernetes can write PVC template status into StatefulSet specs; Helm
+    # never renders that generated field, so ArgoCD should not treat it as drift.
+    - group: apps
+      kind: StatefulSet
+      jsonPointers:
+        - /spec/volumeClaimTemplates/0/status
+  source:
+    repoURL: https://github.com/YOUR-ORG/nebari-data-engineering-pack.git
+    targetRevision: main
+    path: .
+    helm:
+      releaseName: data-eng
+      valueFiles:
+        - values-nebari.yaml
+      values: |
+        global:
+          nebari:
+            baseDomain: nebari.example.com
+
+        airflow:
+          defaultAirflowTag: "3.2.1"
+          dags:
+            gitSync:
+              enabled: true
+              repo: https://github.com/YOUR-ORG/YOUR-AIRFLOW-DAGS.git
+              branch: main
+              subPath: dags
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    managedNamespaceMetadata:
+      labels:
+        nebari.dev/managed: "true"
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

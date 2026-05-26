@@ -1,0 +1,24 @@
+site_name: Nebari Data Engineering Pack
+site_url: https://nebari-dev.github.io/nebari-data-engineering-pack/docs/
+repo_url: https://github.com/nebari-dev/nebari-data-engineering-pack
+edit_uri: edit/main/docs/
+docs_dir: docs
+site_dir: site
+strict: true
+
+nav:
+  - Overview: index.md
+  - Deployment: deployment.md
+  - Operations: operations.md
+  - OpenLineage And Marquez: lineage.md
+  - Airflow: airflow.md
+  - Auth Flow: auth-flow.md
+  - Troubleshooting: troubleshooting.md
+
+theme:
+  name: readthedocs
+
+markdown_extensions:
+  - admonition
+  - toc:
+      permalink: true

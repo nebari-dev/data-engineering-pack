@@ -1,12 +1,10 @@
 # Worktrees
 .worktrees/
-
-# Dev cache (cloned nebari-operator for local dev)
-dev/.cache/
+.local/
 
 # Helm
-examples/wrap-existing-chart/chart/charts/
 *.tgz
+/site/
 
 # Python
 __pycache__/

@@ -1,0 +1,217 @@
+# Airflow Configuration
+
+Airflow is the current pipeline orchestration component in this pack. It can be
+disabled with:
+
+```yaml
+airflow:
+  enabled: false
+nebariapp:
+  airflow:
+    enabled: false
+```
+
+## DAG Delivery
+
+GitSync is configured but disabled by default:
+
+- `airflow.dags.gitSync.enabled=false`
+- `airflow.dags.gitSync.repo`
+- `airflow.dags.gitSync.branch`
+- `airflow.dags.gitSync.subPath`
+
+Enable it with:
+
+```yaml
+airflow:
+  dags:
+    gitSync:
+      enabled: true
+      repo: https://github.com/YOUR-ORG/YOUR-AIRFLOW-DAGS.git
+      branch: main
+      subPath: dags
+```
+
+For private GitHub org repos, prefer HTTPS credentials. This is also the
+required path for organizations that disable repository deploy keys. Use a
+fine-scoped GitHub token or a short-lived GitHub App installation token with
+read access to the DAG repository.
+
+```yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: airflow-git-https-secret
+type: Opaque
+stringData:
+  GITSYNC_USERNAME: <username>
+  GITSYNC_PASSWORD: <token>
+  GIT_SYNC_USERNAME: <username>
+  GIT_SYNC_PASSWORD: <token>
+```
+
+The Airflow chart version used by this pack still reads the `GIT_SYNC_*` keys,
+while the git-sync container also accepts the newer `GITSYNC_*` names. Supplying
+both keeps upgrades across git-sync/chart versions uneventful.
+
+```yaml
+airflow:
+  dags:
+    gitSync:
+      enabled: true
+      repo: https://github.com/YOUR-ORG/YOUR-AIRFLOW-DAGS.git
+      credentialsSecret: airflow-git-https-secret
+```
+
+`PYTHONPATH` is intentionally not set by default. If your DAG repository relies
+on custom local modules, configure `airflow.extraEnv` explicitly.
+
+## Runtime Packages
+
+Runtime pip installs are useful for demos and local exploration only. Production
+installs should set `airflow.pipPackages.installAtRuntime=false` and use the
+official pinned image unless your DAGs require extra packages. Build and pin a
+derivative image only for those extra dependencies.
+
+Optional dependency profiles are available:
+
+- `trino-iceberg`
+- `s3-object-store`
+- `pandas`
+
+Example:
+
+```yaml
+airflow:
+  pipPackages:
+    enabledProfiles:
+      - trino-iceberg
+      - s3-object-store
+```
+
+## Connections
+
+Airflow connections can be bootstrapped from `AIRFLOW_CONN_*` environment
+variables through a Secret:
+
+```yaml
+airflow:
+  connections:
+    enabled: true
+    createSecret: true
+    entries:
+      trino_default: trino://user:pass@trino-coordinator.trino:8080/iceberg
+      minio_s3: aws://minioadmin:minioadmin@?endpoint_url=http%3A%2F%2Fminio.dev.svc.cluster.local%3A9000&region_name=us-east-1&bucket=iceberg
+```
+
+For production, prefer `airflow.connections.existingSecretName`.
+
+When this chart creates the Secret from `airflow.connections.entries`, every
+connection ID is normalized into an `AIRFLOW_CONN_*` environment variable. The
+render fails if two IDs normalize to the same variable name, such as `db-1` and
+`db.1`.
+
+## Production Image
+
+The production profiles use the official `apache/airflow:3.2.1` image pinned by
+digest. That image includes:
+
+- `apache-airflow-providers-openlineage`
+- `apache-airflow-providers-fab`
+
+If your DAGs need additional providers or organization-standard Python
+libraries, publish a derivative image and pin it by digest. At minimum, a
+production Airflow image should include:
+
+- provider packages needed by your DAGs, such as Trino, cloud storage, or
+  warehouse providers
+- any organization-standard Python libraries imported by DAG code
+
+Configure the image with:
+
+```yaml
+airflow:
+  defaultAirflowRepository: apache/airflow
+  defaultAirflowTag: "3.2.1"
+  defaultAirflowDigest: sha256:069285a766069fc32c6c3a6d6dafc3838936d8b9e71e9e2184126d96b2b8452a
+  images:
+    airflow:
+      repository: apache/airflow
+      tag: "3.2.1"
+      digest: sha256:069285a766069fc32c6c3a6d6dafc3838936d8b9e71e9e2184126d96b2b8452a
+  pipPackages:
+    installAtRuntime: false
+```
+
+When `global.production=true`, the chart rejects runtime pip installs and
+missing Airflow image digests.
+
+## Remote Logs
+
+Production installs should use remote task logs rather than local log PVCs:
+
+```yaml
+airflow:
+  config:
+    logging:
+      remote_logging: "True"
+      remote_base_log_folder: s3://your-airflow-logs/prefix
+      remote_log_conn_id: aws_default
+```
+
+Provide the referenced Airflow connection through `airflow.connections` or an
+existing secret.
+
+## Keycloak SSO
+
+Airflow has its own RBAC, API authorization, and user/session state. To avoid a
+second local Airflow DB login after a user has already authenticated to Nebari,
+configure Airflow for app-native Keycloak OAuth and let NebariApp provision a
+client with Airflow's callback path:
+
+```yaml
+nebariapp:
+  airflow:
+    auth:
+      enabled: true
+      provider: keycloak
+      provisionClient: true
+      enforceAtGateway: false
+      redirectURI: /auth/oauth-authorized/keycloak
+
+airflow:
+  keycloakWebSSO:
+    enabled: true
+    oidcClientSecretName: "{{ .Release.Name }}-nebari-data-engineering-pack-airflow-oidc-client"
+    defaultRole: Viewer
+```
+
+By default, the Airflow NebariApp template sets `clientSecretRef` to the
+operator-created Airflow OIDC secret:
+`<release>-nebari-data-engineering-pack-airflow-oidc-client`. The
+`airflow.keycloakWebSSO.oidcClientSecretName` value in `values-nebari.yaml`
+uses the same release-derived name so installs do not depend on the Helm release
+being named `data-eng`.
+
+The secret must contain:
+
+- `client-id`
+- `client-secret`
+- `issuer-url`
+
+The Keycloak client redirect URI must include:
+
+```text
+https://<airflow-host>/auth/oauth-authorized/keycloak
+```
+
+With `enforceAtGateway=false`, Airflow is still protected by Keycloak through
+Airflow's OAuth login, but the gateway does not perform a separate OIDC flow in
+front of Airflow.
+
+## Metrics
+
+Metrics are enabled through the upstream chart's StatsD exporter. Keep
+`airflow.statsd.enabled=true`, scrape the StatsD service, and alert on scheduler
+heartbeat, failed DAG runs, queued/running task saturation, and metadata database
+connectivity.

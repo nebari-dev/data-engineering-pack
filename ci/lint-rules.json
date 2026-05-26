@@ -1,0 +1,113 @@
+{
+  "commonArgs": [
+    "--set", "global.nebari.baseDomain=nebari.example.com",
+    "--set", "marquez.postgresql.auth.password=test-password"
+  ],
+  "renderProfiles": [
+    {"name": "data-eng-nebari", "args": ["-f", "values-nebari.yaml"], "commonArgs": true},
+    {"name": "data-eng-hardened", "args": ["-f", "values-nebari.yaml", "-f", "values-hardened.yaml"], "commonArgs": true},
+    {"name": "data-eng-gitops", "args": ["-f", "values-nebari.yaml", "-f", "values-gitops.yaml"]},
+    {"name": "data-eng-production", "args": ["-f", "values-production.yaml"]},
+    {"name": "data-eng-reference-production", "args": ["-f", "values-reference-production.yaml"]},
+    {"name": "data-eng-ci-smoke", "args": ["-f", "values-ci-smoke.yaml"]},
+    {
+      "name": "data-eng-gitsync",
+      "args": ["-f", "values-nebari.yaml", "--set", "airflow.dags.gitSync.enabled=true", "--set", "airflow.dags.gitSync.repo=https://github.com/example/dags.git"],
+      "commonArgs": true
+    },
+    {
+      "name": "data-eng-keycloak",
+      "args": ["-f", "values-nebari.yaml", "--set", "airflow.keycloakWebSSO.enabled=true", "--set", "airflow.keycloakWebSSO.oidcClientSecretName=data-eng-airflow-web-oidc-client"],
+      "commonArgs": true
+    },
+    {
+      "name": "data-eng-networkpolicy",
+      "args": ["-f", "values-nebari.yaml", "--set", "networkPolicy.enabled=true", "--set", "networkPolicy.allowSameNamespace=false", "--set", "networkPolicy.airflowPodSelector.app=airflow-worker", "--set", "networkPolicy.airflowApiServerPodSelector.app=airflow-api", "--set", "networkPolicy.allowedNamespaces[0]=envoy-gateway-system", "--set", "networkPolicy.allowedNamespaces[1]=nebari-system"],
+      "commonArgs": true
+    },
+    {
+      "name": "data-eng-no-airflow",
+      "args": ["-f", "values-nebari.yaml", "--set", "airflow.enabled=false", "--set", "nebariapp.airflow.enabled=false"],
+      "commonArgs": true
+    },
+    {
+      "name": "data-eng-no-marquez",
+      "args": ["-f", "values-nebari.yaml", "--set", "global.nebari.baseDomain=nebari.example.com", "--set", "marquez.enabled=false", "--set", "nebariapp.marquez.enabled=false", "--set", "nebariapp.marquezApi.enabled=false", "--set", "airflow.config.openlineage.disabled=True"]
+    },
+    {
+      "name": "data-eng-minimal",
+      "args": ["-f", "values-nebari.yaml", "--set", "global.nebari.baseDomain=nebari.example.com", "--set", "airflow.enabled=false", "--set", "nebariapp.airflow.enabled=false", "--set", "marquez.enabled=false", "--set", "nebariapp.marquez.enabled=false", "--set", "nebariapp.marquezApi.enabled=false"]
+    }
+  ],
+  "productionFailures": [
+    {"name": "prod-placeholder-domain", "args": ["--set", "global.nebari.baseDomain=nebari.example.com"]},
+    {"name": "prod-placeholder-image", "args": ["--set", "airflow.images.airflow.repository=ghcr.io/your-org/airflow-data-engineering"]},
+    {"name": "prod-missing-airflow-digest", "args": ["--set", "airflow.images.airflow.digest=", "--set", "airflow.defaultAirflowDigest="]},
+    {"name": "prod-runtime-pip", "args": ["--set", "airflow.pipPackages.installAtRuntime=true"]},
+    {"name": "prod-default-admin-user", "args": ["--set", "airflow.webserver.defaultUser.enabled=true"]},
+    {"name": "prod-networkpolicy-disabled", "args": ["--set", "networkPolicy.enabled=false"]},
+    {"name": "prod-broad-same-namespace", "args": ["--set", "networkPolicy.allowSameNamespace=true"]},
+    {"name": "prod-incluster-marquez-db", "args": ["--set", "marquez.postgresql.enabled=true"]},
+    {"name": "prod-missing-marquez-db-secret", "args": ["--set", "marquez.marquez.existingSecretName="]},
+    {"name": "prod-missing-marquez-db-host", "args": ["--set", "marquez.marquez.db.host=localhost"]},
+    {"name": "prod-missing-marquez-api-digest", "args": ["--set", "marquez.marquez.image.digest="]},
+    {"name": "prod-missing-marquez-web-digest", "args": ["--set", "marquez.web.image.digest="]},
+    {"name": "prod-startup-migrations", "args": ["--set", "marquez.marquez.migrateOnStartup=true"]},
+    {"name": "no-marquez-without-lineage-backend", "args": ["-f", "values-nebari.yaml", "--set", "global.nebari.baseDomain=nebari.example.com", "--set", "marquez.enabled=false", "--set", "nebariapp.marquez.enabled=false"], "includeProductionValues": false}
+  ],
+  "inlineFailureValues": [
+    {
+      "name": "airflow-connection-env-collision",
+      "values": {
+        "airflow": {
+          "connections": {
+            "createSecret": true,
+            "entries": {
+              "db-1": "postgresql://example",
+              "db.1": "postgresql://example"
+            }
+          }
+        }
+      },
+      "args": ["-f", "values-nebari.yaml"],
+      "commonArgs": true
+    }
+  ],
+  "renderChecks": [
+    {
+      "name": "customrel",
+      "args": ["-f", "values-nebari.yaml"],
+      "commonArgs": true,
+      "mustContain": [
+        "enforceAtGateway: false",
+        "redirectURI: /auth/oauth-authorized/keycloak",
+        "customrel-nebari-data-engineering-pack-airflow-oidc-client",
+        "name: customrel-nebari-data-engineering-pack-marquez-api",
+        "hostname: api.lineage.nebari.example.com",
+        "\"url\":\"http://customrel-marquez:80\"",
+        "pg_isready"
+      ],
+      "mustNotContain": [
+        "data-eng-nebari-data-engineering-pack-airflow-oidc-client",
+        "customrel-marquez-test-connection",
+        "Get the application URL"
+      ]
+    },
+    {
+      "name": "netpol",
+      "args": ["-f", "values-nebari.yaml", "--set", "networkPolicy.enabled=true", "--set", "networkPolicy.allowSameNamespace=false", "--set", "networkPolicy.airflowPodSelector.app=airflow-worker", "--set", "networkPolicy.airflowApiServerPodSelector.app=airflow-api"],
+      "commonArgs": true,
+      "mustContain": [
+        "app: \"airflow-worker\"",
+        "app: \"airflow-api\"",
+        "app.kubernetes.io/name: marquez-postgresql",
+        "app.kubernetes.io/component: primary"
+      ]
+    }
+  ],
+  "releaseSafety": {
+    "file": ".github/workflows/release.yaml",
+    "mustContain": ["--merge index.yaml", "git push origin gh-pages"],
+    "mustNotContain": ["git push .*--force"]
+  }
+}

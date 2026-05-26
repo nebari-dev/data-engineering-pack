@@ -1,0 +1,18 @@
+{{- if and .Values.nebariapp.enabled .Values.nebariapp.airflow.enabled }}
+apiVersion: reconcilers.nebari.dev/v1
+kind: NebariApp
+metadata:
+  name: {{ include "nebari-data-engineering-pack.fullname" . }}-airflow
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "nebari-data-engineering-pack.labels" . | nindent 4 }}
+spec:
+  {{- include "nebari-data-engineering-pack.nebariAppSpec" (dict
+    "ctx" .
+    "values" .Values.nebariapp.airflow
+    "hostname" (include "nebari-data-engineering-pack.airflowHostname" .)
+    "serviceName" (include "nebari-data-engineering-pack.airflowServiceName" .)
+    "servicePort" (.Values.nebariapp.airflow.service.port | default 8080)
+    "clientSecretRefDefault" (include "nebari-data-engineering-pack.airflowOIDCSecretName" .)
+  ) | nindent 2 }}
+{{- end }}

@@ -1,0 +1,11 @@
+.git/
+.github/
+.worktrees/
+.venv/
+venv/
+node_modules/
+__pycache__/
+*.pyc
+/*.tgz
+.DS_Store
+Thumbs.db

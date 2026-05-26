@@ -1,0 +1,69 @@
+name: Smoke
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - Chart.yaml
+      - Chart.lock
+      - charts/**
+      - templates/**
+      - values*.yaml
+      - values.schema.json
+      - files/**
+      - examples/airflow-dags/**
+      - scripts/**
+      - .github/workflows/smoke.yaml
+  pull_request:
+    branches: [main]
+    paths:
+      - Chart.yaml
+      - Chart.lock
+      - charts/**
+      - templates/**
+      - values*.yaml
+      - values.schema.json
+      - files/**
+      - examples/airflow-dags/**
+      - scripts/**
+      - .github/workflows/smoke.yaml
+
+jobs:
+  k3d-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        # actions/checkout v4.2.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Set up Helm
+        # azure/setup-helm v4.3.1
+        uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4
+        with:
+          version: v3.18.6
+
+      - name: Install k3d
+        run: |
+          set -euo pipefail
+          export TAG=v5.8.3
+          curl -fsSL "https://raw.githubusercontent.com/k3d-io/k3d/${TAG}/install.sh" | bash
+
+      - name: Create k3d cluster
+        run: k3d cluster create nebari-data-eng-smoke --agents 1 --wait --timeout 120s
+
+      - name: Run chart smoke validation
+        run: scripts/validate-ci-smoke.sh
+
+      - name: Show cluster diagnostics
+        if: failure()
+        run: |
+          kubectl get pods -A -o wide || true
+          kubectl -n data-engineering-smoke get events --sort-by=.lastTimestamp || true
+          kubectl -n data-engineering-smoke logs -l tier=airflow --tail=120 || true
+          kubectl -n data-engineering-smoke logs -l app.kubernetes.io/component=marquez --tail=120 || true
+
+      - name: Delete k3d cluster
+        if: always()
+        run: k3d cluster delete nebari-data-eng-smoke || true

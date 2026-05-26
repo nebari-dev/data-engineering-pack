@@ -1,0 +1,95 @@
+name: Docs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - mkdocs.yml
+      - docs/**
+      - pack-metadata.yaml
+      - .github/workflows/docs.yaml
+  pull_request:
+    branches: [main]
+    paths:
+      - mkdocs.yml
+      - docs/**
+      - pack-metadata.yaml
+      - .github/workflows/docs.yaml
+
+concurrency:
+  group: gh-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        # actions/checkout v4.2.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Install MkDocs
+        run: |
+          python -m venv .venv-docs
+          .venv-docs/bin/python -m pip install --upgrade pip
+          .venv-docs/bin/python -m pip install mkdocs==1.6.1
+
+      - name: Build docs
+        run: .venv-docs/bin/mkdocs build --strict
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        # actions/checkout v4.2.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+
+      - name: Install MkDocs
+        run: |
+          python -m venv .venv-docs
+          .venv-docs/bin/python -m pip install --upgrade pip
+          .venv-docs/bin/python -m pip install mkdocs==1.6.1
+
+      - name: Build docs
+        run: .venv-docs/bin/mkdocs build --strict --site-dir /tmp/nebari-data-engineering-pack-docs
+
+      - name: Configure Git
+        run: |
+          git config user.name "$GITHUB_ACTOR"
+          git config user.email "$GITHUB_ACTOR@users.noreply.github.com"
+
+      - name: Publish docs under gh-pages/docs
+        run: |
+          set -euo pipefail
+
+          if git ls-remote --exit-code --heads origin gh-pages >/dev/null; then
+            git fetch origin gh-pages
+            git worktree add gh-pages origin/gh-pages
+            cd gh-pages
+            git checkout -B gh-pages origin/gh-pages
+          else
+            git worktree add --detach gh-pages
+            cd gh-pages
+            git checkout --orphan gh-pages
+            git rm -rf . >/dev/null 2>&1 || true
+          fi
+
+          rm -rf docs
+          mkdir -p docs
+          cp -R /tmp/nebari-data-engineering-pack-docs/. docs/
+          touch .nojekyll
+
+          git add .nojekyll docs
+          if git diff --cached --quiet; then
+            echo "Docs are already up to date."
+            exit 0
+          fi
+
+          git commit -m "Publish docs"
+          git push origin gh-pages

@@ -1,0 +1,391 @@
+# Default values for nebari-data-engineering-pack
+
+# =============================================================================
+# Global defaults
+# =============================================================================
+global:
+  # Set true in production overlays to enable fail-fast validation for
+  # externally managed images, secrets, databases, and operational defaults.
+  production: false
+  nebari:
+    # Base domain used to derive NebariApp hostnames by default:
+    # - airflow.<baseDomain>
+    # - lineage.<baseDomain>
+    # Must be set by the installer (for example, nebari.example.com).
+    baseDomain: ""
+
+# =============================================================================
+# NebariApp Integration
+# =============================================================================
+# Creates NebariApp CRDs for Airflow and Marquez to enable gateway routing,
+# TLS, and Keycloak authentication via nebari-operator.
+nebariapp:
+  enabled: true
+  airflow:
+    enabled: true
+    # Optional explicit override. If unset, defaults to:
+    # airflow.<global.nebari.baseDomain>
+    hostname: ""
+    service:
+      # Airflow API/UI service from airflow subchart
+      name: ""
+      port: 8080
+    routing:
+      routes:
+        - pathPrefix: /
+          pathType: PathPrefix
+      tls:
+        enabled: true
+    gateway: public
+    auth:
+      enabled: true
+      provider: keycloak
+      provisionClient: true
+      # Airflow owns its FAB OAuth/session flow. NebariApp provisions the
+      # Keycloak client, but gateway enforcement stays off for this app.
+      enforceAtGateway: false
+      redirectURI: /auth/oauth-authorized/keycloak
+      scopes:
+        - openid
+        - profile
+        - email
+        - groups
+    landingPage:
+      enabled: true
+      displayName: "Airflow"
+      description: "Workflow orchestration for data pipelines"
+      icon: "https://airflow.apache.org/favicons/android-192x192.png"
+      category: "Data Engineering"
+      priority: 1
+      healthCheck:
+        enabled: true
+        path: "/api/v2/monitor/health"
+        intervalSeconds: 30
+        timeoutSeconds: 5
+
+  marquez:
+    enabled: true
+    # Optional explicit override. If unset, defaults to:
+    # lineage.<global.nebari.baseDomain>
+    hostname: ""
+    service:
+      # Route to Marquez Web UI by default
+      name: ""
+      port: 80
+    routing:
+      routes:
+        - pathPrefix: /
+          pathType: PathPrefix
+      tls:
+        enabled: true
+    gateway: public
+    auth:
+      enabled: true
+      provider: keycloak
+      provisionClient: true
+      enforceAtGateway: true
+      redirectURI: /oauth2/callback
+      scopes:
+        - openid
+        - profile
+        - email
+        - groups
+    landingPage:
+      enabled: true
+      displayName: "Marquez"
+      description: "OpenLineage metadata and lineage explorer"
+      icon: "https://avatars.githubusercontent.com/u/40306238?s=200&v=4"
+      category: "Data Engineering"
+      priority: 2
+      healthCheck:
+        enabled: true
+        path: "/healthcheck"
+        intervalSeconds: 30
+        timeoutSeconds: 5
+
+  marquezApi:
+    enabled: true
+    # Optional explicit override. If unset, defaults to:
+    # api.lineage.<global.nebari.baseDomain>
+    hostname: ""
+    service:
+      # Route browser/API traffic to Marquez API.
+      name: ""
+      port: 80
+    routing:
+      routes:
+        - pathPrefix: /
+          pathType: PathPrefix
+      tls:
+        enabled: true
+    gateway: public
+    auth:
+      enabled: true
+      provider: keycloak
+      provisionClient: true
+      enforceAtGateway: true
+      redirectURI: /oauth2/callback
+      scopes:
+        - openid
+        - profile
+        - email
+        - groups
+    landingPage:
+      enabled: false
+
+# =============================================================================
+# Airflow (subchart)
+# =============================================================================
+airflow:
+  enabled: true
+  # Pin Airflow image tag explicitly for predictable upgrades.
+  defaultAirflowTag: "3.2.1"
+  openlineage:
+    # First-class lineage namespace for event grouping in Marquez.
+    namespace: "default"
+    transport:
+      # Leave empty to auto-derive in-cluster Marquez API URL.
+      url: ""
+      endpoint: "api/v1/lineage"
+  connections:
+    # Inject AIRFLOW_CONN_* variables from a Kubernetes Secret.
+    enabled: false
+    # Create a secret from `connections.entries` in this chart.
+    createSecret: true
+    # If set, use this pre-existing secret name instead of creating one.
+    existingSecretName: ""
+    # Map of Airflow connection IDs to URI values.
+    # Example:
+    #   trino_default: trino://user:pass@trino-coordinator.trino:8080/iceberg
+    #   minio_s3: aws://minioadmin:minioadmin@?endpoint_url=http%3A%2F%2Fminio.dev.svc.cluster.local%3A9000&region_name=us-east-1&bucket=iceberg
+    entries: {}
+  pipPackages:
+    # Runtime pip installs are convenient for demos and local exploration, but
+    # production profiles should set this to false and use a prebuilt image.
+    installAtRuntime: true
+    # Base pip requirements installed at pod start.
+    base:
+      - apache-airflow-providers-openlineage
+      - apache-airflow-providers-fab
+    # Optional profile names to append from `pipPackages.profiles`.
+    enabledProfiles: []
+    # Reusable dependency bundles inspired by lvp-style demos.
+    profiles:
+      trino-iceberg:
+        - apache-airflow-providers-trino
+        - pyiceberg[s3fs]
+        - pyarrow
+      s3-object-store:
+        - boto3
+      pandas:
+        - pandas
+        - numpy
+  keycloakWebSSO:
+    # Enables Airflow's internal FAB OAuth login against Keycloak.
+    # This is separate from NebariApp gateway auth and requires a client whose
+    # redirect URI includes: https://<airflow-host>/auth/oauth-authorized/keycloak
+    enabled: false
+    oidcClientSecretName: ""
+    defaultRole: Viewer
+    # Optional internal issuer URL used by Airflow server-side token/userinfo
+    # calls when public DNS is not resolvable from pods.
+    internalIssuerURL: "http://keycloak-keycloakx-http.keycloak.svc.cluster.local:8080/realms/nebari"
+
+  # Disable ingress; NebariApp owns gateway routing and auth.
+  ingress:
+    enabled: false
+    web:
+      enabled: false
+    apiServer:
+      enabled: false
+
+  # GitOps-first DAG delivery.
+  dags:
+    gitSync:
+      # Keep GitSync opt-in by default for production-friendly installs.
+      enabled: false
+      # Set to your DAG repository when enabling gitSync.
+      repo: ""
+      branch: "main"
+      ref: "main"
+      rev: "HEAD"
+      depth: 1
+      subPath: "dags"
+      period: 10s
+      credentialsSecret: ""
+      sshKeySecret: ""
+
+  # OpenLineage instrumentation defaults.
+  config:
+    core:
+      # Allow DAG repos that ship a local ./plugins directory.
+      plugins_folder: "/opt/airflow/dags/plugins"
+    openlineage:
+      disabled: "False"
+      namespace: "{{ .Values.openlineage.namespace }}"
+      transport: >-
+        {"type":"http","url":"{{ if .Values.openlineage.transport.url }}{{ .Values.openlineage.transport.url }}{{ else }}http://{{ .Release.Name }}-marquez:80{{ end }}","endpoint":"{{ .Values.openlineage.transport.endpoint }}"}
+
+  # Enable OpenLineage provider package in the Airflow image at startup.
+  extraEnv: |
+    {{- if .Values.pipPackages.installAtRuntime }}
+    {{- $reqs := .Values.pipPackages.base | default (list) -}}
+    {{- range $profile := (.Values.pipPackages.enabledProfiles | default (list)) }}
+    {{- $reqs = concat $reqs (index $.Values.pipPackages.profiles $profile | default (list)) -}}
+    {{- end }}
+    - name: _PIP_ADDITIONAL_REQUIREMENTS
+      value: '{{ join " " (uniq $reqs) }}'
+    {{- end }}
+    {{- if and .Values.keycloakWebSSO.enabled .Values.keycloakWebSSO.oidcClientSecretName }}
+    - name: AIRFLOW_KEYCLOAK_CLIENT_ID
+      valueFrom:
+        secretKeyRef:
+          name: "{{ tpl .Values.keycloakWebSSO.oidcClientSecretName . }}"
+          key: client-id
+          optional: true
+    - name: AIRFLOW_KEYCLOAK_CLIENT_SECRET
+      valueFrom:
+        secretKeyRef:
+          name: "{{ tpl .Values.keycloakWebSSO.oidcClientSecretName . }}"
+          key: client-secret
+          optional: true
+    - name: AIRFLOW_KEYCLOAK_ISSUER_URL
+      valueFrom:
+        secretKeyRef:
+          name: "{{ tpl .Values.keycloakWebSSO.oidcClientSecretName . }}"
+          key: issuer-url
+          optional: true
+    - name: AIRFLOW_AUTH_DEFAULT_ROLE
+      value: "{{ .Values.keycloakWebSSO.defaultRole }}"
+    - name: AIRFLOW_KEYCLOAK_INTERNAL_ISSUER_URL
+      value: "{{ .Values.keycloakWebSSO.internalIssuerURL }}"
+    {{- end }}
+
+  extraEnvFrom: |
+    {{- if and .Values.connections.enabled (or .Values.connections.existingSecretName (gt (len .Values.connections.entries) 0)) }}
+    - secretRef:
+        name: "{{ if .Values.connections.existingSecretName }}{{ .Values.connections.existingSecretName }}{{ else }}{{ .Release.Name }}-airflow-connections{{ end }}"
+    {{- end }}
+
+  # Configure Airflow FAB auth manager for Keycloak OAuth SSO when OIDC
+  # credentials are available (from NebariApp-provisioned secret).
+  apiServer:
+    apiServerConfig: ""
+    apiServerConfigConfigMapName: "{{ .Release.Name }}-nebari-data-engineering-pack-airflow-api-server-config"
+
+  # Use chart-managed PostgreSQL/Redis for scaffold convenience.
+  postgresql:
+    enabled: true
+  redis:
+    enabled: true
+  # GitOps-friendly behavior: avoid Helm hook jobs that can deadlock with
+  # controller-driven deployers; create normal K8s jobs instead.
+  createUserJob:
+    useHelmHooks: false
+  migrateDatabaseJob:
+    useHelmHooks: false
+
+# =============================================================================
+# Kubernetes Policy Controls
+# =============================================================================
+networkPolicy:
+  enabled: false
+  # Keep broad same-namespace ingress for demo/dev profiles. Production profiles
+  # should set this to false and use explicit namespace/pod allow rules.
+  allowSameNamespace: true
+  # Namespaces allowed to reach Airflow/Marquez user-facing ports when policies
+  # are enabled. In Nebari/NIC, include the Envoy Gateway namespace for routed
+  # traffic and the Nebari system namespace for Launchpad health checks.
+  allowedNamespaces: []
+  # Allow Airflow pods in this release to send OpenLineage events to Marquez API.
+  allowAirflowToMarquez: true
+  # Upstream Airflow pod labels used by allowAirflowToMarquez and the Airflow
+  # API Server ingress policy. Override this if the Airflow chart changes labels.
+  airflowPodSelector:
+    release: "{{ .Release.Name }}"
+    tier: airflow
+  airflowApiServerPodSelector:
+    release: "{{ .Release.Name }}"
+    tier: airflow
+    component: api-server
+  # Allow Marquez Web to query Marquez API.
+  allowMarquezWebToApi: true
+
+# =============================================================================
+# Marquez
+# =============================================================================
+marquez:
+  enabled: true
+  # Values below are passed to the official Marquez Helm chart vendored under
+  # charts/marquez. Keep nameOverride set so Marquez API/Web service names are
+  # <release>-marquez and <release>-marquez-web.
+  nameOverride: marquez
+  marquez:
+    replicaCount: 1
+    image:
+      registry: docker.io
+      repository: marquezproject/marquez
+      tag: "0.51.1"
+      digest: ""
+      pullPolicy: IfNotPresent
+    serviceAccount: default
+    db:
+      host: localhost
+      port: 5432
+      name: marquez
+      user: marquez
+      password: ""
+    dbRetention:
+      enabled: false
+      frequencyMins: 15
+      numberOfRowsPerBatch: 1000
+      retentionDays: 7
+    port: 5000
+    adminPort: 5001
+    migrateOnStartup: true
+    logLevel: INFO
+    resources: {}
+
+  web:
+    enabled: true
+    replicaCount: 1
+    image:
+      registry: docker.io
+      repository: marquezproject/marquez-web
+      tag: "0.51.1"
+      digest: ""
+      pullPolicy: IfNotPresent
+    port: 3000
+    resources: {}
+
+  service:
+    type: ClusterIP
+    port: 80
+
+  postgresql:
+    enabled: true
+    # Avoid colliding with Airflow's data-eng-postgresql service/statefulset.
+    nameOverride: marquez-postgresql
+    image:
+      registry: docker.io
+      repository: bitnamilegacy/postgresql
+      tag: "14.17.0-debian-12-r3"
+      digest: ""
+      pullPolicy: IfNotPresent
+    auth:
+      username: marquez
+      password: ""
+      database: marquez
+    resources: {}
+    primary:
+      persistence:
+        enabled: true
+        size: 8Gi
+        storageClass: ""
+
+# =============================================================================
+# OpenMetadata (future extension)
+# =============================================================================
+# Placeholder section for future integration in this pack.
+openmetadata:
+  enabled: false

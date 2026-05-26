@@ -1,0 +1,124 @@
+{{- /*
+Validation-only template. It intentionally renders no Kubernetes object and is
+used to fail fast when value combinations would produce misleading manifests.
+*/ -}}
+{{- $production := .Values.global.production | default false -}}
+{{- $baseDomain := .Values.global.nebari.baseDomain | default "" -}}
+{{- $airflowEnabled := .Values.airflow.enabled | default false -}}
+{{- $marquezEnabled := .Values.marquez.enabled | default false -}}
+{{- $airflowChartVersion := "" -}}
+{{- range .Chart.Dependencies -}}
+{{- if eq .Name "airflow" -}}
+{{- $airflowChartVersion = .Version -}}
+{{- end -}}
+{{- end -}}
+{{- $pinnedAirflowChartVersion := "1.21.0" -}}
+
+{{- if and .Values.nebariapp.enabled .Values.nebariapp.airflow.enabled (not $airflowEnabled) (not .Values.nebariapp.airflow.service.name) -}}
+{{- fail "nebariapp.airflow.enabled=true requires airflow.enabled=true unless nebariapp.airflow.service.name points at an externally managed Airflow service" -}}
+{{- end -}}
+
+{{- if and .Values.nebariapp.enabled .Values.nebariapp.airflow.enabled $airflowEnabled (not .Values.nebariapp.airflow.service.name) (ne $airflowChartVersion $pinnedAirflowChartVersion) -}}
+{{- fail (printf "nebariapp.airflow.service.name must be set or the default Airflow service-name helper must be rechecked when the airflow chart dependency changes from %s to %s" $pinnedAirflowChartVersion ($airflowChartVersion | default "unknown")) -}}
+{{- end -}}
+
+{{- if and .Values.nebariapp.enabled .Values.nebariapp.marquez.enabled (not $marquezEnabled) (not .Values.nebariapp.marquez.service.name) -}}
+{{- fail "nebariapp.marquez.enabled=true requires marquez.enabled=true unless nebariapp.marquez.service.name points at an externally managed Marquez service" -}}
+{{- end -}}
+
+{{- if and .Values.nebariapp.enabled .Values.nebariapp.marquezApi.enabled (not $marquezEnabled) (not .Values.nebariapp.marquezApi.service.name) -}}
+{{- fail "nebariapp.marquezApi.enabled=true requires marquez.enabled=true unless nebariapp.marquezApi.service.name points at an externally managed Marquez API service" -}}
+{{- end -}}
+
+{{- $ol := .Values.airflow.openlineage | default dict -}}
+{{- $transport := $ol.transport | default dict -}}
+{{- $url := $transport.url | default "" -}}
+{{- $endpoint := $transport.endpoint | default "" | trimPrefix "/" -}}
+{{- if and $url $endpoint (contains $endpoint $url) -}}
+{{- fail (printf "airflow.openlineage.transport.url must be the Marquez API base URL only; remove %q and keep airflow.openlineage.transport.endpoint=%q" $endpoint $endpoint) -}}
+{{- end -}}
+
+{{- $openlineageDisabled := eq (lower (toString (dig "config" "openlineage" "disabled" "False" .Values.airflow))) "true" -}}
+{{- if and $airflowEnabled (not $marquezEnabled) (not $openlineageDisabled) (not $url) -}}
+{{- fail "marquez.enabled=false with airflow.enabled=true requires airflow.openlineage.transport.url for an external lineage backend, or airflow.config.openlineage.disabled=\"True\"" -}}
+{{- end -}}
+
+{{- if $production -}}
+{{- if not $baseDomain -}}
+{{- fail "global.nebari.baseDomain is required when global.production=true" -}}
+{{- end -}}
+{{- if or (eq $baseDomain "nebari.example.com") (regexMatch "(^|\\.)example\\.(com|org|net)$" $baseDomain) -}}
+{{- fail "replace placeholder global.nebari.baseDomain before rendering with global.production=true" -}}
+{{- end -}}
+{{- if not .Values.networkPolicy.enabled -}}
+{{- fail "networkPolicy.enabled must be true when global.production=true" -}}
+{{- end -}}
+{{- if .Values.networkPolicy.allowSameNamespace -}}
+{{- fail "networkPolicy.allowSameNamespace must be false when global.production=true; use explicit namespace and pod allow rules" -}}
+{{- end -}}
+{{- if eq (len (.Values.networkPolicy.allowedNamespaces | default (list))) 0 -}}
+{{- fail "networkPolicy.allowedNamespaces must include the gateway namespace when global.production=true" -}}
+{{- end -}}
+
+{{- if $airflowEnabled -}}
+{{- $defaultAirflowRepo := .Values.airflow.defaultAirflowRepository | default "" -}}
+{{- $airflowImageRepo := dig "images" "airflow" "repository" "" .Values.airflow | default $defaultAirflowRepo -}}
+{{- $defaultAirflowDigest := .Values.airflow.defaultAirflowDigest | default "" -}}
+{{- $airflowImageDigest := dig "images" "airflow" "digest" "" .Values.airflow | default $defaultAirflowDigest -}}
+{{- if or (not $airflowImageRepo) (contains "your-org" $airflowImageRepo) (contains "example" $airflowImageRepo) -}}
+{{- fail "set airflow.images.airflow.repository or airflow.defaultAirflowRepository to a real prebuilt Airflow image when global.production=true" -}}
+{{- end -}}
+{{- if not $airflowImageDigest -}}
+{{- fail "set airflow.images.airflow.digest or airflow.defaultAirflowDigest when airflow.enabled=true and global.production=true" -}}
+{{- end -}}
+{{- if .Values.airflow.pipPackages.installAtRuntime -}}
+{{- fail "airflow.pipPackages.installAtRuntime must be false when global.production=true; use a prebuilt Airflow image" -}}
+{{- end -}}
+{{- if eq (lower (toString (dig "config" "core" "load_examples" "False" .Values.airflow))) "true" -}}
+{{- fail "airflow.config.core.load_examples must be False when global.production=true" -}}
+{{- end -}}
+{{- if dig "webserver" "defaultUser" "enabled" false .Values.airflow -}}
+{{- fail "airflow.webserver.defaultUser.enabled must be false when global.production=true" -}}
+{{- end -}}
+{{- if .Values.airflow.postgresql.enabled -}}
+{{- fail "airflow.postgresql.enabled must be false when global.production=true; use an externally managed metadata database" -}}
+{{- end -}}
+{{- if .Values.airflow.redis.enabled -}}
+{{- fail "airflow.redis.enabled must be false when global.production=true; use an externally managed broker" -}}
+{{- end -}}
+{{- $airflowData := .Values.airflow.data | default dict -}}
+{{- range $name, $value := dict
+  "airflow.fernetKeySecretName" (.Values.airflow.fernetKeySecretName | default "")
+  "airflow.apiSecretKeySecretName" (.Values.airflow.apiSecretKeySecretName | default "")
+  "airflow.jwtSecretName" (.Values.airflow.jwtSecretName | default "")
+  "airflow.data.metadataSecretName" (get $airflowData "metadataSecretName" | default "")
+  "airflow.data.resultBackendSecretName" (get $airflowData "resultBackendSecretName" | default "")
+  "airflow.data.brokerUrlSecretName" (get $airflowData "brokerUrlSecretName" | default "")
+}}
+{{- if not $value -}}
+{{- fail (printf "%s is required when airflow.enabled=true and global.production=true" $name) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{- if $marquezEnabled -}}
+{{- if not (.Values.marquez.marquez.image.digest | default "") -}}
+{{- fail "marquez.marquez.image.digest is required when marquez.enabled=true and global.production=true" -}}
+{{- end -}}
+{{- if and .Values.marquez.web.enabled (not (.Values.marquez.web.image.digest | default "")) -}}
+{{- fail "marquez.web.image.digest is required when marquez.web.enabled=true and global.production=true" -}}
+{{- end -}}
+{{- if .Values.marquez.postgresql.enabled -}}
+{{- fail "marquez.postgresql.enabled must be false when global.production=true; use managed PostgreSQL" -}}
+{{- end -}}
+{{- if not .Values.marquez.marquez.existingSecretName -}}
+{{- fail "marquez.marquez.existingSecretName is required when marquez.enabled=true and global.production=true" -}}
+{{- end -}}
+{{- if or (not .Values.marquez.marquez.db.host) (eq .Values.marquez.marquez.db.host "localhost") -}}
+{{- fail "marquez.marquez.db.host must point at managed PostgreSQL when marquez.enabled=true and global.production=true" -}}
+{{- end -}}
+{{- if .Values.marquez.marquez.migrateOnStartup -}}
+{{- fail "marquez.marquez.migrateOnStartup must be false when global.production=true; run migrations as a controlled release step" -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}

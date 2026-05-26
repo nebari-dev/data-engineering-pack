@@ -1,0 +1,35 @@
+{{- if and .Values.nebariapp.enabled .Values.nebariapp.marquez.enabled }}
+apiVersion: reconcilers.nebari.dev/v1
+kind: NebariApp
+metadata:
+  name: {{ include "nebari-data-engineering-pack.fullname" . }}-marquez
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "nebari-data-engineering-pack.labels" . | nindent 4 }}
+spec:
+  {{- include "nebari-data-engineering-pack.nebariAppSpec" (dict
+    "ctx" .
+    "values" .Values.nebariapp.marquez
+    "hostname" (include "nebari-data-engineering-pack.marquezHostname" .)
+    "serviceName" (.Values.nebariapp.marquez.service.name | default (include "nebari-data-engineering-pack.marquezWebServiceName" .))
+    "servicePort" (.Values.nebariapp.marquez.service.port | default 80)
+  ) | nindent 2 }}
+{{- end }}
+{{- if and .Values.nebariapp.enabled .Values.nebariapp.marquezApi.enabled }}
+---
+apiVersion: reconcilers.nebari.dev/v1
+kind: NebariApp
+metadata:
+  name: {{ include "nebari-data-engineering-pack.fullname" . }}-marquez-api
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "nebari-data-engineering-pack.labels" . | nindent 4 }}
+spec:
+  {{- include "nebari-data-engineering-pack.nebariAppSpec" (dict
+    "ctx" .
+    "values" .Values.nebariapp.marquezApi
+    "hostname" (include "nebari-data-engineering-pack.marquezAPIHostname" .)
+    "serviceName" (.Values.nebariapp.marquezApi.service.name | default (include "nebari-data-engineering-pack.marquezServiceName" .))
+    "servicePort" (.Values.nebariapp.marquezApi.service.port | default 80)
+  ) | nindent 2 }}
+{{- end }}
