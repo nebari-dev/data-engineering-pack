@@ -63,8 +63,8 @@ def main():
     rules = json.loads(RULES.read_text())
     common_args = rules["commonArgs"]
 
-    run(["helm", "repo", "add", "apache-airflow", "https://airflow.apache.org"])
-    run(["helm", "repo", "add", "bitnami", "https://charts.bitnami.com/bitnami"])
+    run(["helm", "repo", "add", "apache-airflow", "https://airflow.apache.org", "--force-update"])
+    run(["helm", "repo", "add", "bitnami", "https://charts.bitnami.com/bitnami", "--force-update"])
     run(["helm", "dependency", "build", "charts/marquez"])
     run(["helm", "dependency", "build", "."])
     run([sys.executable, "-m", "py_compile", "files/airflow/api_server_config.py"])

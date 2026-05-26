@@ -44,6 +44,7 @@
     {"name": "prod-placeholder-image", "args": ["--set", "airflow.images.airflow.repository=ghcr.io/your-org/airflow-data-engineering"]},
     {"name": "prod-missing-airflow-digest", "args": ["--set", "airflow.images.airflow.digest=", "--set", "airflow.defaultAirflowDigest="]},
     {"name": "prod-runtime-pip", "args": ["--set", "airflow.pipPackages.installAtRuntime=true"]},
+    {"name": "prod-default-admin-user", "args": ["--set", "airflow.webserver.defaultUser.enabled=true"]},
     {"name": "prod-networkpolicy-disabled", "args": ["--set", "networkPolicy.enabled=false"]},
     {"name": "prod-broad-same-namespace", "args": ["--set", "networkPolicy.allowSameNamespace=true"]},
     {"name": "prod-incluster-marquez-db", "args": ["--set", "marquez.postgresql.enabled=true"]},

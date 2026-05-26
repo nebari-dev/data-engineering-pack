@@ -1,4 +1,5 @@
 import os
+import sys
 
 from flask_appbuilder.const import AUTH_DB, AUTH_OAUTH
 
@@ -46,7 +47,7 @@ if issuer and client_id and client_secret:
         @expose("/login/<provider>")
         def login(self, provider=None):
             if provider is None and len(self.appbuilder.sm.oauth_providers) == 1:
-                target = "keycloak"
+                target = "/login/keycloak"
                 if request.query_string:
                     target += "?" + request.query_string.decode("utf-8")
                 return redirect(target)
@@ -54,4 +55,18 @@ if issuer and client_id and client_secret:
 
     AUTH_VIEW = NebariKeycloakAuthOAuthView
 else:
+    missing = [
+        name
+        for name, value in {
+            "AIRFLOW_KEYCLOAK_ISSUER_URL": issuer,
+            "AIRFLOW_KEYCLOAK_CLIENT_ID": client_id,
+            "AIRFLOW_KEYCLOAK_CLIENT_SECRET": client_secret,
+        }.items()
+        if not value
+    ]
+    print(
+        "Airflow Keycloak OAuth is disabled; falling back to AUTH_DB because "
+        f"these environment variables are empty: {', '.join(missing)}",
+        file=sys.stderr,
+    )
     AUTH_TYPE = AUTH_DB
