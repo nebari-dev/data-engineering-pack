@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><link rel="canonical" href="https://nebari-dev.github.io/nebari-data-engineering-pack/docs/lineage/" />
+      <link rel="shortcut icon" href="../img/favicon.ico" />
+    <title>OpenLineage And Marquez - Nebari Data Engineering Pack</title>
+    <link rel="stylesheet" href="../css/theme.css" />
+    <link rel="stylesheet" href="../css/theme_extra.css" />
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" />
+    
+      <script>
+        // Current page data
+        var mkdocs_page_name = "OpenLineage And Marquez";
+        var mkdocs_page_input_path = "lineage.md";
+        var mkdocs_page_url = "/nebari-data-engineering-pack/docs/lineage/";
+      </script>
+    
+    <!--[if lt IE 9]>
+      <script src="../js/html5shiv.min.js"></script>
+    <![endif]-->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+      <script>hljs.highlightAll();</script> 
+</head>
+
+<body class="wy-body-for-nav" role="document">
+
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
+    <div class="wy-side-scroll">
+      <div class="wy-side-nav-search">
+          <a href=".." class="icon icon-home"> Nebari Data Engineering Pack
+        </a><div role="search">
+  <form id ="rtd-search-form" class="wy-form" action="../search.html" method="get">
+      <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" title="Type search term here" />
+  </form>
+</div>
+      </div>
+
+      <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="..">Overview</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../deployment/">Deployment</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../operations/">Operations</a>
+                </li>
+              </ul>
+              <ul class="current">
+                <li class="toctree-l1 current"><a class="reference internal current" href="#">OpenLineage And Marquez</a>
+    <ul class="current">
+    <li class="toctree-l2"><a class="reference internal" href="#openlineage-settings">OpenLineage Settings</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#marquez">Marquez</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#smoke-test">Smoke Test</a>
+    </li>
+    </ul>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../airflow/">Airflow</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../auth-flow/">Auth Flow</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../troubleshooting/">Troubleshooting</a>
+                </li>
+              </ul>
+      </div>
+    </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+      <nav class="wy-nav-top" role="navigation" aria-label="Mobile navigation menu">
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="..">Nebari Data Engineering Pack</a>
+        
+      </nav>
+      <div class="wy-nav-content">
+        <div class="rst-content"><div role="navigation" aria-label="breadcrumbs navigation">
+  <ul class="wy-breadcrumbs">
+    <li><a href=".." class="icon icon-home" aria-label="Docs"></a></li>
+      <li class="breadcrumb-item active">OpenLineage And Marquez</li>
+    <li class="wy-breadcrumbs-aside">
+          <a href="https://github.com/nebari-dev/nebari-data-engineering-pack/edit/main/docs/lineage.md" class="icon icon-github"> Edit on GitHub</a>
+    </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+            <div class="section" itemprop="articleBody">
+              
+                <h1 id="openlineage-and-marquez">OpenLineage And Marquez<a class="headerlink" href="#openlineage-and-marquez" title="Permanent link">&para;</a></h1>
+<p>OpenLineage is the lineage contract for this pack. Airflow is the current
+emitter, and Marquez is the current bundled lineage backend. Both can evolve
+independently as additional emitters or backends are added.</p>
+<h2 id="openlineage-settings">OpenLineage Settings<a class="headerlink" href="#openlineage-settings" title="Permanent link">&para;</a></h2>
+<p>Airflow is configured with:</p>
+<ul>
+<li><code>airflow.openlineage.namespace</code></li>
+<li><code>airflow.openlineage.transport.url</code></li>
+<li><code>airflow.openlineage.transport.endpoint</code></li>
+</ul>
+<p>By default, the transport URL points to the in-cluster Marquez API Service and
+the endpoint is <code>api/v1/lineage</code>. The chart fails rendering if the endpoint is
+accidentally included in both values.</p>
+<p>If Marquez is disabled but Airflow remains enabled, point Airflow at an external
+OpenLineage backend or disable OpenLineage in Airflow config:</p>
+<pre><code class="language-yaml">airflow:
+  config:
+    openlineage:
+      disabled: &quot;True&quot;
+</code></pre>
+<h2 id="marquez">Marquez<a class="headerlink" href="#marquez" title="Permanent link">&para;</a></h2>
+<p>Marquez can be disabled with:</p>
+<pre><code class="language-yaml">marquez:
+  enabled: false
+nebariapp:
+  marquez:
+    enabled: false
+</code></pre>
+<p>The default profile deploys Marquez API, Marquez Web, and an in-cluster
+PostgreSQL database. Production installs should use managed PostgreSQL:</p>
+<pre><code class="language-yaml">marquez:
+  postgresql:
+    enabled: false
+  marquez:
+    existingSecretName: marquez-external-db
+    db:
+      host: postgres.example.com
+      port: 5432
+      name: marquez
+      user: marquez
+</code></pre>
+<p>On Nebari installs, Marquez Web and Marquez API are exposed through separate
+NebariApps:</p>
+<ul>
+<li><code>lineage.&lt;baseDomain&gt;</code> routes to Marquez Web.</li>
+<li><code>api.lineage.&lt;baseDomain&gt;</code> routes to Marquez API.</li>
+</ul>
+<p>The separate API hostname is intentional. The NebariApp CRD routes every path in
+one app to one backend Service, so external API clients need their own route.
+Marquez Web still proxies browser <code>/api</code> calls to the in-cluster Marquez API
+Service by default, and Airflow sends OpenLineage events to that in-cluster
+Service as well.</p>
+<p>When using the in-cluster database, explicitly set:</p>
+<ul>
+<li><code>marquez.postgresql.auth.password</code></li>
+</ul>
+<p>The official Marquez chart can run migrations at API startup through
+<code>marquez.marquez.migrateOnStartup=true</code>. Production profiles set it to <code>false</code>
+so database migration timing is controlled by the release process around a
+managed PostgreSQL backup and staged rollout.</p>
+<pre><code class="language-yaml">marquez:
+  marquez:
+    migrateOnStartup: false
+</code></pre>
+<p>Retention can be enabled with <code>marquez.marquez.dbRetention.enabled=true</code> and
+tuned with:</p>
+<ul>
+<li><code>marquez.marquez.dbRetention.frequencyMins</code></li>
+<li><code>marquez.marquez.dbRetention.numberOfRowsPerBatch</code></li>
+<li><code>marquez.marquez.dbRetention.retentionDays</code></li>
+</ul>
+<h2 id="smoke-test">Smoke Test<a class="headerlink" href="#smoke-test" title="Permanent link">&para;</a></h2>
+<p>After install, emit a deterministic OpenLineage event:</p>
+<pre><code class="language-bash">./scripts/emit-openlineage-smoke.sh
+</code></pre>
+<p>Then validate that the browser UI includes the emitted job:</p>
+<pre><code class="language-bash">EXPECT_MARQUEZ_TEXT=nebari_pack_smoke \
+KEYCLOAK_USERNAME=&lt;test-user&gt; \
+KEYCLOAK_PASSWORD=&lt;test-password&gt; \
+NEBARI_BASE_DOMAIN=&lt;nebari-base-domain&gt; \
+./scripts/validate-nebari-browser.cjs
+</code></pre>
+<p>For a DAG-based test, copy
+<code>examples/airflow-dags/openlineage_smoke.py</code> into your configured DAG repository
+and trigger <code>openlineage_smoke</code> in Airflow.</p>
+              
+            </div>
+          </div><footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="Footer Navigation">
+        <a href="../operations/" class="btn btn-neutral float-left" title="Operations"><span class="icon icon-circle-arrow-left"></span> Previous</a>
+        <a href="../airflow/" class="btn btn-neutral float-right" title="Airflow">Next <span class="icon icon-circle-arrow-right"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <!-- Copyright etc -->
+  </div>
+
+  Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
+</footer>
+          
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <div class="rst-versions" role="note" aria-label="Versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    
+        <span>
+          <a href="https://github.com/nebari-dev/nebari-data-engineering-pack" class="fa fa-github" style="color: #fcfcfc"> GitHub</a>
+        </span>
+    
+    
+      <span><a href="../operations/" style="color: #fcfcfc">&laquo; Previous</a></span>
+    
+    
+      <span><a href="../airflow/" style="color: #fcfcfc">Next &raquo;</a></span>
+    
+  </span>
+</div>
+    <script src="../js/jquery-3.6.0.min.js"></script>
+    <script>var base_url = "..";</script>
+    <script src="../js/theme_extra.js"></script>
+    <script src="../js/theme.js"></script>
+      <script src="../search/main.js"></script>
+    <script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+
+</body>
+</html>

@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><link rel="canonical" href="https://nebari-dev.github.io/nebari-data-engineering-pack/docs/troubleshooting/" />
+      <link rel="shortcut icon" href="../img/favicon.ico" />
+    <title>Troubleshooting - Nebari Data Engineering Pack</title>
+    <link rel="stylesheet" href="../css/theme.css" />
+    <link rel="stylesheet" href="../css/theme_extra.css" />
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" />
+    
+      <script>
+        // Current page data
+        var mkdocs_page_name = "Troubleshooting";
+        var mkdocs_page_input_path = "troubleshooting.md";
+        var mkdocs_page_url = "/nebari-data-engineering-pack/docs/troubleshooting/";
+      </script>
+    
+    <!--[if lt IE 9]>
+      <script src="../js/html5shiv.min.js"></script>
+    <![endif]-->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+      <script>hljs.highlightAll();</script> 
+</head>
+
+<body class="wy-body-for-nav" role="document">
+
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
+    <div class="wy-side-scroll">
+      <div class="wy-side-nav-search">
+          <a href=".." class="icon icon-home"> Nebari Data Engineering Pack
+        </a><div role="search">
+  <form id ="rtd-search-form" class="wy-form" action="../search.html" method="get">
+      <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" title="Type search term here" />
+  </form>
+</div>
+      </div>
+
+      <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="..">Overview</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../deployment/">Deployment</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../operations/">Operations</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../lineage/">OpenLineage And Marquez</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../airflow/">Airflow</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../auth-flow/">Auth Flow</a>
+                </li>
+              </ul>
+              <ul class="current">
+                <li class="toctree-l1 current"><a class="reference internal current" href="#">Troubleshooting</a>
+    <ul class="current">
+    <li class="toctree-l2"><a class="reference internal" href="#namespace-is-not-managed-by-nebari">Namespace Is Not Managed By Nebari</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#nebariapp-is-not-ready">NebariApp Is Not Ready</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#browser-validation-credentials">Browser Validation Credentials</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#airflow-login-loop">Airflow Login Loop</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#gitsync-failures">GitSync Failures</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#marquez-migration-failures">Marquez Migration Failures</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#no-lineage-events-visible">No Lineage Events Visible</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#argocd-outofsync-from-random-secrets">ArgoCD OutOfSync From Random Secrets</a>
+    </li>
+    </ul>
+                </li>
+              </ul>
+      </div>
+    </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+      <nav class="wy-nav-top" role="navigation" aria-label="Mobile navigation menu">
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="..">Nebari Data Engineering Pack</a>
+        
+      </nav>
+      <div class="wy-nav-content">
+        <div class="rst-content"><div role="navigation" aria-label="breadcrumbs navigation">
+  <ul class="wy-breadcrumbs">
+    <li><a href=".." class="icon icon-home" aria-label="Docs"></a></li>
+      <li class="breadcrumb-item active">Troubleshooting</li>
+    <li class="wy-breadcrumbs-aside">
+          <a href="https://github.com/nebari-dev/nebari-data-engineering-pack/edit/main/docs/troubleshooting.md" class="icon icon-github"> Edit on GitHub</a>
+    </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+            <div class="section" itemprop="articleBody">
+              
+                <h1 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h1>
+<h2 id="namespace-is-not-managed-by-nebari">Namespace Is Not Managed By Nebari<a class="headerlink" href="#namespace-is-not-managed-by-nebari" title="Permanent link">&para;</a></h2>
+<p>Symptom: NebariApps do not become Ready, or status mentions
+<code>NamespaceNotOptedIn</code>.</p>
+<p>Fix:</p>
+<pre><code class="language-bash">kubectl label namespace data-engineering nebari.dev/managed=true --overwrite
+</code></pre>
+<h2 id="nebariapp-is-not-ready">NebariApp Is Not Ready<a class="headerlink" href="#nebariapp-is-not-ready" title="Permanent link">&para;</a></h2>
+<p>Check conditions:</p>
+<pre><code class="language-bash">kubectl -n data-engineering get nebariapp data-eng-nebari-data-engineering-pack-airflow -o yaml
+kubectl -n data-engineering get nebariapp data-eng-nebari-data-engineering-pack-marquez -o yaml
+kubectl -n data-engineering get nebariapp data-eng-nebari-data-engineering-pack-marquez-api -o yaml
+</code></pre>
+<p>Common causes:</p>
+<ul>
+<li>backend Service name or port does not exist</li>
+<li>namespace is not labeled</li>
+<li>Gateway, TLS, or Keycloak dependencies are not healthy</li>
+<li>referenced auth or database secrets are missing</li>
+<li>the component is disabled but the matching NebariApp route is still enabled</li>
+</ul>
+<h2 id="browser-validation-credentials">Browser Validation Credentials<a class="headerlink" href="#browser-validation-credentials" title="Permanent link">&para;</a></h2>
+<p><code>scripts/validate-nebari-browser.cjs</code> requires an ordinary test user's
+<code>KEYCLOAK_USERNAME</code> and <code>KEYCLOAK_PASSWORD</code>. It does not read the realm-admin
+secret by default; CI and shared validation runs should use an unprivileged user
+that has access to Airflow and Marquez.</p>
+<h2 id="airflow-login-loop">Airflow Login Loop<a class="headerlink" href="#airflow-login-loop" title="Permanent link">&para;</a></h2>
+<p>Gateway login and Airflow app-native login are separate. The Nebari demo profile
+intentionally sets <code>nebariapp.airflow.auth.enforceAtGateway=false</code> so Airflow
+can use app-native Keycloak OAuth for its own RBAC instead of gateway OAuth plus
+a second Airflow login. Browser validation may still need to complete both when
+gateway enforcement is enabled in another profile:</p>
+<ol>
+<li>Nebari/Keycloak login for the route</li>
+<li>Airflow <code>Sign In with keycloak</code> for Airflow RBAC</li>
+</ol>
+<p>For production, enable <code>airflow.keycloakWebSSO.enabled=true</code> and use a Keycloak
+client whose redirect URI includes:</p>
+<pre><code class="language-text">https://&lt;airflow-host&gt;/auth/oauth-authorized/keycloak
+</code></pre>
+<h2 id="gitsync-failures">GitSync Failures<a class="headerlink" href="#gitsync-failures" title="Permanent link">&para;</a></h2>
+<p>Check the scheduler, worker, triggerer, and DAG processor pods:</p>
+<pre><code class="language-bash">kubectl -n data-engineering logs deploy/data-eng-scheduler -c git-sync
+kubectl -n data-engineering describe pod -l release=data-eng,tier=airflow
+</code></pre>
+<p>Common causes:</p>
+<ul>
+<li><code>airflow.dags.gitSync.enabled=true</code> without <code>repo</code></li>
+<li>private HTTPS repo without <code>credentialsSecret</code></li>
+<li>SSH repo without <code>sshKeySecret</code></li>
+<li>SSH repo without <code>knownHosts</code></li>
+<li>wrong <code>subPath</code></li>
+</ul>
+<h2 id="marquez-migration-failures">Marquez Migration Failures<a class="headerlink" href="#marquez-migration-failures" title="Permanent link">&para;</a></h2>
+<p>Check the API pod:</p>
+<pre><code class="language-bash">kubectl -n data-engineering logs deploy/data-eng-marquez
+</code></pre>
+<p>For production change windows, set <code>marquez.marquez.migrateOnStartup=false</code>,
+back up the database, run migrations as a controlled release step, then roll the
+API.</p>
+<h2 id="no-lineage-events-visible">No Lineage Events Visible<a class="headerlink" href="#no-lineage-events-visible" title="Permanent link">&para;</a></h2>
+<p>Check:</p>
+<ul>
+<li>Airflow image contains <code>apache-airflow-providers-openlineage</code></li>
+<li><code>airflow.openlineage.transport.url</code> is the lineage API base URL only</li>
+<li><code>airflow.openlineage.transport.endpoint</code> is the expected lineage endpoint</li>
+<li>the Airflow task actually emits OpenLineage events</li>
+<li>the lineage backend is reachable from Airflow pods</li>
+</ul>
+<p>Use the bundled smoke emitter to isolate backend/API connectivity from DAG
+scheduling:</p>
+<pre><code class="language-bash">./scripts/emit-openlineage-smoke.sh
+</code></pre>
+<h2 id="argocd-outofsync-from-random-secrets">ArgoCD OutOfSync From Random Secrets<a class="headerlink" href="#argocd-outofsync-from-random-secrets" title="Permanent link">&para;</a></h2>
+<p>Use <code>values-gitops.yaml</code> or <code>values-production.yaml</code> and reference existing
+secrets for Airflow Fernet/API/JWT/database/broker values.</p>
+              
+            </div>
+          </div><footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="Footer Navigation">
+        <a href="../auth-flow/" class="btn btn-neutral float-left" title="Auth Flow"><span class="icon icon-circle-arrow-left"></span> Previous</a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <!-- Copyright etc -->
+  </div>
+
+  Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
+</footer>
+          
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <div class="rst-versions" role="note" aria-label="Versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    
+        <span>
+          <a href="https://github.com/nebari-dev/nebari-data-engineering-pack" class="fa fa-github" style="color: #fcfcfc"> GitHub</a>
+        </span>
+    
+    
+      <span><a href="../auth-flow/" style="color: #fcfcfc">&laquo; Previous</a></span>
+    
+    
+  </span>
+</div>
+    <script src="../js/jquery-3.6.0.min.js"></script>
+    <script>var base_url = "..";</script>
+    <script src="../js/theme_extra.js"></script>
+    <script src="../js/theme.js"></script>
+      <script src="../search/main.js"></script>
+    <script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+
+</body>
+</html>

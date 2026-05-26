@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><link rel="canonical" href="https://nebari-dev.github.io/nebari-data-engineering-pack/docs/operations/" />
+      <link rel="shortcut icon" href="../img/favicon.ico" />
+    <title>Operations - Nebari Data Engineering Pack</title>
+    <link rel="stylesheet" href="../css/theme.css" />
+    <link rel="stylesheet" href="../css/theme_extra.css" />
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" />
+    
+      <script>
+        // Current page data
+        var mkdocs_page_name = "Operations";
+        var mkdocs_page_input_path = "operations.md";
+        var mkdocs_page_url = "/nebari-data-engineering-pack/docs/operations/";
+      </script>
+    
+    <!--[if lt IE 9]>
+      <script src="../js/html5shiv.min.js"></script>
+    <![endif]-->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+      <script>hljs.highlightAll();</script> 
+</head>
+
+<body class="wy-body-for-nav" role="document">
+
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
+    <div class="wy-side-scroll">
+      <div class="wy-side-nav-search">
+          <a href=".." class="icon icon-home"> Nebari Data Engineering Pack
+        </a><div role="search">
+  <form id ="rtd-search-form" class="wy-form" action="../search.html" method="get">
+      <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" title="Type search term here" />
+  </form>
+</div>
+      </div>
+
+      <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="..">Overview</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../deployment/">Deployment</a>
+                </li>
+              </ul>
+              <ul class="current">
+                <li class="toctree-l1 current"><a class="reference internal current" href="#">Operations</a>
+    <ul class="current">
+    <li class="toctree-l2"><a class="reference internal" href="#production-checklist">Production Checklist</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#local-e2e-validation">Local E2E Validation</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#monitoring">Monitoring</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#backup-and-restore">Backup And Restore</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#migration-validation">Migration Validation</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#upgrade-procedure">Upgrade Procedure</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#rollback-procedure">Rollback Procedure</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#capacity-notes">Capacity Notes</a>
+    </li>
+    </ul>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../lineage/">OpenLineage And Marquez</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../airflow/">Airflow</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../auth-flow/">Auth Flow</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../troubleshooting/">Troubleshooting</a>
+                </li>
+              </ul>
+      </div>
+    </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+      <nav class="wy-nav-top" role="navigation" aria-label="Mobile navigation menu">
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="..">Nebari Data Engineering Pack</a>
+        
+      </nav>
+      <div class="wy-nav-content">
+        <div class="rst-content"><div role="navigation" aria-label="breadcrumbs navigation">
+  <ul class="wy-breadcrumbs">
+    <li><a href=".." class="icon icon-home" aria-label="Docs"></a></li>
+      <li class="breadcrumb-item active">Operations</li>
+    <li class="wy-breadcrumbs-aside">
+          <a href="https://github.com/nebari-dev/nebari-data-engineering-pack/edit/main/docs/operations.md" class="icon icon-github"> Edit on GitHub</a>
+    </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+            <div class="section" itemprop="articleBody">
+              
+                <h1 id="operations">Operations<a class="headerlink" href="#operations" title="Permanent link">&para;</a></h1>
+<p>This page describes the production operating model for the pack. It is not a
+replacement for your platform runbooks, but it lists the service-specific checks
+and release steps this chart expects.</p>
+<h2 id="production-checklist">Production Checklist<a class="headerlink" href="#production-checklist" title="Permanent link">&para;</a></h2>
+<p>Before installing with <code>global.production=true</code>, confirm:</p>
+<ul>
+<li><code>global.nebari.baseDomain</code> is the real Nebari base domain.</li>
+<li>Airflow uses the official pinned image or a digest-pinned derivative image
+  with required providers installed.</li>
+<li><code>airflow.pipPackages.installAtRuntime=false</code>.</li>
+<li>Airflow metadata database, result backend, broker, Fernet, API, and JWT
+  secrets exist before sync.</li>
+<li>Airflow remote logging is configured for task logs.</li>
+<li>Marquez uses managed PostgreSQL with <code>marquez.postgresql.enabled=false</code>,
+  <code>marquez.marquez.db.host</code>, and <code>marquez.marquez.existingSecretName</code>.</li>
+<li>Airflow, Marquez API, and Marquez Web images are pinned by digest.</li>
+<li><code>marquez.marquez.migrateOnStartup=false</code>.</li>
+<li>Any Marquez database migration is handled as a controlled release step around
+  a managed PostgreSQL backup.</li>
+<li>NetworkPolicies include the real gateway namespace and any extra approved
+  namespaces.</li>
+<li>ArgoCD or Helm has a tested rollback path.</li>
+</ul>
+<h2 id="local-e2e-validation">Local E2E Validation<a class="headerlink" href="#local-e2e-validation" title="Permanent link">&para;</a></h2>
+<p>Use the local wrapper when validating against a real Nebari/NIC cluster:</p>
+<pre><code class="language-bash">NEBARI_BASE_DOMAIN=&lt;nebari-base-domain&gt; \
+./scripts/validate-nebari-e2e.sh
+</code></pre>
+<p>The wrapper installs from the current working tree, waits for readiness, emits
+an OpenLineage smoke event, validates Airflow and Marquez in a browser with
+Playwright, performs a harmless Helm upgrade, validates again, and uninstalls.</p>
+<p>The wrapper does not delete PVCs unless <code>DELETE_PVCS=true</code>.
+If a local test operator leaves NebariApp finalizers stuck during uninstall,
+rerun with <code>FORCE_NEBARIAPP_FINALIZER_CLEANUP=true</code>.</p>
+<p>Set <code>KEEP_INSTALLED=true</code> when you want to inspect the deployed Airflow and
+Marquez URLs after validation. Set <code>VALIDATE_DAG_LINEAGE=true</code> to also copy the
+sample DAG into Airflow, trigger it, and verify that DAG-emitted OpenLineage
+appears in Marquez.</p>
+<p>For hardened local validation, include NetworkPolicies:</p>
+<pre><code class="language-bash">NEBARI_BASE_DOMAIN=&lt;nebari-base-domain&gt; \
+VALIDATE_DAG_LINEAGE=true \
+HELM_EXTRA_ARGS='--set networkPolicy.enabled=true --set networkPolicy.allowSameNamespace=false --set networkPolicy.allowedNamespaces[0]=envoy-gateway-system --set networkPolicy.allowedNamespaces[1]=nebari-system' \
+./scripts/validate-nebari-e2e.sh
+</code></pre>
+<p>Also include the namespace that runs Nebari Launchpad health checks, commonly
+<code>nebari-system</code>, when <code>allowSameNamespace=false</code>. Otherwise the public routes
+can work while Launchpad still marks the services unhealthy.</p>
+<p>The Airflow-to-Marquez NetworkPolicy selector is configurable through
+<code>networkPolicy.airflowPodSelector</code>, and the Airflow API Server selector through
+<code>networkPolicy.airflowApiServerPodSelector</code>. Override these values if the
+upstream Airflow chart changes pod labels in a future version.</p>
+<h2 id="monitoring">Monitoring<a class="headerlink" href="#monitoring" title="Permanent link">&para;</a></h2>
+<p>At minimum, production monitoring should cover:</p>
+<ul>
+<li>Airflow API/UI availability</li>
+<li>Airflow scheduler heartbeat</li>
+<li>queued, running, failed, and retrying task counts</li>
+<li>worker capacity and pod restarts</li>
+<li>Airflow metadata database connectivity</li>
+<li>Airflow broker/result backend connectivity</li>
+<li>Marquez API admin health endpoint</li>
+<li>Marquez Web availability</li>
+<li>Marquez PostgreSQL connection count, storage, latency, and backups</li>
+<li>OpenLineage event ingestion failures</li>
+<li>NebariApp <code>Ready</code>, <code>RoutingReady</code>, <code>TLSReady</code>, and <code>AuthReady</code> conditions</li>
+</ul>
+<h2 id="backup-and-restore">Backup And Restore<a class="headerlink" href="#backup-and-restore" title="Permanent link">&para;</a></h2>
+<p>The pack does not own production backups. In production mode it requires the
+stateful stores to be external services, so the platform team that operates
+those services owns backup scheduling, retention, restore testing, encryption,
+and access control. The chart's responsibility is to make the state boundaries
+clear and to avoid hiding production state inside disposable pods.</p>
+<p>Back up before every controlled migration or chart upgrade that changes a
+stateful service version, schema, secret, or persistence setting.</p>
+<p>Airflow:</p>
+<ul>
+<li>Back up the external metadata database. This contains DAG run history, task
+  instance state, schedules, variables, connections metadata, and other Airflow
+  control-plane state.</li>
+<li>Confirm Fernet/API/JWT secrets are stored outside Helm and can be restored.
+  The Fernet key is required to decrypt encrypted Airflow connection and
+  variable values.</li>
+<li>Keep DAGs in version control.</li>
+<li>Store task logs remotely and verify read access after restore.</li>
+<li>Treat broker state as transient unless your executor/backend requires a
+  different recovery procedure. If your result backend stores durable records,
+  include it in your platform backup plan.</li>
+</ul>
+<p>Marquez:</p>
+<ul>
+<li>Back up the managed PostgreSQL database. This contains namespaces, jobs,
+  datasets, runs, and ingested OpenLineage event state.</li>
+<li>Record the Marquez image tag and chart version used for each migration.</li>
+<li>Test restoring Marquez into a staging namespace and verify the Web UI can read
+  restored jobs, datasets, and runs.</li>
+</ul>
+<p>The chart-managed PostgreSQL instances in demo/local profiles are not the
+production backup model. They are useful for development and CI only.</p>
+<p>For local/demo profiles that use chart-managed PostgreSQL, the helper below can
+create SQL dumps for Airflow metadata and Marquez:</p>
+<pre><code class="language-bash">scripts/backup-local-databases.sh backup
+</code></pre>
+<p>Restore is intentionally guarded because it overwrites local database state:</p>
+<pre><code class="language-bash">CONFIRM_RESTORE=true RESTORE_DIR=/tmp/nebari-pack-backups/&lt;timestamp&gt; \
+scripts/backup-local-databases.sh restore
+</code></pre>
+<p>Do not use that helper as a substitute for managed database snapshot and restore
+procedures in production.</p>
+<h2 id="migration-validation">Migration Validation<a class="headerlink" href="#migration-validation" title="Permanent link">&para;</a></h2>
+<p>There are two migration paths to account for:</p>
+<ul>
+<li>Airflow metadata database migrations are handled by the upstream Airflow Helm
+  chart. Before upgrading Airflow or the Airflow chart in production, back up
+  the external Airflow metadata database and verify the Airflow migration job
+  succeeds in staging.</li>
+<li>Marquez database migrations are provided by the official Marquez chart. The
+  local/demo profiles allow startup migrations by default; production mode
+  requires <code>marquez.marquez.migrateOnStartup=false</code> so migrations happen during
+  an explicit release window after a managed PostgreSQL backup.</li>
+</ul>
+<p>The CI smoke validator exercises the install path against a temporary k3d
+cluster. It installs the chart, verifies Airflow and Marquez, emits an
+OpenLineage event, and checks Marquez Web:</p>
+<pre><code class="language-bash">scripts/validate-ci-smoke.sh
+</code></pre>
+<h2 id="upgrade-procedure">Upgrade Procedure<a class="headerlink" href="#upgrade-procedure" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Render the new chart and compare the diff.</li>
+<li>Confirm production guardrails pass with <code>global.production=true</code>.</li>
+<li>Back up Airflow metadata and Marquez PostgreSQL through the managed database
+   services that own those stores.</li>
+<li>If Marquez migrations are required, run them as a controlled database change
+   using the Marquez image version being deployed.</li>
+<li>Upgrade the release.</li>
+<li>Wait for Airflow, Marquez, and NebariApp readiness.</li>
+<li>Run the browser validation wrapper or the equivalent staging gate.</li>
+<li>Verify dashboards and logs.</li>
+</ol>
+<h2 id="rollback-procedure">Rollback Procedure<a class="headerlink" href="#rollback-procedure" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Stop additional deploy automation for the release.</li>
+<li>Roll back the Helm release or ArgoCD revision.</li>
+<li>If the failed upgrade ran irreversible database migrations, restore the
+   matching database backup instead of relying only on workload rollback.</li>
+<li>Wait for Airflow, Marquez, and NebariApp readiness.</li>
+<li>Run browser validation and OpenLineage smoke validation.</li>
+<li>Resume deploy automation only after the rollback is verified.</li>
+</ol>
+<h2 id="capacity-notes">Capacity Notes<a class="headerlink" href="#capacity-notes" title="Permanent link">&para;</a></h2>
+<p>Size the environment from observed usage:</p>
+<ul>
+<li>DAG count and parse duration drive Airflow scheduler and DAG processor needs.</li>
+<li>task concurrency and executor choice drive worker CPU/memory and broker load.</li>
+<li>OpenLineage event volume drives Marquez API, database write throughput, and
+  retention settings.</li>
+<li>Marquez retention should be explicit for high-volume environments.</li>
+</ul>
+              
+            </div>
+          </div><footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="Footer Navigation">
+        <a href="../deployment/" class="btn btn-neutral float-left" title="Deployment"><span class="icon icon-circle-arrow-left"></span> Previous</a>
+        <a href="../lineage/" class="btn btn-neutral float-right" title="OpenLineage And Marquez">Next <span class="icon icon-circle-arrow-right"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <!-- Copyright etc -->
+  </div>
+
+  Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
+</footer>
+          
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <div class="rst-versions" role="note" aria-label="Versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    
+        <span>
+          <a href="https://github.com/nebari-dev/nebari-data-engineering-pack" class="fa fa-github" style="color: #fcfcfc"> GitHub</a>
+        </span>
+    
+    
+      <span><a href="../deployment/" style="color: #fcfcfc">&laquo; Previous</a></span>
+    
+    
+      <span><a href="../lineage/" style="color: #fcfcfc">Next &raquo;</a></span>
+    
+  </span>
+</div>
+    <script src="../js/jquery-3.6.0.min.js"></script>
+    <script>var base_url = "..";</script>
+    <script src="../js/theme_extra.js"></script>
+    <script src="../js/theme.js"></script>
+      <script src="../search/main.js"></script>
+    <script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+
+</body>
+</html>

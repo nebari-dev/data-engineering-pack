@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><link rel="canonical" href="https://nebari-dev.github.io/nebari-data-engineering-pack/docs/airflow/" />
+      <link rel="shortcut icon" href="../img/favicon.ico" />
+    <title>Airflow - Nebari Data Engineering Pack</title>
+    <link rel="stylesheet" href="../css/theme.css" />
+    <link rel="stylesheet" href="../css/theme_extra.css" />
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" />
+    
+      <script>
+        // Current page data
+        var mkdocs_page_name = "Airflow";
+        var mkdocs_page_input_path = "airflow.md";
+        var mkdocs_page_url = "/nebari-data-engineering-pack/docs/airflow/";
+      </script>
+    
+    <!--[if lt IE 9]>
+      <script src="../js/html5shiv.min.js"></script>
+    <![endif]-->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+      <script>hljs.highlightAll();</script> 
+</head>
+
+<body class="wy-body-for-nav" role="document">
+
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
+    <div class="wy-side-scroll">
+      <div class="wy-side-nav-search">
+          <a href=".." class="icon icon-home"> Nebari Data Engineering Pack
+        </a><div role="search">
+  <form id ="rtd-search-form" class="wy-form" action="../search.html" method="get">
+      <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" title="Type search term here" />
+  </form>
+</div>
+      </div>
+
+      <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="..">Overview</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../deployment/">Deployment</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../operations/">Operations</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../lineage/">OpenLineage And Marquez</a>
+                </li>
+              </ul>
+              <ul class="current">
+                <li class="toctree-l1 current"><a class="reference internal current" href="#">Airflow</a>
+    <ul class="current">
+    <li class="toctree-l2"><a class="reference internal" href="#dag-delivery">DAG Delivery</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#runtime-packages">Runtime Packages</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#connections">Connections</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#production-image">Production Image</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#remote-logs">Remote Logs</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#keycloak-sso">Keycloak SSO</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#metrics">Metrics</a>
+    </li>
+    </ul>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../auth-flow/">Auth Flow</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../troubleshooting/">Troubleshooting</a>
+                </li>
+              </ul>
+      </div>
+    </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+      <nav class="wy-nav-top" role="navigation" aria-label="Mobile navigation menu">
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="..">Nebari Data Engineering Pack</a>
+        
+      </nav>
+      <div class="wy-nav-content">
+        <div class="rst-content"><div role="navigation" aria-label="breadcrumbs navigation">
+  <ul class="wy-breadcrumbs">
+    <li><a href=".." class="icon icon-home" aria-label="Docs"></a></li>
+      <li class="breadcrumb-item active">Airflow</li>
+    <li class="wy-breadcrumbs-aside">
+          <a href="https://github.com/nebari-dev/nebari-data-engineering-pack/edit/main/docs/airflow.md" class="icon icon-github"> Edit on GitHub</a>
+    </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+            <div class="section" itemprop="articleBody">
+              
+                <h1 id="airflow-configuration">Airflow Configuration<a class="headerlink" href="#airflow-configuration" title="Permanent link">&para;</a></h1>
+<p>Airflow is the current pipeline orchestration component in this pack. It can be
+disabled with:</p>
+<pre><code class="language-yaml">airflow:
+  enabled: false
+nebariapp:
+  airflow:
+    enabled: false
+</code></pre>
+<h2 id="dag-delivery">DAG Delivery<a class="headerlink" href="#dag-delivery" title="Permanent link">&para;</a></h2>
+<p>GitSync is configured but disabled by default:</p>
+<ul>
+<li><code>airflow.dags.gitSync.enabled=false</code></li>
+<li><code>airflow.dags.gitSync.repo</code></li>
+<li><code>airflow.dags.gitSync.branch</code></li>
+<li><code>airflow.dags.gitSync.subPath</code></li>
+</ul>
+<p>Enable it with:</p>
+<pre><code class="language-yaml">airflow:
+  dags:
+    gitSync:
+      enabled: true
+      repo: https://github.com/YOUR-ORG/YOUR-AIRFLOW-DAGS.git
+      branch: main
+      subPath: dags
+</code></pre>
+<p>For private GitHub org repos, prefer HTTPS credentials. This is also the
+required path for organizations that disable repository deploy keys. Use a
+fine-scoped GitHub token or a short-lived GitHub App installation token with
+read access to the DAG repository.</p>
+<pre><code class="language-yaml">apiVersion: v1
+kind: Secret
+metadata:
+  name: airflow-git-https-secret
+type: Opaque
+stringData:
+  GITSYNC_USERNAME: &lt;username&gt;
+  GITSYNC_PASSWORD: &lt;token&gt;
+  GIT_SYNC_USERNAME: &lt;username&gt;
+  GIT_SYNC_PASSWORD: &lt;token&gt;
+</code></pre>
+<p>The Airflow chart version used by this pack still reads the <code>GIT_SYNC_*</code> keys,
+while the git-sync container also accepts the newer <code>GITSYNC_*</code> names. Supplying
+both keeps upgrades across git-sync/chart versions uneventful.</p>
+<pre><code class="language-yaml">airflow:
+  dags:
+    gitSync:
+      enabled: true
+      repo: https://github.com/YOUR-ORG/YOUR-AIRFLOW-DAGS.git
+      credentialsSecret: airflow-git-https-secret
+</code></pre>
+<p><code>PYTHONPATH</code> is intentionally not set by default. If your DAG repository relies
+on custom local modules, configure <code>airflow.extraEnv</code> explicitly.</p>
+<h2 id="runtime-packages">Runtime Packages<a class="headerlink" href="#runtime-packages" title="Permanent link">&para;</a></h2>
+<p>Runtime pip installs are useful for demos and local exploration only. Production
+installs should set <code>airflow.pipPackages.installAtRuntime=false</code> and use the
+official pinned image unless your DAGs require extra packages. Build and pin a
+derivative image only for those extra dependencies.</p>
+<p>Optional dependency profiles are available:</p>
+<ul>
+<li><code>trino-iceberg</code></li>
+<li><code>s3-object-store</code></li>
+<li><code>pandas</code></li>
+</ul>
+<p>Example:</p>
+<pre><code class="language-yaml">airflow:
+  pipPackages:
+    enabledProfiles:
+      - trino-iceberg
+      - s3-object-store
+</code></pre>
+<h2 id="connections">Connections<a class="headerlink" href="#connections" title="Permanent link">&para;</a></h2>
+<p>Airflow connections can be bootstrapped from <code>AIRFLOW_CONN_*</code> environment
+variables through a Secret:</p>
+<pre><code class="language-yaml">airflow:
+  connections:
+    enabled: true
+    createSecret: true
+    entries:
+      trino_default: trino://user:pass@trino-coordinator.trino:8080/iceberg
+      minio_s3: aws://minioadmin:minioadmin@?endpoint_url=http%3A%2F%2Fminio.dev.svc.cluster.local%3A9000&amp;region_name=us-east-1&amp;bucket=iceberg
+</code></pre>
+<p>For production, prefer <code>airflow.connections.existingSecretName</code>.</p>
+<p>When this chart creates the Secret from <code>airflow.connections.entries</code>, every
+connection ID is normalized into an <code>AIRFLOW_CONN_*</code> environment variable. The
+render fails if two IDs normalize to the same variable name, such as <code>db-1</code> and
+<code>db.1</code>.</p>
+<h2 id="production-image">Production Image<a class="headerlink" href="#production-image" title="Permanent link">&para;</a></h2>
+<p>The production profiles use the official <code>apache/airflow:3.2.1</code> image pinned by
+digest. That image includes:</p>
+<ul>
+<li><code>apache-airflow-providers-openlineage</code></li>
+<li><code>apache-airflow-providers-fab</code></li>
+</ul>
+<p>If your DAGs need additional providers or organization-standard Python
+libraries, publish a derivative image and pin it by digest. At minimum, a
+production Airflow image should include:</p>
+<ul>
+<li>provider packages needed by your DAGs, such as Trino, cloud storage, or
+  warehouse providers</li>
+<li>any organization-standard Python libraries imported by DAG code</li>
+</ul>
+<p>Configure the image with:</p>
+<pre><code class="language-yaml">airflow:
+  defaultAirflowRepository: apache/airflow
+  defaultAirflowTag: &quot;3.2.1&quot;
+  defaultAirflowDigest: sha256:069285a766069fc32c6c3a6d6dafc3838936d8b9e71e9e2184126d96b2b8452a
+  images:
+    airflow:
+      repository: apache/airflow
+      tag: &quot;3.2.1&quot;
+      digest: sha256:069285a766069fc32c6c3a6d6dafc3838936d8b9e71e9e2184126d96b2b8452a
+  pipPackages:
+    installAtRuntime: false
+</code></pre>
+<p>When <code>global.production=true</code>, the chart rejects runtime pip installs and
+missing Airflow image digests.</p>
+<h2 id="remote-logs">Remote Logs<a class="headerlink" href="#remote-logs" title="Permanent link">&para;</a></h2>
+<p>Production installs should use remote task logs rather than local log PVCs:</p>
+<pre><code class="language-yaml">airflow:
+  config:
+    logging:
+      remote_logging: &quot;True&quot;
+      remote_base_log_folder: s3://your-airflow-logs/prefix
+      remote_log_conn_id: aws_default
+</code></pre>
+<p>Provide the referenced Airflow connection through <code>airflow.connections</code> or an
+existing secret.</p>
+<h2 id="keycloak-sso">Keycloak SSO<a class="headerlink" href="#keycloak-sso" title="Permanent link">&para;</a></h2>
+<p>Airflow has its own RBAC, API authorization, and user/session state. To avoid a
+second local Airflow DB login after a user has already authenticated to Nebari,
+configure Airflow for app-native Keycloak OAuth and let NebariApp provision a
+client with Airflow's callback path:</p>
+<pre><code class="language-yaml">nebariapp:
+  airflow:
+    auth:
+      enabled: true
+      provider: keycloak
+      provisionClient: true
+      enforceAtGateway: false
+      redirectURI: /auth/oauth-authorized/keycloak
+
+airflow:
+  keycloakWebSSO:
+    enabled: true
+    oidcClientSecretName: &quot;{{ .Release.Name }}-nebari-data-engineering-pack-airflow-oidc-client&quot;
+    defaultRole: Viewer
+</code></pre>
+<p>By default, the Airflow NebariApp template sets <code>clientSecretRef</code> to the
+operator-created Airflow OIDC secret:
+<code>&lt;release&gt;-nebari-data-engineering-pack-airflow-oidc-client</code>. The
+<code>airflow.keycloakWebSSO.oidcClientSecretName</code> value in <code>values-nebari.yaml</code>
+uses the same release-derived name so installs do not depend on the Helm release
+being named <code>data-eng</code>.</p>
+<p>The secret must contain:</p>
+<ul>
+<li><code>client-id</code></li>
+<li><code>client-secret</code></li>
+<li><code>issuer-url</code></li>
+</ul>
+<p>The Keycloak client redirect URI must include:</p>
+<pre><code class="language-text">https://&lt;airflow-host&gt;/auth/oauth-authorized/keycloak
+</code></pre>
+<p>With <code>enforceAtGateway=false</code>, Airflow is still protected by Keycloak through
+Airflow's OAuth login, but the gateway does not perform a separate OIDC flow in
+front of Airflow.</p>
+<h2 id="metrics">Metrics<a class="headerlink" href="#metrics" title="Permanent link">&para;</a></h2>
+<p>Metrics are enabled through the upstream chart's StatsD exporter. Keep
+<code>airflow.statsd.enabled=true</code>, scrape the StatsD service, and alert on scheduler
+heartbeat, failed DAG runs, queued/running task saturation, and metadata database
+connectivity.</p>
+              
+            </div>
+          </div><footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="Footer Navigation">
+        <a href="../lineage/" class="btn btn-neutral float-left" title="OpenLineage And Marquez"><span class="icon icon-circle-arrow-left"></span> Previous</a>
+        <a href="../auth-flow/" class="btn btn-neutral float-right" title="Auth Flow">Next <span class="icon icon-circle-arrow-right"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <!-- Copyright etc -->
+  </div>
+
+  Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
+</footer>
+          
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <div class="rst-versions" role="note" aria-label="Versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    
+        <span>
+          <a href="https://github.com/nebari-dev/nebari-data-engineering-pack" class="fa fa-github" style="color: #fcfcfc"> GitHub</a>
+        </span>
+    
+    
+      <span><a href="../lineage/" style="color: #fcfcfc">&laquo; Previous</a></span>
+    
+    
+      <span><a href="../auth-flow/" style="color: #fcfcfc">Next &raquo;</a></span>
+    
+  </span>
+</div>
+    <script src="../js/jquery-3.6.0.min.js"></script>
+    <script>var base_url = "..";</script>
+    <script src="../js/theme_extra.js"></script>
+    <script src="../js/theme.js"></script>
+      <script src="../search/main.js"></script>
+    <script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+
+</body>
+</html>

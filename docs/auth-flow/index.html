@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><link rel="canonical" href="https://nebari-dev.github.io/nebari-data-engineering-pack/docs/auth-flow/" />
+      <link rel="shortcut icon" href="../img/favicon.ico" />
+    <title>Auth Flow - Nebari Data Engineering Pack</title>
+    <link rel="stylesheet" href="../css/theme.css" />
+    <link rel="stylesheet" href="../css/theme_extra.css" />
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" />
+    
+      <script>
+        // Current page data
+        var mkdocs_page_name = "Auth Flow";
+        var mkdocs_page_input_path = "auth-flow.md";
+        var mkdocs_page_url = "/nebari-data-engineering-pack/docs/auth-flow/";
+      </script>
+    
+    <!--[if lt IE 9]>
+      <script src="../js/html5shiv.min.js"></script>
+    <![endif]-->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+      <script>hljs.highlightAll();</script> 
+</head>
+
+<body class="wy-body-for-nav" role="document">
+
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
+    <div class="wy-side-scroll">
+      <div class="wy-side-nav-search">
+          <a href=".." class="icon icon-home"> Nebari Data Engineering Pack
+        </a><div role="search">
+  <form id ="rtd-search-form" class="wy-form" action="../search.html" method="get">
+      <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" title="Type search term here" />
+  </form>
+</div>
+      </div>
+
+      <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="..">Overview</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../deployment/">Deployment</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../operations/">Operations</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../lineage/">OpenLineage And Marquez</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../airflow/">Airflow</a>
+                </li>
+              </ul>
+              <ul class="current">
+                <li class="toctree-l1 current"><a class="reference internal current" href="#">Auth Flow</a>
+    <ul class="current">
+    <li class="toctree-l2"><a class="reference internal" href="#gateway-auth-flow">Gateway Auth Flow</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#app-native-oauth">App-Native OAuth</a>
+    </li>
+    </ul>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../troubleshooting/">Troubleshooting</a>
+                </li>
+              </ul>
+      </div>
+    </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+      <nav class="wy-nav-top" role="navigation" aria-label="Mobile navigation menu">
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="..">Nebari Data Engineering Pack</a>
+        
+      </nav>
+      <div class="wy-nav-content">
+        <div class="rst-content"><div role="navigation" aria-label="breadcrumbs navigation">
+  <ul class="wy-breadcrumbs">
+    <li><a href=".." class="icon icon-home" aria-label="Docs"></a></li>
+      <li class="breadcrumb-item active">Auth Flow</li>
+    <li class="wy-breadcrumbs-aside">
+          <a href="https://github.com/nebari-dev/nebari-data-engineering-pack/edit/main/docs/auth-flow.md" class="icon icon-github"> Edit on GitHub</a>
+    </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+            <div class="section" itemprop="articleBody">
+              
+                <h1 id="auth-and-nebariapp-flow">Auth And NebariApp Flow<a class="headerlink" href="#auth-and-nebariapp-flow" title="Permanent link">&para;</a></h1>
+<p>The chart uses NebariApp resources for user-facing endpoints. For each enabled
+endpoint, nebari-operator reconciles route, TLS, Launchpad metadata, and
+optional Keycloak auth.</p>
+<p>Important values:</p>
+<ul>
+<li><code>nebariapp.enabled</code></li>
+<li><code>nebariapp.&lt;component&gt;.enabled</code></li>
+<li><code>nebariapp.&lt;component&gt;.hostname</code></li>
+<li><code>nebariapp.&lt;component&gt;.auth</code></li>
+</ul>
+<p>Default auth behavior:</p>
+<ul>
+<li><code>provider: keycloak</code></li>
+<li><code>provisionClient: true</code></li>
+<li><code>enforceAtGateway: true</code> for gateway-protected apps</li>
+<li><code>redirectURI: /oauth2/callback</code> for gateway-protected apps</li>
+<li>scopes: <code>openid</code>, <code>profile</code>, <code>email</code>, <code>groups</code></li>
+</ul>
+<p>Airflow is the exception in this pack: it defaults to
+<code>enforceAtGateway=false</code> and <code>/auth/oauth-authorized/keycloak</code> because Airflow
+uses app-native FAB OAuth for its own RBAC/session flow.</p>
+<p>When <code>provisionClient=true</code>, nebari-operator creates a Keycloak client and a
+Secret named <code>&lt;nebariapp-name&gt;-oidc-client</code> with:</p>
+<ul>
+<li><code>client-id</code></li>
+<li><code>client-secret</code></li>
+<li><code>issuer-url</code> when available</li>
+</ul>
+<p>When <code>enforceAtGateway=true</code>, Envoy Gateway enforces login before traffic reaches
+the backend Service.</p>
+<h2 id="gateway-auth-flow">Gateway Auth Flow<a class="headerlink" href="#gateway-auth-flow" title="Permanent link">&para;</a></h2>
+<ol>
+<li>User opens the component hostname.</li>
+<li>Envoy Gateway checks for valid OIDC session cookies.</li>
+<li>If no valid session exists, the user is redirected to Keycloak.</li>
+<li>Keycloak authenticates the user and redirects back to the component hostname.</li>
+<li>Envoy Gateway stores session tokens in cookies and forwards traffic to the backend Service.</li>
+</ol>
+<p>Applications can read the <code>IdToken-*</code> cookie when they need basic identity
+claims. Applications that need their own RBAC should use app-native OAuth.</p>
+<h2 id="app-native-oauth">App-Native OAuth<a class="headerlink" href="#app-native-oauth" title="Permanent link">&para;</a></h2>
+<p>Some applications need their own OAuth integration for RBAC. In those cases, use
+the operator-created OIDC Secret as input to the app and decide whether gateway
+enforcement should also stay enabled.</p>
+<p>Gateway-only auth:</p>
+<pre><code class="language-yaml">auth:
+  enabled: true
+  provider: keycloak
+  provisionClient: true
+  enforceAtGateway: true
+</code></pre>
+<p>App-native auth without gateway enforcement:</p>
+<pre><code class="language-yaml">auth:
+  enabled: true
+  provider: keycloak
+  provisionClient: true
+  enforceAtGateway: false
+</code></pre>
+<p>Typical environment wiring:</p>
+<pre><code class="language-yaml">extraEnvRaw:
+  - name: OAUTH_CLIENT_ID
+    valueFrom:
+      secretKeyRef:
+        name: &lt;nebariapp-name&gt;-oidc-client
+        key: client-id
+  - name: OAUTH_CLIENT_SECRET
+    valueFrom:
+      secretKeyRef:
+        name: &lt;nebariapp-name&gt;-oidc-client
+        key: client-secret
+  - name: OAUTH_ISSUER_URL
+    valueFrom:
+      secretKeyRef:
+        name: &lt;nebariapp-name&gt;-oidc-client
+        key: issuer-url
+        optional: true
+</code></pre>
+<p>Use chart-specific raw environment fields, such as <code>extraEnvRaw</code>, when the
+upstream chart requires <code>valueFrom.secretKeyRef</code> syntax.</p>
+              
+            </div>
+          </div><footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="Footer Navigation">
+        <a href="../airflow/" class="btn btn-neutral float-left" title="Airflow"><span class="icon icon-circle-arrow-left"></span> Previous</a>
+        <a href="../troubleshooting/" class="btn btn-neutral float-right" title="Troubleshooting">Next <span class="icon icon-circle-arrow-right"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <!-- Copyright etc -->
+  </div>
+
+  Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
+</footer>
+          
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <div class="rst-versions" role="note" aria-label="Versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    
+        <span>
+          <a href="https://github.com/nebari-dev/nebari-data-engineering-pack" class="fa fa-github" style="color: #fcfcfc"> GitHub</a>
+        </span>
+    
+    
+      <span><a href="../airflow/" style="color: #fcfcfc">&laquo; Previous</a></span>
+    
+    
+      <span><a href="../troubleshooting/" style="color: #fcfcfc">Next &raquo;</a></span>
+    
+  </span>
+</div>
+    <script src="../js/jquery-3.6.0.min.js"></script>
+    <script>var base_url = "..";</script>
+    <script src="../js/theme_extra.js"></script>
+    <script src="../js/theme.js"></script>
+      <script src="../search/main.js"></script>
+    <script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+
+</body>
+</html>

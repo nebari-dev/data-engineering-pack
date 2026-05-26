@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><link rel="canonical" href="https://nebari-dev.github.io/nebari-data-engineering-pack/docs/deployment/" />
+      <link rel="shortcut icon" href="../img/favicon.ico" />
+    <title>Deployment - Nebari Data Engineering Pack</title>
+    <link rel="stylesheet" href="../css/theme.css" />
+    <link rel="stylesheet" href="../css/theme_extra.css" />
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" />
+    
+      <script>
+        // Current page data
+        var mkdocs_page_name = "Deployment";
+        var mkdocs_page_input_path = "deployment.md";
+        var mkdocs_page_url = "/nebari-data-engineering-pack/docs/deployment/";
+      </script>
+    
+    <!--[if lt IE 9]>
+      <script src="../js/html5shiv.min.js"></script>
+    <![endif]-->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+      <script>hljs.highlightAll();</script> 
+</head>
+
+<body class="wy-body-for-nav" role="document">
+
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
+    <div class="wy-side-scroll">
+      <div class="wy-side-nav-search">
+          <a href=".." class="icon icon-home"> Nebari Data Engineering Pack
+        </a><div role="search">
+  <form id ="rtd-search-form" class="wy-form" action="../search.html" method="get">
+      <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" title="Type search term here" />
+  </form>
+</div>
+      </div>
+
+      <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="..">Overview</a>
+                </li>
+              </ul>
+              <ul class="current">
+                <li class="toctree-l1 current"><a class="reference internal current" href="#">Deployment</a>
+    <ul class="current">
+    <li class="toctree-l2"><a class="reference internal" href="#nebari-demo">Nebari Demo</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#hardened-baseline">Hardened Baseline</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#production">Production</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#argocd-gitops">ArgoCD / GitOps</a>
+    </li>
+    </ul>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../operations/">Operations</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../lineage/">OpenLineage And Marquez</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../airflow/">Airflow</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../auth-flow/">Auth Flow</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../troubleshooting/">Troubleshooting</a>
+                </li>
+              </ul>
+      </div>
+    </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+      <nav class="wy-nav-top" role="navigation" aria-label="Mobile navigation menu">
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="..">Nebari Data Engineering Pack</a>
+        
+      </nav>
+      <div class="wy-nav-content">
+        <div class="rst-content"><div role="navigation" aria-label="breadcrumbs navigation">
+  <ul class="wy-breadcrumbs">
+    <li><a href=".." class="icon icon-home" aria-label="Docs"></a></li>
+      <li class="breadcrumb-item active">Deployment</li>
+    <li class="wy-breadcrumbs-aside">
+          <a href="https://github.com/nebari-dev/nebari-data-engineering-pack/edit/main/docs/deployment.md" class="icon icon-github"> Edit on GitHub</a>
+    </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+            <div class="section" itemprop="articleBody">
+              
+                <h1 id="deployment-profiles">Deployment Profiles<a class="headerlink" href="#deployment-profiles" title="Permanent link">&para;</a></h1>
+<p>This chart is meant to support a few deployment shapes without changing the
+core install workflow.</p>
+<h2 id="nebari-demo">Nebari Demo<a class="headerlink" href="#nebari-demo" title="Permanent link">&para;</a></h2>
+<p>Use <code>values-nebari.yaml</code> for a Nebari-friendly demo baseline:</p>
+<pre><code class="language-bash">helm upgrade --install data-eng . \
+  --namespace data-engineering \
+  -f values-nebari.yaml \
+  --set global.nebari.baseDomain=&lt;nebari-base-domain&gt; \
+  --set marquez.postgresql.auth.password=&lt;marquez-password&gt;
+</code></pre>
+<p>This profile enables DAG GitSync for a demo DAG repository, configures
+Nebari-native Airflow SSO, and uses in-cluster Marquez PostgreSQL by default.
+Override the DAG repository and credentials for your environment.</p>
+<h2 id="hardened-baseline">Hardened Baseline<a class="headerlink" href="#hardened-baseline" title="Permanent link">&para;</a></h2>
+<p>Layer <code>values-hardened.yaml</code> for a production-oriented baseline that is still
+usable on generic Kubernetes storage:</p>
+<pre><code class="language-bash">helm upgrade --install data-eng . \
+  --namespace data-engineering \
+  -f values-nebari.yaml \
+  -f values-hardened.yaml \
+  --set global.nebari.baseDomain=&lt;nebari-base-domain&gt; \
+  --set marquez.postgresql.auth.password=&lt;marquez-password&gt;
+</code></pre>
+<p>This profile adds predictable resources, GitOps-friendly Airflow jobs, and
+Marquez API/Web resource settings.</p>
+<h2 id="production">Production<a class="headerlink" href="#production" title="Permanent link">&para;</a></h2>
+<p>Use <code>values-production.yaml</code> or <code>values-reference-production.yaml</code> as a
+renderable production baseline. These profiles set <code>global.production=true</code>,
+use official Airflow and Marquez images pinned by digest, externalize runtime
+state, and fail fast when unsafe demo defaults are reintroduced.</p>
+<pre><code class="language-bash">helm upgrade --install data-eng . \
+  --namespace data-engineering \
+  -f values-production.yaml \
+  --set global.nebari.baseDomain=&lt;nebari-base-domain&gt; \
+  --set marquez.marquez.db.host=&lt;marquez-postgres-host&gt; \
+  --set marquez.marquez.existingSecretName=data-eng-marquez-db
+</code></pre>
+<p>The production profile assumes:</p>
+<ul>
+<li>official <code>apache/airflow</code> image pinned by digest, or an equivalent derivative
+  image pinned by digest when your DAGs need additional providers</li>
+<li>externally managed Airflow database, result backend, and broker secrets</li>
+<li>externally managed Marquez PostgreSQL</li>
+<li>stable Fernet/API/JWT secrets for Airflow</li>
+<li>Airflow app-native Keycloak SSO enabled</li>
+<li>backup and restore procedures exist for the external databases and secrets
+  before production upgrades are attempted</li>
+</ul>
+<p>Production-mode validation rejects:</p>
+<ul>
+<li>placeholder domains such as <code>nebari.example.com</code></li>
+<li>placeholder Airflow image repositories such as <code>ghcr.io/your-org/...</code></li>
+<li>missing Airflow or Marquez image digests</li>
+<li>runtime Airflow pip installs</li>
+<li>Airflow chart-managed PostgreSQL or Redis</li>
+<li>missing Airflow Fernet/API/JWT/database/broker secret names</li>
+<li>Marquez in-cluster PostgreSQL</li>
+<li>missing Marquez external database secret</li>
+<li>Marquez startup migrations</li>
+<li>disabled NetworkPolicies or broad same-namespace ingress</li>
+</ul>
+<p>The production profile enables NetworkPolicies with
+<code>networkPolicy.allowedNamespaces=["envoy-gateway-system", "nebari-system"]</code>.
+Adjust that list if your Nebari gateway or Launchpad health checker runs in a
+different namespace.</p>
+<p>Production backups are intentionally not implemented by this chart. Airflow
+metadata, Marquez lineage metadata, result backend state, and durable secrets
+live outside the release in production and should be protected by the managed
+database and secret-management systems that own them. The local backup helper is
+only for demo profiles that use chart-managed PostgreSQL.</p>
+<h2 id="argocd-gitops">ArgoCD / GitOps<a class="headerlink" href="#argocd-gitops" title="Permanent link">&para;</a></h2>
+<p>Use <code>examples/argocd/application.yaml</code> as the starting point. For deterministic
+rendering, layer <code>values-gitops.yaml</code> or <code>values-production.yaml</code> and create the
+referenced secrets out-of-band with External Secrets, Sealed Secrets, SOPS, or
+your cluster secret manager.</p>
+<p>The ArgoCD example:</p>
+<ul>
+<li>fixes <code>releaseName</code> to <code>data-eng</code></li>
+<li>labels the namespace with <code>nebari.dev/managed=true</code></li>
+<li>enables <code>ServerSideApply=true</code></li>
+</ul>
+<p>Edit <code>repoURL</code>, <code>global.nebari.baseDomain</code>, DAG GitSync values, and secret names
+before applying:</p>
+<pre><code class="language-bash">kubectl apply -f examples/argocd/application.yaml
+</code></pre>
+<p>Common GitOps/production secrets:</p>
+<ul>
+<li><code>data-eng-airflow-fernet-key</code></li>
+<li><code>data-eng-airflow-api-secret-key</code></li>
+<li><code>data-eng-airflow-jwt-secret</code></li>
+<li><code>data-eng-airflow-metadata</code></li>
+<li><code>data-eng-airflow-result-backend</code></li>
+<li><code>data-eng-airflow-broker-url</code></li>
+<li><code>data-eng-airflow-redis</code></li>
+<li><code>data-eng-marquez-db</code></li>
+</ul>
+<p>Do not rely on Helm-generated random secrets for GitOps production installs.</p>
+<p>For production GitOps, include <code>values-production.yaml</code>, override the reference
+domain/database values, and pre-create every referenced secret before syncing.</p>
+<p>For a local ArgoCD smoke test against a Nebari/NIC cluster, use:</p>
+<pre><code class="language-bash">NEBARI_BASE_DOMAIN=&lt;nebari-base-domain&gt; \
+./scripts/validate-local-argocd.sh
+</code></pre>
+<p>That helper creates a temporary ArgoCD Application, waits for <code>Synced</code> and
+<code>Healthy</code>, runs browser/OpenLineage validation, and deletes the Application
+unless <code>KEEP_ARGOCD_APP=true</code>.</p>
+              
+            </div>
+          </div><footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="Footer Navigation">
+        <a href=".." class="btn btn-neutral float-left" title="Overview"><span class="icon icon-circle-arrow-left"></span> Previous</a>
+        <a href="../operations/" class="btn btn-neutral float-right" title="Operations">Next <span class="icon icon-circle-arrow-right"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <!-- Copyright etc -->
+  </div>
+
+  Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
+</footer>
+          
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <div class="rst-versions" role="note" aria-label="Versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    
+        <span>
+          <a href="https://github.com/nebari-dev/nebari-data-engineering-pack" class="fa fa-github" style="color: #fcfcfc"> GitHub</a>
+        </span>
+    
+    
+      <span><a href=".." style="color: #fcfcfc">&laquo; Previous</a></span>
+    
+    
+      <span><a href="../operations/" style="color: #fcfcfc">Next &raquo;</a></span>
+    
+  </span>
+</div>
+    <script src="../js/jquery-3.6.0.min.js"></script>
+    <script>var base_url = "..";</script>
+    <script src="../js/theme_extra.js"></script>
+    <script src="../js/theme.js"></script>
+      <script src="../search/main.js"></script>
+    <script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+
+</body>
+</html>
