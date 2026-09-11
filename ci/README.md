@@ -9,6 +9,7 @@ The NebariApp integration workflow follows the kind, MetalLB, gateway,
 cert-manager, and Keycloak setup in [software-pack-template](https://github.com/nebari-dev/software-pack-template/blob/4e50cd03439bceb0574c1cde7adf6bda8341ed66/.github/workflows/test-integration.yaml).
 It pins operator v0.1.0-alpha.19, including its development setup scripts.
 Update both operator references together when changing the compatibility target.
+The operator uses the development CA issuer to exercise per-app TLS certificates.
 
 It renders the pack with the Nebari and CI smoke profiles, re-enables NebariApp,
 and applies the chart's Services and all three NebariApps. Each app must reach

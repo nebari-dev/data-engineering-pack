@@ -73,6 +73,10 @@ jobs:
         run: |
           kubectl apply -f "https://github.com/nebari-dev/nebari-operator/releases/download/${OPERATOR_REF}/install.yaml"
           kubectl wait --for=condition=Established crd/nebariapps.reconcilers.nebari.dev --timeout=120s
+          # The release manifest leaves per-app TLS disabled. Use the test CA
+          # created by the development services so TLSReady is exercised too.
+          kubectl set env -n nebari-operator-system deployment/nebari-operator-controller-manager \
+            TLS_CLUSTER_ISSUER_NAME=nebari-ca-issuer
           kubectl rollout status -n nebari-operator-system deployment/nebari-operator-controller-manager --timeout=120s
 
       - name: Build chart dependencies
