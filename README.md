@@ -3,6 +3,9 @@
 A Nebari software pack for standing up a data-engineering workspace with
 orchestration, lineage, metadata, and Nebari-native access patterns.
 
+> **Experimental** — for contributor development. Installation and behavior are
+> not yet guaranteed. See the [maturity levels](https://github.com/nebari-dev/software-pack-template/blob/main/docs/release-readiness-checklist.md#maturity-levels).
+
 The pack is organized around data-engineering concerns rather than a fixed
 toolset. It is intentionally modular: operators can enable or disable individual
 components, and integrations should use open standards such as OpenLineage so
@@ -56,6 +59,27 @@ under `nebariapp.<component>.hostname`.
 
 ## Quick Start
 
+### Prerequisites
+
+- A Nebari/NIC cluster with the Nebari operator, gateway, cert-manager, and
+  Keycloak configured. The [integration workflow](.github/workflows/test-integration.yaml)
+  records the operator compatibility target.
+- DNS for the Airflow, Marquez UI, and Marquez API hostnames pointing to the
+  gateway, with the operator configured to issue TLS certificates for them.
+- A default StorageClass for persistent volumes and capacity for Airflow,
+  Marquez, and their databases. Use [the resource settings](values-hardened.yaml)
+  as a starting point and size workers for your DAGs.
+- A checkout of this repository, Helm, and `kubectl` access to create resources
+  in the target namespace.
+- A Marquez database password and a Keycloak user for validating access.
+  Review [Airflow role mapping](docs/airflow.md) before granting users access:
+  the demo profile assigns the Airflow Admin role by default.
+
+### Install
+
+This starts the Nebari demo profile with DAG GitSync and connection bootstrap
+disabled, so it does not require the demo repository or its secrets.
+
 ```bash
 helm repo add apache-airflow https://airflow.apache.org
 helm repo add bitnami https://charts.bitnami.com/bitnami
@@ -69,13 +93,32 @@ helm upgrade --install data-eng . \
   --namespace data-engineering \
   -f values-nebari.yaml \
   --set global.nebari.baseDomain=<nebari-base-domain> \
+  --set airflow.dags.gitSync.enabled=false \
+  --set airflow.connections.enabled=false \
   --set marquez.postgresql.auth.password=<marquez-password>
 ```
 
-For private DAG repositories, create the GitSync credentials secret referenced
-by `airflow.dags.gitSync.credentialsSecret`. Private GitHub organizations that
+To load your DAGs, configure and enable `airflow.dags.gitSync` with your repository,
+revision, and DAG directory. For private repositories, create the GitSync
+credentials secret referenced by `airflow.dags.gitSync.credentialsSecret`.
+Private GitHub organizations that
 disable deploy keys should use HTTPS credentials from a fine-scoped token or a
 GitHub App installation token.
+
+For ArgoCD deployment, use the [Application example](examples/argocd/README.md).
+
+## Known Limitations
+
+- The demo profile stores state in the cluster and is not a production setup.
+  Production profiles require external databases, durable secrets, and backup
+  procedures; see [deployment profiles](docs/deployment.md).
+- Minimum cluster sizing has not been established. Resource needs depend on
+  DAG concurrency, task memory, and metadata volume.
+- Operator CI covers resource reconciliation. Browser login and group-based
+  access must still be verified in the target environment using the
+  [end-to-end validation procedure](docs/operations.md#local-e2e-validation).
+- Airflow and Marquez are the current tool integrations. Adding another tool
+  requires integration work around the shared platform and metadata contracts.
 
 ## Profiles
 
@@ -93,7 +136,7 @@ GitHub App installation token.
 
 ## Documentation
 
-Published docs: <https://nebari-dev.github.io/nebari-data-engineering-pack/docs/>
+[Pack documentation](https://nebari-dev.github.io/data-engineering-pack/docs/)
 
 - [Deployment profiles](docs/deployment.md)
 - [Airflow configuration](docs/airflow.md)

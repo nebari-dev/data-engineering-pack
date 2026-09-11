@@ -52,7 +52,7 @@ deprecated: false
 
 # Required (non-null) ONLY when level: ga. GitHub username of the product
 # owner. May be null for any other level.
-product_owner: null
+product_owner: ns-mkusper
 
 # ----------------------------------------------------------------------------
 # Optional fields - omit any you do not need
@@ -91,6 +91,6 @@ scope:
 links:
   # Extended documentation (NOT the README - that is auto-linked from the
   # pack name column).
-  docs: https://nebari-dev.github.io/nebari-data-engineering-pack/docs/
+  docs: https://nebari-dev.github.io/data-engineering-pack/docs/
   # Recorded or live demo URL.
   # demo: https://example.com/demos/my-pack

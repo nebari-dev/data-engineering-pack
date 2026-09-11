@@ -100,8 +100,11 @@ The ArgoCD example:
 - labels the namespace with `nebari.dev/managed=true`
 - enables `ServerSideApply=true`
 
-Edit `repoURL`, `global.nebari.baseDomain`, DAG GitSync values, and secret names
-before applying:
+The example uses the pack's Helm repository pinned to a chart release. Set
+`global.nebari.baseDomain` and provision the referenced database Secret before
+applying. DAG GitSync and connection bootstrap are disabled by default; configure
+them with your own repository and secrets when needed. See the
+[ArgoCD example instructions](https://github.com/nebari-dev/data-engineering-pack/blob/main/examples/argocd/README.md).
 
 ```bash
 kubectl apply -f examples/argocd/application.yaml

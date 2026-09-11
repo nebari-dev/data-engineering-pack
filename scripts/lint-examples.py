@@ -50,9 +50,16 @@ def main():
             if app["apiVersion"] != "argoproj.io/v1alpha1" or app["kind"] != "Application":
                 raise AssertionError(f"Expected an ArgoCD Application in {path}")
             source = app["spec"]["source"]
-            chart = (ROOT / source["path"]).resolve()
-            if chart != ROOT:
-                raise AssertionError(f"Example {path} must deploy this pack")
+            chart = ROOT
+            chart_metadata = yaml.safe_load((chart / "Chart.yaml").read_text())
+            if source["chart"] != chart_metadata["name"]:
+                raise AssertionError(f"Example {path} must deploy this pack's chart")
+            if source["targetRevision"] != chart_metadata["version"]:
+                raise AssertionError(f"Update the chart revision in {path} to match Chart.yaml")
+            if source["repoURL"] != "https://nebari-dev.github.io/data-engineering-pack":
+                raise AssertionError(f"Example {path} must use the pack's Helm repository")
+            # Render this checkout with the example's inputs so PR changes are
+            # validated before publishing the matching chart release.
             helm = source["helm"]
             args = ["helm", "template", helm["releaseName"], str(chart),
                     "--namespace", app["spec"]["destination"]["namespace"]]
@@ -65,8 +72,6 @@ def main():
                 for parameter in helm.get("parameters", []):
                     flag = "--set-string" if parameter.get("forceString") else "--set"
                     args.extend([flag, f"{parameter['name']}={parameter['value']}"])
-                # Supply only the demo database credential omitted from the example.
-                args.extend(["--set", "marquez.postgresql.auth.password=ci-example-password"])
                 rendered = Path(tmp) / "rendered.yaml"
                 with rendered.open("w") as output:
                     subprocess.run(args, cwd=ROOT, stdout=output, check=True)
