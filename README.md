@@ -153,6 +153,11 @@ For ArgoCD deployment, use the [Application example](examples/argocd/README.md).
 - [Operations](docs/operations.md)
 - [Troubleshooting](docs/troubleshooting.md)
 
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, local checks,
+cluster validation, and pull request guidance.
+
 ## Repository Layout
 
 - `templates/` - chart-owned Kubernetes resources and helpers

@@ -1,5 +1,9 @@
 # CI coverage
 
+The lint workflow also runs the smoke-script regression tests on Linux and
+macOS. These use mocked Kubernetes and HTTP calls to check UUID generation and
+explicit run-ID overrides without a cluster or host UUID utilities.
+
 The lint workflow imports every DAG under `examples/airflow-dags` using Airflow
 and its matching Python constraints. It validates the ArgoCD examples against the
 Application schema, renders their referenced values and inline Helm configuration,

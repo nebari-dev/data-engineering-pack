@@ -2,6 +2,7 @@
 .github/
 .worktrees/
 ci/
+tests/
 scripts/lint-*.py
 scripts/*-ci-*
 scripts/build-chart-dependencies.sh
