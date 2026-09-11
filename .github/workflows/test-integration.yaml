@@ -1,0 +1,99 @@
+name: Integration Test (NebariApp)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  nebariapp-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CLUSTER_NAME: pack-integration
+      OPERATOR_REF: v0.1.0-alpha.19
+    steps:
+      - name: Checkout
+        # actions/checkout v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+
+      - name: Checkout operator development services
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: nebari-dev/nebari-operator
+          # v0.1.0-alpha.19, matching OPERATOR_REF and software-pack-template
+          ref: 9fa505ab0d35361b8ce856532e21532fd0d93373
+          path: nebari-operator
+
+      - name: Create kind cluster
+        # helm/kind-action v1
+        uses: helm/kind-action@0b5c88445f37b7e12a2ce1ecca7805b9046a74db
+        with:
+          cluster_name: pack-integration
+
+      - name: Set up Helm
+        # azure/setup-helm v5
+        uses: azure/setup-helm@59b1c81c6280f5abebb1fb1bc585696daa7dfb42
+        with:
+          version: v3.18.6
+
+      - name: Install MetalLB
+        run: |
+          kubectl apply -f https://raw.githubusercontent.com/metallb/metallb/v0.14.8/config/manifests/metallb-native.yaml
+          kubectl wait -n metallb-system --for=condition=available deployment/controller --timeout=120s
+          kubectl rollout status -n metallb-system daemonset/speaker --timeout=120s
+          python - <<'PY'
+          import ipaddress
+          import json
+          import subprocess
+          network = json.loads(subprocess.check_output(['docker', 'network', 'inspect', 'kind']))[0]
+          subnet = next(ipaddress.ip_network(item['Subnet']) for item in network['IPAM']['Config']
+                        if ipaddress.ip_network(item['Subnet']).version == 4)
+          pool = {'apiVersion': 'metallb.io/v1beta1', 'kind': 'IPAddressPool',
+                  'metadata': {'name': 'kind-pool', 'namespace': 'metallb-system'},
+                  'spec': {'addresses': [f'{subnet[-56]}-{subnet[-6]}']}}
+          advertisement = {'apiVersion': 'metallb.io/v1beta1', 'kind': 'L2Advertisement',
+                           'metadata': {'name': 'kind-l2', 'namespace': 'metallb-system'},
+                           'spec': {'ipAddressPools': ['kind-pool']}}
+          subprocess.run(['kubectl', 'apply', '-f', '-'], check=True, text=True,
+                         input=json.dumps({'apiVersion': 'v1', 'kind': 'List', 'items': [pool, advertisement]}))
+          PY
+
+      - name: Install gateway, TLS, and Keycloak services
+        run: |
+          nebari-operator/dev/scripts/services/install.sh
+          nebari-operator/dev/scripts/services/keycloak/setup.sh
+
+      - name: Install operator
+        run: |
+          kubectl apply -f "https://github.com/nebari-dev/nebari-operator/releases/download/${OPERATOR_REF}/install.yaml"
+          kubectl wait --for=condition=Established crd/nebariapps.reconcilers.nebari.dev --timeout=120s
+          kubectl rollout status -n nebari-operator-system deployment/nebari-operator-controller-manager --timeout=120s
+
+      - name: Build chart dependencies
+        run: |
+          helm repo add apache-airflow https://airflow.apache.org
+          helm repo add bitnami https://charts.bitnami.com/bitnami
+          helm dependency build charts/marquez
+          helm dependency build .
+          python -m pip install PyYAML==6.0.2
+
+      - name: Assert pack NebariApp readiness
+        run: python scripts/validate-ci-nebariapp.py
+
+      - name: Show failure diagnostics
+        if: failure()
+        run: |
+          kubectl get pods -A -o wide || true
+          kubectl get nebariapp,httproute,securitypolicy,certificate -A -o yaml || true
+          kubectl get events -A --sort-by=.lastTimestamp || true
+          kubectl logs -n nebari-operator-system deployment/nebari-operator-controller-manager --tail=200 || true
+
+      - name: Delete kind cluster
+        if: always()
+        run: kind delete cluster --name "$CLUSTER_NAME"
