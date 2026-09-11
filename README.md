@@ -3,26 +3,28 @@
 A Nebari software pack for standing up a data-engineering workspace with
 orchestration, lineage, metadata, and Nebari-native access patterns.
 
-The pack is intentionally modular. Operators can enable or disable individual
-data-engineering tools while keeping shared platform concepts consistent:
-NebariApp routing, Keycloak-backed access, GitOps-friendly configuration,
-OpenLineage metadata emission, and production profiles that move state into
-managed databases and Kubernetes Secrets.
+The pack is organized around data-engineering concerns rather than a fixed
+toolset. It is intentionally modular: operators can enable or disable individual
+components, and integrations should use open standards such as OpenLineage so
+tools serving the same concern can be interchanged as the pack evolves. Airflow
+is the current orchestration engine; the pack is intended to support other
+orchestrators too.
 
-## What It Adds
+## Contents
 
-- **Apache Airflow** for workflow orchestration, DAG scheduling, task execution,
-  and a browser UI for operators and data teams.
-- **Marquez** for OpenLineage-compatible metadata storage and lineage
-  exploration.
-- **OpenLineage defaults** so pipeline tools can emit a common lineage contract
-  across jobs, runs, datasets, and dependencies.
-- **NebariApp integration** so service UIs appear in Nebari and are exposed
-  through Nebari gateway routing, TLS, health checks, and Keycloak auth.
-- **Deployment profiles** for demo, hardened, GitOps, and production-oriented
-  installs.
+The current components cover these concerns:
 
-## High-Level Model
+- **Orchestration:** Apache Airflow for workflow scheduling, task execution,
+  and an operator UI.
+- **Lineage and metadata:** Marquez for metadata storage and lineage
+  exploration, with OpenLineage defaults for events describing jobs, runs,
+  datasets, and dependencies.
+- **Platform access:** NebariApp integration for service discovery, gateway
+  routing, TLS, health checks, and Keycloak-backed authentication.
+- **Deployment and operations:** demo, hardened, GitOps, and production-oriented
+  profiles, including support for managed databases and Kubernetes Secrets.
+
+## Component Configuration
 
 Components are controlled independently:
 
