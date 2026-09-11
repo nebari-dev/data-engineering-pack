@@ -91,8 +91,9 @@ marquez:
   postgresql:
     auth:
       username: marquez
-      # Required for in-cluster Postgres mode.
+      # Supply a password or an existing Secret containing password and postgres-password.
       password: ""
+      existingSecret: ""
       database: marquez
     resources: {}
     primary:

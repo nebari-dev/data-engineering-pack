@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from pendulum import datetime
 
-from airflow import DAG
-from airflow.operators.bash import BashOperator
+from airflow.sdk import DAG
+from airflow.providers.standard.operators.bash import BashOperator
 
 
 with DAG(

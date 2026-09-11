@@ -8,7 +8,8 @@ This folder contains a GitOps example for deploying `nebari-data-engineering-pac
 
 ## Usage
 
-1. Allow the pack's Helm repository in your ArgoCD project's source repositories.
+1. Register the pack's Git repository with ArgoCD and allow it in your project's
+   source repositories. Supply repository credentials when required.
 2. Set `global.nebari.baseDomain` in the inline `spec.source.helm.values` block.
 3. Create the `data-engineering` namespace and provision a Secret named
    `data-eng-marquez-postgresql` there, using your secret manager. It must contain
@@ -22,8 +23,8 @@ kubectl apply -f examples/argocd/application.yaml
 
 ## Notes
 
-- The app uses the pack's Helm repository, pins the chart release in
-  `targetRevision`, and applies the packaged `values-nebari.yaml` profile.
+- The app tracks `main` in the pack's Git repository and renders the chart root
+  with `values-nebari.yaml`. Set `targetRevision` to a release commit to pin it.
 - DAG GitSync and connection bootstrap are disabled to avoid requiring the
   demo repository and its secrets. Enable them with your own repository
   settings and connection Secret when needed.

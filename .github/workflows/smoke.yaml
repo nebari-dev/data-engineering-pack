@@ -28,10 +28,17 @@ on:
       - scripts/**
       - .github/workflows/smoke.yaml
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   k3d-smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 25
 
     steps:
       - name: Checkout
@@ -50,8 +57,21 @@ jobs:
           export TAG=v5.8.3
           curl -fsSL "https://raw.githubusercontent.com/k3d-io/k3d/${TAG}/install.sh" | bash
 
+      - name: Reserve disk space for the cluster
+        run: |
+          df -h /
+          # These preinstalled SDKs are unused by this job on the disposable runner.
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          df -h /
+          available=$(df --output=avail -B1 /var/lib/docker | tail -1)
+          if (( available < 15 * 1024 * 1024 * 1024 )); then
+            echo "Need at least 15 GiB free before starting the smoke cluster" >&2
+            exit 1
+          fi
+
       - name: Create k3d cluster
-        run: k3d cluster create nebari-data-eng-smoke --agents 1 --wait --timeout 120s
+        # One node avoids storing the same large runtime images in two containerd stores.
+        run: k3d cluster create nebari-data-eng-smoke --agents 0 --wait --timeout 120s
 
       - name: Run chart smoke validation
         run: scripts/validate-ci-smoke.sh
@@ -59,6 +79,9 @@ jobs:
       - name: Show cluster diagnostics
         if: failure()
         run: |
+          df -h /
+          docker system df
+          kubectl describe nodes || true
           kubectl get pods -A -o wide || true
           kubectl -n data-engineering-smoke get events --sort-by=.lastTimestamp || true
           kubectl -n data-engineering-smoke logs -l tier=airflow --tail=120 || true

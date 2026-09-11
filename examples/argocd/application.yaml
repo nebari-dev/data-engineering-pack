@@ -18,9 +18,9 @@ spec:
       jsonPointers:
         - /spec/volumeClaimTemplates/0/status
   source:
-    repoURL: https://nebari-dev.github.io/data-engineering-pack
-    chart: nebari-data-engineering-pack
-    targetRevision: 0.1.0-alpha.1
+    repoURL: https://github.com/nebari-dev/data-engineering-pack.git
+    targetRevision: main
+    path: .
     helm:
       releaseName: data-eng
       valueFiles:

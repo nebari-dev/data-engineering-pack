@@ -1,8 +1,10 @@
 .git/
 .github/
-# Operator checkout used by the integration workflow.
-nebari-operator/
 .worktrees/
+ci/
+scripts/lint-*.py
+scripts/*-ci-*
+scripts/build-chart-dependencies.sh
 .venv/
 venv/
 node_modules/

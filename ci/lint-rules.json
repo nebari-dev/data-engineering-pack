@@ -14,6 +14,7 @@
     {"name": "data-eng-production", "args": ["-f", "values-production.yaml"]},
     {"name": "data-eng-reference-production", "args": ["-f", "values-reference-production.yaml"]},
     {"name": "data-eng-ci-smoke", "args": ["-f", "values-ci-smoke.yaml"]},
+    {"name": "data-eng-ci-integration", "args": ["-f", "values-nebari.yaml", "-f", "values-ci-smoke.yaml", "-f", "values-ci-integration.yaml"]},
     {
       "name": "data-eng-gitsync",
       "args": ["-f", "values-nebari.yaml", "--set", "airflow.dags.gitSync.enabled=true", "--set", "airflow.dags.gitSync.repo=https://github.com/example/dags.git"],

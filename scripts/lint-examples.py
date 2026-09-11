@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Import the example DAGs and validate ArgoCD manifests and Helm inputs."""
 
+import importlib.metadata
 import subprocess
 import tempfile
 import urllib.request
+import warnings
 from pathlib import Path
 
 import jsonschema
@@ -17,12 +19,51 @@ APPLICATION_CRD = (
 )
 
 
+def validate_airflow_versions():
+    version = yaml.safe_load((ROOT / "values.yaml").read_text())["airflow"]["defaultAirflowTag"]
+    for path in sorted(ROOT.glob("values*.yaml")):
+        airflow = yaml.safe_load(path.read_text()).get("airflow", {})
+        pins = {key: airflow[key] for key in ("defaultAirflowTag", "airflowVersion") if key in airflow}
+        image = airflow.get("images", {}).get("airflow", {})
+        if "tag" in image:
+            pins["images.airflow.tag"] = image["tag"]
+        for key, value in pins.items():
+            if value != version:
+                raise AssertionError(f"{path.name}: airflow.{key}={value!r} differs from values.yaml ({version})")
+    installed = importlib.metadata.version("apache-airflow")
+    if installed != version:
+        raise AssertionError(f"Example lint uses Airflow {installed}; values.yaml requires {version}")
+
+
+def validate_integration_values():
+    metadata = yaml.safe_load((ROOT / "nebari-integration.yaml").read_text())
+    password = next(item for item in metadata["required_values"]
+                    if item["path"] == "marquez.postgresql.auth.password")
+    expected = {"marquez.enabled": True, "marquez.postgresql.enabled": True,
+                "marquez.postgresql.auth.existingSecret": ""}
+    if password.get("required_when") != expected:
+        raise AssertionError("nebari-integration.yaml must make the database password conditional on existingSecret")
+    if not any(item["path"] == "marquez.postgresql.auth.existingSecret"
+               for item in metadata.get("optional_values", [])):
+        raise AssertionError("nebari-integration.yaml must document the existingSecret alternative")
+    for name in ("values.yaml", "values-nebari.yaml"):
+        auth = yaml.safe_load((ROOT / name).read_text())["marquez"]["postgresql"]["auth"]
+        if auth.get("existingSecret") != "":
+            raise AssertionError(f"{name} must expose an empty existingSecret default")
+
+
 def main():
+    validate_airflow_versions()
+    validate_integration_values()
+    subprocess.run(["bash", str(ROOT / "scripts/build-chart-dependencies.sh")], check=True)
     dag_dir = ROOT / "examples/airflow-dags"
     dag_files = list(dag_dir.rglob("*.py"))
     if not dag_files:
         raise AssertionError("No example DAG files found")
-    bag = DagBag(dag_folder=str(dag_dir), include_examples=False, safe_mode=False)
+    with warnings.catch_warnings():
+        # Airflow also emits deprecated operator aliases as UserWarning.
+        warnings.filterwarnings("error", message=".*deprecated.*", category=UserWarning)
+        bag = DagBag(dag_folder=str(dag_dir), include_examples=False, safe_mode=False)
     if bag.import_errors:
         raise AssertionError(f"Example DAG import errors: {bag.import_errors}")
     loaded_files = {Path(dag.fileloc).resolve() for dag in bag.dags.values()}
@@ -46,20 +87,18 @@ def main():
         raise AssertionError("No ArgoCD example manifests found")
     for path in manifests:
         for app in yaml.safe_load_all(path.read_text()):
-            jsonschema.validate(app, schema)
-            if app["apiVersion"] != "argoproj.io/v1alpha1" or app["kind"] != "Application":
+            if not isinstance(app, dict) or app.get("apiVersion") != "argoproj.io/v1alpha1" or app.get("kind") != "Application":
                 raise AssertionError(f"Expected an ArgoCD Application in {path}")
+            jsonschema.validate(app, schema)
+            if "sources" in app["spec"] or not isinstance(app["spec"].get("source"), dict):
+                raise AssertionError(f"Expected a single-source ArgoCD Application in {path}")
             source = app["spec"]["source"]
             chart = ROOT
-            chart_metadata = yaml.safe_load((chart / "Chart.yaml").read_text())
-            if source["chart"] != chart_metadata["name"]:
-                raise AssertionError(f"Example {path} must deploy this pack's chart")
-            if source["targetRevision"] != chart_metadata["version"]:
-                raise AssertionError(f"Update the chart revision in {path} to match Chart.yaml")
-            if source["repoURL"] != "https://nebari-dev.github.io/data-engineering-pack":
-                raise AssertionError(f"Example {path} must use the pack's Helm repository")
-            # Render this checkout with the example's inputs so PR changes are
-            # validated before publishing the matching chart release.
+            if source.get("repoURL") != "https://github.com/nebari-dev/data-engineering-pack.git" or source.get("path") != "." or "chart" in source:
+                raise AssertionError(f"Example {path} must use the pack's Git chart source")
+            if not source.get("targetRevision"):
+                raise AssertionError(f"Example {path} must select a Git revision")
+            # Render the checkout under review with the example's inputs.
             helm = source["helm"]
             args = ["helm", "template", helm["releaseName"], str(chart),
                     "--namespace", app["spec"]["destination"]["namespace"]]

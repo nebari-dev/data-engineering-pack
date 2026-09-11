@@ -12,12 +12,16 @@ helm upgrade --install data-eng . \
   --namespace data-engineering \
   -f values-nebari.yaml \
   --set global.nebari.baseDomain=<nebari-base-domain> \
+  --set airflow.dags.gitSync.enabled=false \
+  --set airflow.connections.enabled=false \
   --set marquez.postgresql.auth.password=<marquez-password>
 ```
 
-This profile enables DAG GitSync for a demo DAG repository, configures
-Nebari-native Airflow SSO, and uses in-cluster Marquez PostgreSQL by default.
-Override the DAG repository and credentials for your environment.
+This command configures Nebari-native Airflow SSO and in-cluster Marquez
+PostgreSQL. It disables the profile's demo DAG GitSync and connection bootstrap;
+enable them with your own repository and secrets when needed. For PostgreSQL,
+`marquez.postgresql.auth.existingSecret` can replace the inline password. The
+Secret must contain `password` and `postgres-password`.
 
 ## Hardened Baseline
 
@@ -30,6 +34,8 @@ helm upgrade --install data-eng . \
   -f values-nebari.yaml \
   -f values-hardened.yaml \
   --set global.nebari.baseDomain=<nebari-base-domain> \
+  --set airflow.dags.gitSync.enabled=false \
+  --set airflow.connections.enabled=false \
   --set marquez.postgresql.auth.password=<marquez-password>
 ```
 
@@ -100,7 +106,7 @@ The ArgoCD example:
 - labels the namespace with `nebari.dev/managed=true`
 - enables `ServerSideApply=true`
 
-The example uses the pack's Helm repository pinned to a chart release. Set
+The example renders the chart from the pack's Git repository. Set
 `global.nebari.baseDomain` and provision the referenced database Secret before
 applying. DAG GitSync and connection bootstrap are disabled by default; configure
 them with your own repository and secrets when needed. See the

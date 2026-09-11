@@ -13,13 +13,13 @@ def run(*args, **kwargs):
 
 
 def main():
+    run("bash", "scripts/build-chart-dependencies.sh")
     run("kubectl", "create", "namespace", NAMESPACE)
     run("kubectl", "label", "namespace", NAMESPACE, "nebari.dev/managed=true")
     rendered = run(
         "helm", "template", RELEASE, ".", "--namespace", NAMESPACE,
         "-f", "values-nebari.yaml", "-f", "values-ci-smoke.yaml",
-        "--set", "nebariapp.enabled=true",
-        "--set", "global.nebari.baseDomain=nebari.local",
+        "-f", "values-ci-integration.yaml",
         capture_output=True,
     )
     resources = [doc for doc in yaml.safe_load_all(rendered.stdout) if doc]

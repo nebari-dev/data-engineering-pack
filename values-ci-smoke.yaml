@@ -1,9 +1,10 @@
 # CI smoke-test profile.
 #
-# This profile is intentionally not a production profile. It disables NebariApp
-# because CI does not install Nebari/NIC, keeps in-cluster demo databases, and
+# This profile is intentionally not a production profile. The standalone smoke
+# job disables NebariApp, keeps in-cluster demo databases, and
 # uses immutable official runtime images to exercise the same image path as the
 # reference production values.
+# Operator CI layers values-ci-integration.yaml on top to enable NebariApps.
 
 global:
   nebari:
@@ -41,6 +42,13 @@ airflow:
   config:
     core:
       load_examples: "False"
+    # Keep the full executor stack while limiting idle processes on the CI runner.
+    api:
+      workers: "1"
+    celery:
+      worker_concurrency: "2"
+    dag_processor:
+      parsing_processes: "1"
 
   createUserJob:
     useHelmHooks: false

@@ -140,6 +140,7 @@ For ArgoCD deployment, use the [Application example](examples/argocd/README.md).
 - `values-reference-production.yaml` - renderable production reference without
   local test values.
 - `values-ci-smoke.yaml` - CI-only k3d smoke-test profile.
+- `values-ci-integration.yaml` - operator integration overrides for the CI profiles.
 
 ## Documentation
 
@@ -156,5 +157,6 @@ For ArgoCD deployment, use the [Application example](examples/argocd/README.md).
 
 - `templates/` - chart-owned Kubernetes resources and helpers
 - `examples/` - ArgoCD and Airflow DAG examples
-- `scripts/` - smoke-test, browser validation, and backup helpers
+- `ci/` - lint rules and CI coverage documentation
+- `scripts/` - chart and example lint, operator and workload validation, browser checks, and backup helpers
 - `values*.yaml` - install profiles and operational overlays

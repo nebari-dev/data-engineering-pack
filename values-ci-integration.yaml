@@ -1,0 +1,7 @@
+# Layer after values-nebari.yaml and values-ci-smoke.yaml for operator CI.
+global:
+  nebari:
+    baseDomain: nebari.local
+
+nebariapp:
+  enabled: true
