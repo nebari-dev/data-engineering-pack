@@ -8,7 +8,7 @@ from pathlib import Path
 
 import jsonschema
 import yaml
-from airflow.models.dagbag import DagBag
+from airflow.dag_processing.dagbag import DagBag
 
 ROOT = Path(__file__).resolve().parents[1]
 APPLICATION_CRD = (

@@ -1,5 +1,7 @@
 .git/
 .github/
+# Operator checkout used by the integration workflow.
+nebari-operator/
 .worktrees/
 .venv/
 venv/
