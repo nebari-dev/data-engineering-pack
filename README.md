@@ -10,7 +10,7 @@ tools serving the same concern can be interchanged as the pack evolves. Airflow
 is the current orchestration engine; the pack is intended to support other
 orchestrators too.
 
-## Contents
+## Components
 
 The current components cover these concerns:
 
