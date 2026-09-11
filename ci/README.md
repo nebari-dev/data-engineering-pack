@@ -34,3 +34,7 @@ The standalone smoke job uses one k3d node to avoid duplicate image storage and
 reserves runner disk space before creating it. Readiness waits share a deadline
 and stop early for node pressure, failed jobs, or exceeded deployment deadlines.
 Superseded smoke and operator runs are cancelled when a newer commit arrives.
+CI deletes the disposable cluster directly instead of waiting for a redundant Helm
+uninstall first; the script still cleans up its release when used locally. The CI
+readiness deadline is seven minutes, with a twelve-minute overall job limit for
+setup, diagnostics, and teardown.

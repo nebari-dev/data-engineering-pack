@@ -38,7 +38,7 @@ concurrency:
 jobs:
   k3d-smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 12
 
     steps:
       - name: Checkout
@@ -60,12 +60,19 @@ jobs:
       - name: Reserve disk space for the cluster
         run: |
           df -h /
-          # These preinstalled SDKs are unused by this job on the disposable runner.
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          # Stop once there is room; removing the entire Android SDK is expensive.
+          # These paths contain unused SDKs on the disposable hosted runner only.
+          for sdk in /usr/share/dotnet /opt/hostedtoolcache/CodeQL /usr/local/lib/android; do
+            available=$(df --output=avail -B1 /var/lib/docker | tail -1)
+            if (( available >= 20 * 1024 * 1024 * 1024 )); then
+              break
+            fi
+            sudo rm -rf "$sdk"
+          done
           df -h /
           available=$(df --output=avail -B1 /var/lib/docker | tail -1)
-          if (( available < 15 * 1024 * 1024 * 1024 )); then
-            echo "Need at least 15 GiB free before starting the smoke cluster" >&2
+          if (( available < 20 * 1024 * 1024 * 1024 )); then
+            echo "Need at least 20 GiB free before starting the smoke cluster" >&2
             exit 1
           fi
 
@@ -74,6 +81,11 @@ jobs:
         run: k3d cluster create nebari-data-eng-smoke --agents 0 --wait --timeout 120s
 
       - name: Run chart smoke validation
+        env:
+          # The always-run cluster deletion below owns CI cleanup. Helm uninstall
+          # otherwise waits for graceful pod termination before deleting it again.
+          CLEANUP: 'false'
+          TIMEOUT_SECONDS: '420'
         run: scripts/validate-ci-smoke.sh
 
       - name: Show cluster diagnostics
