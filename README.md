@@ -1,4 +1,4 @@
-# nebari-data-engineering-pack
+# data-engineering-pack
 
 > **Experimental** — for contributor development. Installation and behavior are
 > not yet guaranteed. See the [maturity levels](https://github.com/nebari-dev/software-pack-template/blob/main/docs/release-readiness-checklist.md#maturity-levels).
