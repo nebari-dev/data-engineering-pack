@@ -1,10 +1,10 @@
 # nebari-data-engineering-pack
 
-A Nebari software pack for standing up a data-engineering workspace with
-orchestration, lineage, metadata, and Nebari-native access patterns.
-
 > **Experimental** — for contributor development. Installation and behavior are
 > not yet guaranteed. See the [maturity levels](https://github.com/nebari-dev/software-pack-template/blob/main/docs/release-readiness-checklist.md#maturity-levels).
+
+A Nebari software pack for standing up a data-engineering workspace with
+orchestration, lineage, metadata, and Nebari-native access patterns.
 
 The pack is organized around data-engineering concerns rather than a fixed
 toolset. It is intentionally modular: operators can enable or disable individual
