@@ -15,17 +15,24 @@ orchestrators too.
 
 ## Components
 
-The current components cover these concerns:
+### Orchestration
 
-- **Orchestration:** Apache Airflow for workflow scheduling, task execution,
-  and an operator UI.
-- **Lineage and metadata:** Marquez for metadata storage and lineage
-  exploration, with OpenLineage defaults for events describing jobs, runs,
-  datasets, and dependencies.
-- **Platform access:** NebariApp integration for service discovery, gateway
-  routing, TLS, health checks, and Keycloak-backed authentication.
-- **Deployment and operations:** demo, hardened, GitOps, and production-oriented
-  profiles, including support for managed databases and Kubernetes Secrets.
+Apache Airflow for workflow scheduling, task execution, and an operator UI.
+
+### Lineage and metadata
+
+Marquez for metadata storage and lineage exploration, with OpenLineage defaults
+for events describing jobs, runs, datasets, and dependencies.
+
+### Platform access
+
+NebariApp integration for service discovery, gateway routing, TLS, health checks,
+and Keycloak-backed authentication.
+
+### Deployment and operations
+
+Demo, hardened, GitOps, and production-oriented profiles, including support for
+managed databases and Kubernetes Secrets.
 
 ## Component Configuration
 
