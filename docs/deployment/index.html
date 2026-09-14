@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8" />
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><link rel="canonical" href="https://nebari-dev.github.io/nebari-data-engineering-pack/docs/deployment/" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><link rel="canonical" href="https://nebari-dev.github.io/data-engineering-pack/docs/deployment/" />
       <link rel="shortcut icon" href="../img/favicon.ico" />
     <title>Deployment - Nebari Data Engineering Pack</title>
     <link rel="stylesheet" href="../css/theme.css" />
@@ -14,7 +14,7 @@
         // Current page data
         var mkdocs_page_name = "Deployment";
         var mkdocs_page_input_path = "deployment.md";
-        var mkdocs_page_url = "/nebari-data-engineering-pack/docs/deployment/";
+        var mkdocs_page_url = "/data-engineering-pack/docs/deployment/";
       </script>
     
     <!--[if lt IE 9]>
@@ -93,7 +93,7 @@
     <li><a href=".." class="icon icon-home" aria-label="Docs"></a></li>
       <li class="breadcrumb-item active">Deployment</li>
     <li class="wy-breadcrumbs-aside">
-          <a href="https://github.com/nebari-dev/nebari-data-engineering-pack/edit/main/docs/deployment.md" class="icon icon-github"> Edit on GitHub</a>
+          <a href="https://github.com/nebari-dev/data-engineering-pack/edit/main/docs/deployment.md" class="icon icon-github"> Edit on GitHub</a>
     </li>
   </ul>
   <hr/>
@@ -110,11 +110,15 @@ core install workflow.</p>
   --namespace data-engineering \
   -f values-nebari.yaml \
   --set global.nebari.baseDomain=&lt;nebari-base-domain&gt; \
+  --set airflow.dags.gitSync.enabled=false \
+  --set airflow.connections.enabled=false \
   --set marquez.postgresql.auth.password=&lt;marquez-password&gt;
 </code></pre>
-<p>This profile enables DAG GitSync for a demo DAG repository, configures
-Nebari-native Airflow SSO, and uses in-cluster Marquez PostgreSQL by default.
-Override the DAG repository and credentials for your environment.</p>
+<p>This command configures Nebari-native Airflow SSO and in-cluster Marquez
+PostgreSQL. It disables the profile's demo DAG GitSync and connection bootstrap;
+enable them with your own repository and secrets when needed. For PostgreSQL,
+<code>marquez.postgresql.auth.existingSecret</code> can replace the inline password. The
+Secret must contain <code>password</code> and <code>postgres-password</code>.</p>
 <h2 id="hardened-baseline">Hardened Baseline<a class="headerlink" href="#hardened-baseline" title="Permanent link">&para;</a></h2>
 <p>Layer <code>values-hardened.yaml</code> for a production-oriented baseline that is still
 usable on generic Kubernetes storage:</p>
@@ -123,6 +127,8 @@ usable on generic Kubernetes storage:</p>
   -f values-nebari.yaml \
   -f values-hardened.yaml \
   --set global.nebari.baseDomain=&lt;nebari-base-domain&gt; \
+  --set airflow.dags.gitSync.enabled=false \
+  --set airflow.connections.enabled=false \
   --set marquez.postgresql.auth.password=&lt;marquez-password&gt;
 </code></pre>
 <p>This profile adds predictable resources, GitOps-friendly Airflow jobs, and
@@ -183,8 +189,11 @@ your cluster secret manager.</p>
 <li>labels the namespace with <code>nebari.dev/managed=true</code></li>
 <li>enables <code>ServerSideApply=true</code></li>
 </ul>
-<p>Edit <code>repoURL</code>, <code>global.nebari.baseDomain</code>, DAG GitSync values, and secret names
-before applying:</p>
+<p>The example renders the chart from the pack's Git repository. Set
+<code>global.nebari.baseDomain</code> and provision the referenced database Secret before
+applying. DAG GitSync and connection bootstrap are disabled by default; configure
+them with your own repository and secrets when needed. See the
+<a href="https://github.com/nebari-dev/data-engineering-pack/blob/main/examples/argocd/README.md">ArgoCD example instructions</a>.</p>
 <pre><code class="language-bash">kubectl apply -f examples/argocd/application.yaml
 </code></pre>
 <p>Common GitOps/production secrets:</p>
@@ -236,7 +245,7 @@ unless <code>KEEP_ARGOCD_APP=true</code>.</p>
   <span class="rst-current-version" data-toggle="rst-current-version">
     
         <span>
-          <a href="https://github.com/nebari-dev/nebari-data-engineering-pack" class="fa fa-github" style="color: #fcfcfc"> GitHub</a>
+          <a href="https://github.com/nebari-dev/data-engineering-pack" class="fa fa-github" style="color: #fcfcfc"> GitHub</a>
         </span>
     
     
