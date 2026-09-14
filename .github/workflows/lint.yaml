@@ -6,7 +6,25 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
+  script-tests:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      # actions/checkout v4.2.2
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      # actions/setup-python v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Check smoke script portability
+        run: python -m unittest discover -s tests -v
+
   lint:
     runs-on: ubuntu-latest
     steps:
@@ -26,6 +44,27 @@ jobs:
 
       - name: Run chart lint rules
         run: scripts/lint-chart.py
+
+      - name: Set up Python for example checks
+        # actions/setup-python v6
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+
+      - name: Install example dependencies
+        run: |
+          python -m pip install PyYAML==6.0.3
+          airflow_version=$(python -c 'import yaml; print(yaml.safe_load(open("values.yaml"))["airflow"]["defaultAirflowTag"])')
+          python_version=$(python -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')
+          # Immutable commit behind the matching Airflow constraints release.
+          python -m pip install "apache-airflow==${airflow_version}" apache-airflow-providers-standard PyYAML jsonschema \
+            --constraint "https://raw.githubusercontent.com/apache/airflow/1a719b70c12cd0ba666dfa407d7989d83ba535d2/constraints-${python_version}.txt"
+
+      - name: Validate current examples
+        env:
+          AIRFLOW_HOME: ${{ runner.temp }}/airflow-examples
+          AIRFLOW__CORE__LOAD_EXAMPLES: 'False'
+        run: python -W error::DeprecationWarning scripts/lint-examples.py
 
       - name: Package chart
         run: helm package .

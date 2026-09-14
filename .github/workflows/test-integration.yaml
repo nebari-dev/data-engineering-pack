@@ -1,0 +1,79 @@
+name: Integration Test (NebariApp)
+
+on:
+  push:
+    branches: [main]
+    paths: &integration-paths
+      - Chart.yaml
+      - Chart.lock
+      - charts/**
+      - templates/**
+      - values*.yaml
+      - values.schema.json
+      - files/**
+      - scripts/**
+      - .github/workflows/test-integration.yaml
+  pull_request:
+    branches: [main]
+    paths: *integration-paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  nebariapp-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CLUSTER_NAME: pack-integration
+      OPERATOR_REF: v0.1.0-alpha.19
+    steps:
+      - name: Checkout
+        # actions/checkout v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+
+      - name: Checkout operator development services
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: nebari-dev/nebari-operator
+          # v0.1.0-alpha.19, matching OPERATOR_REF and software-pack-template
+          ref: 9fa505ab0d35361b8ce856532e21532fd0d93373
+          path: .worktrees/nebari-operator
+
+      - name: Create kind cluster
+        # helm/kind-action v1
+        uses: helm/kind-action@0b5c88445f37b7e12a2ce1ecca7805b9046a74db
+        with:
+          cluster_name: ${{ env.CLUSTER_NAME }}
+
+      - name: Set up Helm
+        # azure/setup-helm v5
+        uses: azure/setup-helm@59b1c81c6280f5abebb1fb1bc585696daa7dfb42
+        with:
+          version: v3.18.6
+
+      - name: Install operator and platform dependencies
+        run: bash scripts/setup-ci-nebariapp.sh
+
+      - name: Install validation dependencies
+        run: python -m pip install PyYAML==6.0.3
+
+      - name: Assert pack NebariApp readiness
+        run: python scripts/validate-ci-nebariapp.py
+
+      - name: Show failure diagnostics
+        if: failure()
+        run: |
+          kubectl get pods -A -o wide || true
+          kubectl get nebariapp,httproute,securitypolicy,certificate -A -o yaml || true
+          kubectl get events -A --sort-by=.lastTimestamp || true
+          kubectl logs -n nebari-operator-system deployment/nebari-operator-controller-manager --tail=200 || true
+
+      - name: Delete kind cluster
+        if: always()
+        run: kind delete cluster --name "$CLUSTER_NAME"

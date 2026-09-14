@@ -18,7 +18,7 @@ spec:
       jsonPointers:
         - /spec/volumeClaimTemplates/0/status
   source:
-    repoURL: https://github.com/YOUR-ORG/nebari-data-engineering-pack.git
+    repoURL: https://github.com/nebari-dev/data-engineering-pack.git
     targetRevision: main
     path: .
     helm:
@@ -31,13 +31,16 @@ spec:
             baseDomain: nebari.example.com
 
         airflow:
-          defaultAirflowTag: "3.2.1"
           dags:
             gitSync:
-              enabled: true
-              repo: https://github.com/YOUR-ORG/YOUR-AIRFLOW-DAGS.git
-              branch: main
-              subPath: dags
+              enabled: false
+          connections:
+            enabled: false
+
+        marquez:
+          postgresql:
+            auth:
+              existingSecret: data-eng-marquez-postgresql
   syncPolicy:
     automated:
       prune: true

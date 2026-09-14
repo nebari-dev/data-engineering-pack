@@ -374,7 +374,9 @@ marquez:
       pullPolicy: IfNotPresent
     auth:
       username: marquez
+      # Supply a password or an existing Secret containing password and postgres-password.
       password: ""
+      existingSecret: ""
       database: marquez
     resources: {}
     primary:

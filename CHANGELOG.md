@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0-alpha.1
+
+- Add example lint and NebariApp operator readiness coverage in CI.
+- Allow an existing Secret for the in-cluster Marquez database and document its keys.
+- Reduce smoke-cluster disk usage and stop waiting when capacity or startup fails.
+- Document pack components, prerequisites, limitations, and experimental maturity.
+- Use the pack's Git source in the ArgoCD example and remove demo-only dependencies.
+
 ## 0.1.0-alpha.0
 
 Initial alpha chart for Nebari-native data engineering services.

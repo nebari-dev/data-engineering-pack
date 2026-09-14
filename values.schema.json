@@ -367,11 +367,23 @@
               "postgresql": {
                 "properties": {
                   "auth": {
-                    "required": ["password"],
+                    "anyOf": [
+                      {
+                        "required": ["password"],
+                        "properties": {
+                          "password": {"type": "string", "minLength": 1}
+                        }
+                      },
+                      {
+                        "required": ["existingSecret"],
+                        "properties": {
+                          "existingSecret": {"type": "string", "minLength": 1}
+                        }
+                      }
+                    ],
                     "properties": {
                       "password": {
-                        "type": "string",
-                        "minLength": 1
+                        "type": "string"
                       },
                       "postgresPassword": {
                         "type": "string"
@@ -541,6 +553,9 @@
               "minLength": 1
             },
             "postgresPassword": {
+              "type": "string"
+            },
+            "existingSecret": {
               "type": "string"
             }
           }

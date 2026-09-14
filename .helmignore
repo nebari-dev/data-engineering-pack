@@ -1,6 +1,11 @@
 .git/
 .github/
 .worktrees/
+ci/
+tests/
+scripts/lint-*.py
+scripts/*-ci-*
+scripts/build-chart-dependencies.sh
 .venv/
 venv/
 node_modules/

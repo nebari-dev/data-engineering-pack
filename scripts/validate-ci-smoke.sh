@@ -10,7 +10,7 @@ Useful overrides:
   RELEASE_NAME=data-eng
   VALUES_FILES="values-ci-smoke.yaml"
   HELM_EXTRA_ARGS="--set key=value ..."
-  TIMEOUT=25m
+  TIMEOUT_SECONDS=600
   CLEANUP=true
 
 The script builds chart dependencies, installs the chart with NebariApp disabled
@@ -29,7 +29,12 @@ namespace="${NAMESPACE:-data-engineering-smoke}"
 release="${RELEASE_NAME:-data-eng}"
 values_files="${VALUES_FILES:-values-ci-smoke.yaml}"
 helm_extra_args="${HELM_EXTRA_ARGS:-}"
-timeout="${TIMEOUT:-25m}"
+timeout_seconds="${TIMEOUT_SECONDS:-600}"
+if [[ ! "${timeout_seconds}" =~ ^[1-9][0-9]*$ ]]; then
+  echo "TIMEOUT_SECONDS must be a positive integer" >&2
+  exit 2
+fi
+timeout="${timeout_seconds}s"
 cleanup_enabled="${CLEANUP:-true}"
 
 require_command() {
@@ -50,6 +55,7 @@ cleanup() {
 dump_diagnostics() {
   echo "::group::CI smoke diagnostics"
   kubectl get pods -A -o wide || true
+  kubectl describe nodes || true
   kubectl -n "${namespace}" get all,pvc -o wide || true
   kubectl -n "${namespace}" get events --sort-by=.lastTimestamp || true
   kubectl -n "${namespace}" describe pods || true
@@ -75,14 +81,46 @@ wait_for_resource() {
   local name="$2"
 
   kubectl -n "${namespace}" get "${kind}/${name}" >/dev/null
-  kubectl -n "${namespace}" rollout status "${kind}/${name}" --timeout="${timeout}"
+  check_wait_health
+  until kubectl -n "${namespace}" rollout status "${kind}/${name}" --timeout=10s; do
+    check_wait_health
+    if [[ "${kind}" == deployment ]] && [[ "$(kubectl -n "${namespace}" get "${kind}/${name}" \
+      -o jsonpath='{.status.conditions[?(@.type=="Progressing")].reason}')" == ProgressDeadlineExceeded ]]; then
+      echo "Deployment ${name} exceeded its progress deadline" >&2
+      exit 1
+    fi
+  done
 }
 
 wait_for_job() {
   local name="$1"
 
   kubectl -n "${namespace}" get "job/${name}" >/dev/null
-  kubectl -n "${namespace}" wait --for=condition=complete "job/${name}" --timeout="${timeout}"
+  check_wait_health
+  until kubectl -n "${namespace}" wait --for=condition=complete "job/${name}" --timeout=10s; do
+    check_wait_health
+    if [[ "$(kubectl -n "${namespace}" get "job/${name}" \
+      -o jsonpath='{.status.conditions[?(@.type=="Failed")].status}')" == True ]]; then
+      echo "Job ${name} failed" >&2
+      exit 1
+    fi
+  done
+}
+
+check_wait_health() {
+  local pressure
+  pressure="$(kubectl get nodes -o json | jq -r '
+    .items[] | .metadata.name as $name | .status.conditions[] |
+    select((.type == "DiskPressure" or .type == "MemoryPressure" or .type == "PIDPressure") and .status == "True") |
+    "\($name): \(.type)"')"
+  if [[ -n "${pressure}" ]]; then
+    echo "Cluster cannot sustain the smoke deployment: ${pressure}" >&2
+    exit 1
+  fi
+  if (( SECONDS >= deadline )); then
+    echo "Smoke deployment did not become ready within ${timeout_seconds}s" >&2
+    exit 1
+  fi
 }
 
 check_airflow_health() {
@@ -151,13 +189,11 @@ wait_for_workloads() {
 
 require_command helm
 require_command kubectl
+require_command jq
 
 trap on_exit EXIT
 
-helm repo add apache-airflow https://airflow.apache.org >/dev/null 2>&1 || true
-helm repo add bitnami https://charts.bitnami.com/bitnami >/dev/null 2>&1 || true
-helm dependency build charts/marquez
-helm dependency build .
+bash scripts/build-chart-dependencies.sh
 
 kubectl create namespace "${namespace}" --dry-run=client -o yaml | kubectl apply -f -
 
@@ -171,6 +207,7 @@ if [[ -n "${helm_extra_args}" ]]; then
   read -r -a extra_args <<< "${helm_extra_args}"
 fi
 
+deadline=$((SECONDS + timeout_seconds))
 helm_upgrade_chart
 wait_for_airflow_jobs
 wait_for_workloads

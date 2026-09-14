@@ -4,12 +4,17 @@
     "--set", "marquez.postgresql.auth.password=test-password"
   ],
   "renderProfiles": [
+    {
+      "name": "data-eng-existing-postgres-secret",
+      "args": ["-f", "values-nebari.yaml", "--set", "global.nebari.baseDomain=nebari.example.com", "--set", "marquez.postgresql.auth.existingSecret=data-eng-marquez-postgresql"]
+    },
     {"name": "data-eng-nebari", "args": ["-f", "values-nebari.yaml"], "commonArgs": true},
     {"name": "data-eng-hardened", "args": ["-f", "values-nebari.yaml", "-f", "values-hardened.yaml"], "commonArgs": true},
     {"name": "data-eng-gitops", "args": ["-f", "values-nebari.yaml", "-f", "values-gitops.yaml"]},
     {"name": "data-eng-production", "args": ["-f", "values-production.yaml"]},
     {"name": "data-eng-reference-production", "args": ["-f", "values-reference-production.yaml"]},
     {"name": "data-eng-ci-smoke", "args": ["-f", "values-ci-smoke.yaml"]},
+    {"name": "data-eng-ci-integration", "args": ["-f", "values-nebari.yaml", "-f", "values-ci-smoke.yaml", "-f", "values-ci-integration.yaml"]},
     {
       "name": "data-eng-gitsync",
       "args": ["-f", "values-nebari.yaml", "--set", "airflow.dags.gitSync.enabled=true", "--set", "airflow.dags.gitSync.repo=https://github.com/example/dags.git"],
@@ -40,6 +45,11 @@
     }
   ],
   "productionFailures": [
+    {
+      "name": "marquez-missing-database-credentials",
+      "args": ["-f", "values-nebari.yaml", "--set", "global.nebari.baseDomain=nebari.example.com"],
+      "includeProductionValues": false
+    },
     {"name": "prod-placeholder-domain", "args": ["--set", "global.nebari.baseDomain=nebari.example.com"]},
     {"name": "prod-placeholder-image", "args": ["--set", "airflow.images.airflow.repository=ghcr.io/your-org/airflow-data-engineering"]},
     {"name": "prod-missing-airflow-digest", "args": ["--set", "airflow.images.airflow.digest=", "--set", "airflow.defaultAirflowDigest="]},

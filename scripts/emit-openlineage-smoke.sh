@@ -7,7 +7,7 @@ marquez_service="${MARQUEZ_SERVICE:-${release}-marquez}"
 job_namespace="${OPENLINEAGE_NAMESPACE:-nebari-pack-smoke}"
 job_name="${OPENLINEAGE_JOB_NAME:-nebari_pack_smoke}"
 output_name="${OPENLINEAGE_OUTPUT_NAME:-nebari_pack_smoke_output}"
-run_id="${OPENLINEAGE_RUN_ID:-$(cat /proc/sys/kernel/random/uuid)}"
+run_id="${OPENLINEAGE_RUN_ID:-}"
 event_time="${OPENLINEAGE_EVENT_TIME:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
 
 kubectl -n "${namespace}" exec -i "deploy/${release}-api-server" -c api-server -- \
@@ -16,8 +16,10 @@ import json
 import sys
 import urllib.parse
 import urllib.request
+import uuid
 
 run_id, event_time, namespace, job_name, output_name, marquez_service = sys.argv[1:]
+run_id = run_id or str(uuid.uuid4())
 base = f"http://{marquez_service}:80"
 event = {
     "eventType": "COMPLETE",

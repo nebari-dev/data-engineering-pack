@@ -2,4 +2,11 @@ required_values:
   - path: global.nebari.baseDomain
     description: Nebari base domain used to derive Airflow and Marquez hostnames.
   - path: marquez.postgresql.auth.password
-    description: Required when using the default in-cluster Marquez PostgreSQL profile.
+    description: Required for enabled in-cluster Marquez PostgreSQL when auth.existingSecret is unset.
+    required_when:
+      marquez.enabled: true
+      marquez.postgresql.enabled: true
+      marquez.postgresql.auth.existingSecret: ""
+optional_values:
+  - path: marquez.postgresql.auth.existingSecret
+    description: Alternative to auth.password for in-cluster Marquez PostgreSQL; the Secret must contain password and postgres-password.
