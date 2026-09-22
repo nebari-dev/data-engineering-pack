@@ -114,6 +114,8 @@ DECLARE
     expected_scenario text;
     first_mismatch record;
     has_mismatch boolean;
+    published_horizon date;
+    requested_delivery_month date;
 BEGIN
     IF requested_mode NOT IN ('good', 'bad') THEN
         RAISE EXCEPTION 'Mode must be good or bad';
@@ -125,6 +127,22 @@ BEGIN
         - interval '1 day'
     )::date THEN
         RAISE EXCEPTION 'Delivery date must be month end';
+    END IF;
+
+    requested_delivery_month := date_trunc('month', requested_delivery_date)::date;
+
+    SELECT max(published.reporting_month)
+      INTO published_horizon
+      FROM reliability_demo.published_sales_monthly AS published;
+
+    IF
+        published_horizon IS NOT NULL
+        AND requested_delivery_month < published_horizon
+    THEN
+        RAISE EXCEPTION
+            'Delivery month % is older than published horizon %',
+            requested_delivery_month,
+            published_horizon;
     END IF;
 
     SELECT min(orders.order_date)

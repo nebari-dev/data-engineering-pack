@@ -4,6 +4,7 @@ STORE_NAMESPACE ?= reliability-demo
 UV ?= uv
 VENV ?= .venv
 PYTHON ?= python3
+VENV_PYTHON ?= $(PYTHON)
 BEAUTYSH ?= $(VENV)/bin/beautysh
 SQLFLUFF ?= $(VENV)/bin/sqlfluff
 YAMLLINT ?= $(VENV)/bin/yamllint
@@ -17,7 +18,7 @@ export CONFIRM
 
 setup:
 	@command -v "$(UV)" >/dev/null || { printf 'Install uv to create local tool environment.\n' >&2; exit 1; }
-	@$(UV) venv "$(VENV)" --python 3.13 --allow-existing
+	@$(UV) venv "$(VENV)" --python "$(VENV_PYTHON)" --allow-existing
 	@$(UV) pip install --python "$(VENV)/bin/python" --group dev
 
 format:
