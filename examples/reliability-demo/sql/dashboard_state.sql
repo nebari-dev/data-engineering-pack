@@ -108,7 +108,8 @@ metrics AS (
     SELECT
         coalesce(round(sum(revenue), 2), 0) AS revenue,
         coalesce(sum(order_count), 0) AS orders,
-        coalesce(sum(line_count), 0) AS line_items,
+        coalesce(sum(units), 0) AS units,
+        coalesce(round(sum(revenue) / nullif(sum(order_count), 0), 2), 0) AS average_order_value,
         max(reporting_month) AS published_through
     FROM reliability_demo_dashboard.sales_monthly
 ),
@@ -117,7 +118,8 @@ state AS (
     SELECT
         metrics.revenue,
         metrics.orders,
-        metrics.line_items,
+        metrics.units,
+        metrics.average_order_value,
         metrics.published_through,
         latest.candidate_id,
         latest.delivery_date,
@@ -129,17 +131,7 @@ state AS (
         latest.candidate_revenue,
         latest.revenue_delta,
         latest.reason,
-        latest.checked_at,
-        CASE
-            WHEN latest.check_status = 'hold' THEN 'blocked'
-            WHEN latest.check_status = 'pass' THEN 'trusted'
-            ELSE 'waiting'
-        END AS data_status,
-        CASE
-            WHEN latest.check_status = 'hold' THEN 'Latest update blocked before publication'
-            WHEN latest.check_status = 'pass' THEN 'Trusted published data is current'
-            ELSE 'Waiting for delivery data'
-        END AS status_detail
+        latest.checked_at
     FROM metrics
     LEFT JOIN latest_update AS latest ON TRUE
 )
@@ -148,16 +140,11 @@ SELECT
     jsonb_build_object(
         'generatedAt', now(),
         'title', 'Revenue Performance',
-        'dataStatus', data_status,
-        'statusDetail', status_detail,
-        'filters', jsonb_build_object(
-            'region', 'All',
-            'segment', 'All'
-        ),
         'metrics', jsonb_build_object(
             'revenue', revenue,
             'orders', orders,
-            'lines', line_items,
+            'units', units,
+            'averageOrderValue', average_order_value,
             'publishedThrough', to_char(published_through, 'Mon YYYY')
         ),
         'latestUpdate', jsonb_build_object(

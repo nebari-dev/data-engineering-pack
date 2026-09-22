@@ -9,6 +9,13 @@ const currency = new Intl.NumberFormat("en-US", {
   style: "currency",
 });
 
+const detailedCurrency = new Intl.NumberFormat("en-US", {
+  currency: "USD",
+  maximumFractionDigits: 2,
+  minimumFractionDigits: 2,
+  style: "currency",
+});
+
 const integer = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 0,
 });
@@ -24,34 +31,43 @@ function formatTime(value) {
   return `Snapshot ${new Date(value).toLocaleTimeString()}`;
 }
 
-function formatDateRange(monthlyRevenue) {
-  if (!monthlyRevenue.length) {
-    return "None";
-  }
-  return `${monthlyRevenue[0].month} to ${monthlyRevenue.at(-1).month}`;
-}
-
 function statusLabel(status) {
   if (status === "trusted" || status === "pass") {
-    return "Trusted";
+    return "Published";
   }
   if (status === "blocked" || status === "hold") {
     return "Blocked";
   }
-  return "Waiting";
+  return status === "waiting" ? "Waiting" : "No published data";
+}
+
+function formatMoney(value) {
+  return value === null || value === undefined ? "None" : detailedCurrency.format(Number(value));
+}
+
+function formatDifference(value) {
+  if (value === null || value === undefined) {
+    return "None";
+  }
+  const amount = Number(value);
+  return `${amount > 0 ? "+" : ""}${detailedCurrency.format(amount)}`;
 }
 
 function setStatus(status) {
   const element = byId("data-status");
-  element.textContent = statusLabel(status);
+  element.textContent = status === "trusted" ? "Published" : "No published data";
   element.className = `status-pill status-${status || "waiting"}`;
 }
 
+function formatMetric(value, formatter) {
+  return value == null ? "Unavailable" : formatter.format(Number(value));
+}
+
 function renderMetrics(metrics) {
-  byId("metric-revenue").textContent = currency.format(Number(metrics.revenue || 0));
-  byId("metric-orders").textContent = integer.format(Number(metrics.orders || 0));
-  byId("metric-lines").textContent = integer.format(Number(metrics.lines || 0));
-  byId("metric-published-through").textContent = metrics.publishedThrough || "None";
+  byId("metric-revenue").textContent = formatMetric(metrics.revenue, currency);
+  byId("metric-orders").textContent = formatMetric(metrics.orders, integer);
+  byId("metric-units").textContent = formatMetric(metrics.units, integer);
+  byId("metric-average-order-value").textContent = formatMetric(metrics.averageOrderValue, currency);
 }
 
 function renderChart(monthlyRevenue) {
@@ -95,11 +111,27 @@ function actionLabel(status) {
 
 function renderLatest(update) {
   const status = update.status || "waiting";
-  byId("update-status").textContent = statusLabel(status);
+  const showComparison = status === "hold";
+  const statusElement = byId("update-status");
+  statusElement.textContent = statusLabel(status);
+  statusElement.className = `badge status-${status === "hold" ? "blocked" : status === "pass" ? "trusted" : "waiting"}`;
   byId("update-delivery-period").textContent = update.deliveryPeriod || "None";
+  byId("update-candidate").textContent = update.candidateId || "None";
   byId("update-affected-period").textContent = update.affectedPeriod || "None";
+  byId("update-expected").textContent = formatMoney(update.expectedRevenue);
+  byId("update-proposed").textContent = formatMoney(update.proposedRevenue);
+  byId("update-difference").textContent = formatDifference(update.revenueDelta);
   byId("update-action").textContent = actionLabel(status);
-  byId("update-check").textContent = "Monthly revenue consistency";
+  byId("update-reason").textContent = update.reason || "Failure details unavailable";
+  byId("update-reason").hidden = !showComparison;
+  for (const [id, value] of [
+    ["update-affected", update.affectedPeriod],
+    ["update-expected", update.expectedRevenue],
+    ["update-proposed", update.proposedRevenue],
+    ["update-difference", update.revenueDelta],
+  ]) {
+    byId(`${id}-row`).hidden = !showComparison || value == null;
+  }
 }
 
 function renderRecent(updates) {
@@ -109,17 +141,21 @@ function renderRecent(updates) {
   for (const update of updates) {
     const row = document.createElement("tr");
     const delivery = document.createElement("td");
+    const candidate = document.createElement("td");
     const status = document.createElement("td");
     const month = document.createElement("td");
+    const result = document.createElement("td");
     const badge = document.createElement("span");
 
     delivery.textContent = update.deliveryPeriod || update.deliveryDate || "None";
+    candidate.textContent = update.candidateId || "None";
     badge.className = `badge status-${update.status === "hold" ? "blocked" : "trusted"}`;
     badge.textContent = statusLabel(update.status);
     status.append(badge);
-    month.textContent = update.affectedPeriod || "None";
+    month.textContent = update.affectedPeriod || "Not applicable";
+    result.textContent = actionLabel(update.status);
 
-    row.append(delivery, status, month);
+    row.append(delivery, candidate, status, month, result);
     body.append(row);
   }
 }
@@ -131,18 +167,18 @@ async function refresh() {
   }
   const state = await response.json();
   const monthlyRevenue = state.monthlyRevenue || [];
+  const metrics = state.metrics || {};
+  const publishedThrough = metrics.publishedThrough;
   snapshotGeneratedAt = state.generatedAt;
 
   byId("title").textContent = state.title || "Revenue Performance";
-  byId("status-detail").textContent = state.statusDetail || "Waiting for delivery data";
+  byId("status-detail").textContent = publishedThrough
+    ? `Published through ${publishedThrough}`
+    : "No published data";
   byId("updated-at").classList.remove("refresh-error");
   byId("updated-at").textContent = formatTime(snapshotGeneratedAt);
-  byId("filter-date-range").textContent = formatDateRange(monthlyRevenue);
-  byId("filter-region").textContent = state.filters?.region || "All";
-  byId("filter-segment").textContent = state.filters?.segment || "All";
-
-  setStatus(state.dataStatus || "waiting");
-  renderMetrics(state.metrics || {});
+  setStatus(publishedThrough ? "trusted" : "waiting");
+  renderMetrics(metrics);
   renderChart(monthlyRevenue);
   renderLatest(state.latestUpdate || {});
   renderRecent(state.recentUpdates || []);

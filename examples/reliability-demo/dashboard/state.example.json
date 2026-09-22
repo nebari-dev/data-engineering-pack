@@ -1,19 +1,14 @@
 {
-  "dataStatus": "waiting",
-  "filters": {
-    "region": "All",
-    "segment": "All"
-  },
   "generatedAt": null,
   "latestUpdate": {},
   "metrics": {
-    "lines": 0,
+    "averageOrderValue": 0,
     "orders": 0,
-    "publishedThrough": "None",
-    "revenue": 0
+    "publishedThrough": null,
+    "revenue": 0,
+    "units": 0
   },
   "monthlyRevenue": [],
   "recentUpdates": [],
-  "statusDetail": "Waiting for delivery data",
   "title": "Revenue Performance"
 }

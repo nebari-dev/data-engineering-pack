@@ -10,94 +10,99 @@
     <main class="page-shell">
       <header class="page-header">
         <div>
-          <p class="eyebrow">Revenue operations</p>
           <h1 id="title">Revenue Performance</h1>
           <p id="status-detail" class="status-detail">Waiting for delivery data</p>
         </div>
-        <div class="status-card">
-          <span class="status-label">Data status</span>
-          <strong id="data-status" class="status-pill status-waiting">Waiting</strong>
+        <div class="header-status">
+          <span class="status-label">Published data</span>
+          <strong id="data-status" class="status-pill status-waiting">No published data</strong>
           <span id="updated-at" class="updated-at">Waiting for dashboard data</span>
         </div>
       </header>
 
-      <section class="filters" aria-label="Dashboard filters">
-        <span>Date range: <strong id="filter-date-range">None</strong></span>
-        <span>Region: <strong id="filter-region">All</strong></span>
-        <span>Segment: <strong id="filter-segment">All</strong></span>
-      </section>
-
       <section class="metric-grid" aria-label="Key metrics">
         <article class="metric-card">
           <span>Revenue</span>
-          <strong id="metric-revenue">$0</strong>
+          <strong id="metric-revenue">Unavailable</strong>
         </article>
         <article class="metric-card">
           <span>Orders</span>
-          <strong id="metric-orders">0</strong>
+          <strong id="metric-orders">Unavailable</strong>
         </article>
         <article class="metric-card">
-          <span>Line items</span>
-          <strong id="metric-lines">0</strong>
+          <span>Units sold</span>
+          <strong id="metric-units">Unavailable</strong>
         </article>
         <article class="metric-card">
-          <span>Published through</span>
-          <strong id="metric-published-through">None</strong>
+          <span>Average order value</span>
+          <strong id="metric-average-order-value">Unavailable</strong>
         </article>
       </section>
 
-      <section class="panel chart-panel">
-        <div class="panel-header">
-          <h2>Monthly revenue</h2>
-          <span id="chart-caption">Trusted published data</span>
-        </div>
-        <div id="monthly-chart" class="monthly-chart" aria-label="Monthly revenue chart"></div>
-      </section>
-
-      <section class="lower-grid">
+      <section class="primary-grid">
+        <article class="panel chart-panel">
+          <div class="panel-header">
+            <h2>Monthly revenue</h2>
+          </div>
+          <div id="monthly-chart" class="monthly-chart" aria-label="Monthly revenue chart"></div>
+        </article>
         <article class="panel update-panel">
           <div class="panel-header">
-            <h2>Latest data update</h2>
+            <h2>Latest delivery</h2>
+            <strong id="update-status" class="badge status-waiting">Waiting</strong>
           </div>
           <dl class="detail-list">
-            <div>
-              <dt>Status</dt>
-              <dd id="update-status">Waiting</dd>
-            </div>
             <div>
               <dt>Delivery period</dt>
               <dd id="update-delivery-period">None</dd>
             </div>
             <div>
+              <dt>Candidate</dt>
+              <dd id="update-candidate">None</dd>
+            </div>
+            <div id="update-affected-row" hidden>
               <dt>Affected period</dt>
               <dd id="update-affected-period">None</dd>
             </div>
+            <div id="update-expected-row" hidden>
+              <dt>Expected revenue</dt>
+              <dd id="update-expected">None</dd>
+            </div>
+            <div id="update-proposed-row" hidden>
+              <dt>Proposed revenue</dt>
+              <dd id="update-proposed">None</dd>
+            </div>
+            <div id="update-difference-row" hidden>
+              <dt>Difference</dt>
+              <dd id="update-difference">None</dd>
+            </div>
             <div>
-              <dt>Action</dt>
+              <dt>Result</dt>
               <dd id="update-action">Waiting for delivery</dd>
             </div>
-            <div>
-              <dt>Check</dt>
-              <dd id="update-check">Monthly revenue consistency</dd>
-            </div>
           </dl>
+          <p id="update-reason" class="status-detail" hidden></p>
         </article>
+      </section>
 
-        <article class="panel table-panel">
-          <div class="panel-header">
-            <h2>Recent data updates</h2>
-          </div>
+      <section class="panel table-panel">
+        <div class="panel-header">
+          <h2>Recent deliveries</h2>
+        </div>
+        <div class="table-scroll">
           <table>
             <thead>
               <tr>
                 <th>Delivery period</th>
+                <th>Candidate</th>
                 <th>Status</th>
                 <th>Affected period</th>
+                <th>Result</th>
               </tr>
             </thead>
             <tbody id="recent-updates"></tbody>
           </table>
-        </article>
+        </div>
       </section>
     </main>
     <script src="app.js"></script>
