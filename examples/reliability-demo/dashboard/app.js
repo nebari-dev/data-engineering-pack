@@ -1,5 +1,6 @@
 const STATE_URL = "state.json";
 const REFRESH_MS = 2000;
+let snapshotGeneratedAt;
 
 const currency = new Intl.NumberFormat("en-US", {
   currency: "USD",
@@ -18,9 +19,16 @@ function byId(id) {
 
 function formatTime(value) {
   if (!value) {
-    return "Auto refresh on";
+    return "Waiting for dashboard data";
   }
-  return `Updated ${new Date(value).toLocaleTimeString()}`;
+  return `Snapshot ${new Date(value).toLocaleTimeString()}`;
+}
+
+function formatDateRange(monthlyRevenue) {
+  if (!monthlyRevenue.length) {
+    return "None";
+  }
+  return `${monthlyRevenue[0].month} to ${monthlyRevenue.at(-1).month}`;
 }
 
 function statusLabel(status) {
@@ -118,21 +126,36 @@ function renderRecent(updates) {
 
 async function refresh() {
   const response = await fetch(`${STATE_URL}?t=${Date.now()}`, { cache: "no-store" });
+  if (!response.ok) {
+    throw new Error(`Dashboard state request failed with ${response.status}`);
+  }
   const state = await response.json();
+  const monthlyRevenue = state.monthlyRevenue || [];
+  snapshotGeneratedAt = state.generatedAt;
 
   byId("title").textContent = state.title || "Revenue Performance";
   byId("status-detail").textContent = state.statusDetail || "Waiting for delivery data";
-  byId("updated-at").textContent = formatTime(state.generatedAt);
-  byId("filter-date-range").textContent = state.filters?.dateRange || "Jan 1995 to Dec 1995";
+  byId("updated-at").classList.remove("refresh-error");
+  byId("updated-at").textContent = formatTime(snapshotGeneratedAt);
+  byId("filter-date-range").textContent = formatDateRange(monthlyRevenue);
   byId("filter-region").textContent = state.filters?.region || "All";
   byId("filter-segment").textContent = state.filters?.segment || "All";
 
   setStatus(state.dataStatus || "waiting");
   renderMetrics(state.metrics || {});
-  renderChart(state.monthlyRevenue || []);
+  renderChart(monthlyRevenue);
   renderLatest(state.latestUpdate || {});
   renderRecent(state.recentUpdates || []);
 }
 
-refresh().catch(console.error);
-setInterval(() => refresh().catch(console.error), REFRESH_MS);
+function showRefreshError(error) {
+  const updatedAt = byId("updated-at");
+  updatedAt.classList.add("refresh-error");
+  updatedAt.textContent = snapshotGeneratedAt
+    ? `Refresh failed · ${formatTime(snapshotGeneratedAt).toLowerCase()}`
+    : "Dashboard data unavailable";
+  console.error(error);
+}
+
+refresh().catch(showRefreshError);
+setInterval(() => refresh().catch(showRefreshError), REFRESH_MS);

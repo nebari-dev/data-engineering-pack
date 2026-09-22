@@ -95,6 +95,10 @@ h2 {
   color: #075985;
 }
 
+.refresh-error {
+  color: #b91c1c;
+}
+
 .filters {
   display: flex;
   flex-wrap: wrap;

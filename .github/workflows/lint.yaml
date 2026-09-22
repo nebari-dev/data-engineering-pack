@@ -66,5 +66,12 @@ jobs:
           AIRFLOW__CORE__LOAD_EXAMPLES: 'False'
         run: python -W error::DeprecationWarning scripts/lint-examples.py
 
+      - name: Check reliability demo
+        working-directory: examples/reliability-demo
+        run: |
+          python -m pip install uv==0.12.17
+          make setup
+          make lint
+
       - name: Package chart
         run: helm package .

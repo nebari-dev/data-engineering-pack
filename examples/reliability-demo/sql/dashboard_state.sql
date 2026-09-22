@@ -25,23 +25,15 @@ published_bounds AS (
 
 reporting_months AS (
     SELECT generate_series(
-        coalesce(
+        least(
             (SELECT first_month FROM published_bounds),
-            DATE '1995-01-01'
+            (SELECT delivery_month FROM latest_update),
+            (SELECT affected_month FROM latest_update)
         ),
         greatest(
-            coalesce(
-                (SELECT latest_month FROM published_bounds),
-                DATE '1995-01-01'
-            ),
-            coalesce(
-                (SELECT delivery_month FROM latest_update),
-                DATE '1995-01-01'
-            ),
-            coalesce(
-                (SELECT affected_month FROM latest_update),
-                DATE '1995-01-01'
-            )
+            (SELECT latest_month FROM published_bounds),
+            (SELECT delivery_month FROM latest_update),
+            (SELECT affected_month FROM latest_update)
         ),
         INTERVAL '1 month'
     )::DATE AS reporting_month
@@ -54,11 +46,11 @@ monthly AS (
         sales.order_count,
         sales.line_count,
         CASE
+            WHEN sales.reporting_month IS NOT NULL THEN 'trusted'
             WHEN
                 latest.check_status = 'hold'
                 AND latest.delivery_month = months.reporting_month
                 THEN 'blocked'
-            WHEN sales.reporting_month IS NOT NULL THEN 'trusted'
             ELSE 'pending'
         END AS status
     FROM reporting_months AS months
@@ -159,7 +151,6 @@ SELECT
         'dataStatus', data_status,
         'statusDetail', status_detail,
         'filters', jsonb_build_object(
-            'dateRange', 'Jan 1995 to Dec 1995',
             'region', 'All',
             'segment', 'All'
         ),

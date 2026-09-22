@@ -54,21 +54,24 @@ case "${1:-}" in
     kubectl_cmd -n "${namespace}" rollout status statefulset/reliability-store --timeout=180s
     ;;
   load-baseline)
+    rm -f "${demo_dir}/dashboard/state.json"
     pod="$(store_pod)"
     kubectl_cmd -n "${namespace}" cp "${demo_dir}/data/reliability-demo.dump" "${pod}:/tmp/reliability-demo.dump"
     kubectl_cmd -n "${namespace}" cp "${demo_dir}/sql/reliability_contract.sql" "${pod}:/tmp/reliability_contract.sql"
     psql_file "${demo_dir}/sql/reset_before_restore.sql"
     kubectl_cmd -n "${namespace}" exec "${pod}" -- \
-      pg_restore --no-owner -U reliability_owner -d reliability /tmp/reliability-demo.dump
+      pg_restore --exit-on-error --no-owner -U reliability_owner -d reliability /tmp/reliability-demo.dump
     kubectl_cmd -n "${namespace}" exec "${pod}" -- \
-      env PGOPTIONS="-c reliability_demo.reader_password=${reader_password}" \
+      env PGOPTIONS="-c reliability_demo.owner_password=${owner_password} -c reliability_demo.reader_password=${reader_password}" \
       psql -q -U reliability_owner -d reliability -v ON_ERROR_STOP=1 -f /tmp/reliability_contract.sql
     psql_file "${demo_dir}/sql/load_baseline.sql"
     ;;
   simulate-good)
+    rm -f "${demo_dir}/dashboard/state.json"
     psql_file "${demo_dir}/sql/simulate_good.sql"
     ;;
   simulate-bad)
+    rm -f "${demo_dir}/dashboard/state.json"
     psql_file "${demo_dir}/sql/simulate_bad.sql"
     ;;
   status)
@@ -79,6 +82,7 @@ case "${1:-}" in
     ;;
   delete)
     test "${CONFIRM:-}" = "${namespace}"
+    rm -f "${demo_dir}/dashboard/state.json"
     kubectl_cmd delete namespace "${namespace}"
     ;;
   *)

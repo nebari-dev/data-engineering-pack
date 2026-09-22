@@ -3,11 +3,15 @@ CREATE SCHEMA IF NOT EXISTS reliability_demo_dashboard;
 
 DO $$
 DECLARE
+    owner_password text := current_setting('reliability_demo.owner_password', true);
     reader_password text := current_setting('reliability_demo.reader_password', true);
 BEGIN
-    IF reader_password IS NULL OR reader_password = '' THEN
-        RAISE EXCEPTION 'reliability_demo.reader_password setting is required';
+    IF owner_password IS NULL OR owner_password = ''
+        OR reader_password IS NULL OR reader_password = '' THEN
+        RAISE EXCEPTION 'Demo store passwords are required';
     END IF;
+
+    EXECUTE format('ALTER ROLE reliability_owner PASSWORD %L', owner_password);
 
     IF NOT EXISTS (
         SELECT 1
@@ -110,14 +114,18 @@ AS $$
 DECLARE
     current_candidate_id text;
     apply_correction boolean;
-    correction_start_date date;
+    correction_available_date constant date := date '1995-12-31';
     expected_scenario text;
-    first_mismatch record;
-    has_mismatch boolean;
+    validation_failure record;
+    existing_delivery record;
     published_horizon date;
     requested_delivery_month date;
 BEGIN
-    IF requested_mode NOT IN ('good', 'bad') THEN
+    IF requested_delivery_date IS NULL THEN
+        RAISE EXCEPTION 'Delivery date is required';
+    END IF;
+
+    IF requested_mode IS NULL OR requested_mode NOT IN ('good', 'bad') THEN
         RAISE EXCEPTION 'Mode must be good or bad';
     END IF;
 
@@ -130,6 +138,41 @@ BEGIN
     END IF;
 
     requested_delivery_month := date_trunc('month', requested_delivery_date)::date;
+    current_candidate_id := coalesce(
+        nullif(btrim(requested_candidate_id), ''),
+        requested_mode || '-' || to_char(requested_delivery_date, 'YYYYMMDD')
+    );
+
+    PERFORM pg_advisory_xact_lock(
+        hashtext(current_database()),
+        hashtext('reliability_demo.process_delivery')
+    );
+
+    SELECT
+        result.delivery_date,
+        result.delivery_mode
+      INTO existing_delivery
+      FROM reliability_demo.delivery_check_result AS result
+     WHERE result.candidate_id = current_candidate_id;
+
+    IF FOUND THEN
+        IF
+            existing_delivery.delivery_date IS DISTINCT FROM requested_delivery_date
+            OR existing_delivery.delivery_mode IS DISTINCT FROM requested_mode
+        THEN
+            RAISE EXCEPTION 'Candidate identity % already belongs to another delivery', current_candidate_id;
+        END IF;
+
+        RETURN QUERY
+        SELECT
+            result.candidate_id,
+            result.check_status,
+            result.affected_month,
+            result.reason
+          FROM reliability_demo.delivery_check_result AS result
+         WHERE result.candidate_id = current_candidate_id;
+        RETURN;
+    END IF;
 
     SELECT max(published.reporting_month)
       INTO published_horizon
@@ -145,42 +188,17 @@ BEGIN
             published_horizon;
     END IF;
 
-    SELECT min(orders.order_date)
-      INTO correction_start_date
-      FROM reliability_demo.source_late_correction AS correction
-      JOIN reliability_demo.source_lineitem AS lineitem
-        ON lineitem.order_key = correction.order_key
-       AND lineitem.line_number = correction.line_number
-      JOIN reliability_demo.source_orders AS orders
-        ON orders.order_key = lineitem.order_key;
-
     IF requested_mode = 'bad'
-        AND (
-            correction_start_date IS NULL
-            OR requested_delivery_date < correction_start_date
-        ) THEN
+        AND requested_delivery_date < correction_available_date THEN
         RAISE EXCEPTION 'Bad candidate requires correction period coverage';
     END IF;
 
-    current_candidate_id := coalesce(
-        requested_candidate_id,
-        requested_mode || '-' || to_char(requested_delivery_date, 'YYYYMMDD')
-    );
     apply_correction := requested_mode = 'good'
-        AND correction_start_date IS NOT NULL
-        AND requested_delivery_date >= correction_start_date;
+        AND requested_delivery_date >= correction_available_date;
     expected_scenario := CASE
-        WHEN
-            correction_start_date IS NOT NULL
-            AND requested_delivery_date >= correction_start_date
-            THEN 'corrected'
+        WHEN requested_delivery_date >= correction_available_date THEN 'corrected'
         ELSE 'baseline'
     END;
-
-    DELETE FROM reliability_demo.delivery_check_result
-     WHERE delivery_check_result.candidate_id = current_candidate_id;
-    DELETE FROM reliability_demo.candidate_sales_monthly
-     WHERE candidate_sales_monthly.candidate_id = current_candidate_id;
 
     INSERT INTO reliability_demo.candidate_sales_monthly (
         candidate_id,
@@ -222,31 +240,59 @@ BEGIN
     WHERE orders.order_date <= requested_delivery_date
     GROUP BY date_trunc('month', orders.order_date)::date;
 
-    SELECT
-        expected.expected_month AS affected_month,
-        expected.revenue AS expected_revenue,
-        candidate.revenue AS candidate_revenue,
-        candidate.revenue - expected.revenue AS revenue_delta
-      INTO first_mismatch
-      FROM reliability_demo.source_expected_monthly AS expected
-      LEFT JOIN reliability_demo.candidate_sales_monthly AS candidate
-        ON candidate.reporting_month = expected.expected_month
-       AND candidate.candidate_id = current_candidate_id
-     WHERE expected.scenario = expected_scenario
-       AND expected.expected_month <= date_trunc('month', requested_delivery_date)::date
-       AND (
-           candidate.reporting_month IS NULL
-           OR candidate.order_count IS DISTINCT FROM expected.order_count
-           OR candidate.line_count IS DISTINCT FROM expected.line_count
-           OR candidate.units IS DISTINCT FROM expected.units
-           OR candidate.revenue IS DISTINCT FROM expected.revenue
-       )
-     ORDER BY expected.expected_month
+    WITH expected_scope AS (
+        SELECT *
+          FROM reliability_demo.source_expected_monthly AS expected
+         WHERE expected.scenario = expected_scenario
+           AND expected.expected_month <= requested_delivery_month
+    ),
+    candidate_scope AS (
+        SELECT *
+          FROM reliability_demo.candidate_sales_monthly AS candidate
+         WHERE candidate.candidate_id = current_candidate_id
+    ),
+    failures AS (
+        SELECT
+            coalesce(expected.expected_month, candidate.reporting_month) AS affected_month,
+            expected.revenue AS expected_revenue,
+            candidate.revenue AS candidate_revenue,
+            candidate.revenue - expected.revenue AS revenue_delta,
+            CASE
+                WHEN expected.expected_month IS NULL
+                    THEN 'Candidate contains month without expected result'
+                WHEN candidate.reporting_month IS NULL
+                    THEN 'Expected month is missing from candidate'
+                ELSE 'Candidate differs from expected monthly result'
+            END AS reason
+          FROM expected_scope AS expected
+          FULL OUTER JOIN candidate_scope AS candidate
+            ON candidate.reporting_month = expected.expected_month
+         WHERE expected.expected_month IS NULL
+            OR candidate.reporting_month IS NULL
+            OR candidate.order_count IS DISTINCT FROM expected.order_count
+            OR candidate.line_count IS DISTINCT FROM expected.line_count
+            OR candidate.units IS DISTINCT FROM expected.units
+            OR candidate.revenue IS DISTINCT FROM expected.revenue
+        UNION ALL
+        SELECT
+            requested_delivery_month,
+            NULL::numeric,
+            NULL::numeric,
+            NULL::numeric,
+            'No expected result covers delivery month'
+        WHERE NOT EXISTS (
+            SELECT 1
+            FROM expected_scope
+            WHERE expected_month = requested_delivery_month
+        )
+    )
+    SELECT *
+      INTO validation_failure
+      FROM failures
+     ORDER BY affected_month
      LIMIT 1;
 
-    has_mismatch := FOUND;
-
-    IF NOT has_mismatch THEN
+    IF NOT FOUND THEN
         INSERT INTO reliability_demo.delivery_check_result (
             candidate_id,
             delivery_date,
@@ -295,11 +341,11 @@ BEGIN
             requested_delivery_date,
             requested_mode,
             'hold',
-            first_mismatch.affected_month,
-            first_mismatch.expected_revenue,
-            first_mismatch.candidate_revenue,
-            first_mismatch.revenue_delta,
-            'Candidate differs from expected monthly result. Published dashboard remains on last trusted data'
+            validation_failure.affected_month,
+            validation_failure.expected_revenue,
+            validation_failure.candidate_revenue,
+            validation_failure.revenue_delta,
+            validation_failure.reason || '. Published dashboard remains on last trusted data'
         );
     END IF;
 

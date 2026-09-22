@@ -1,7 +1,6 @@
 {
   "dataStatus": "waiting",
   "filters": {
-    "dateRange": "Jan 1995 to Dec 1995",
     "region": "All",
     "segment": "All"
   },

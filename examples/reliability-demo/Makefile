@@ -4,6 +4,7 @@ STORE_NAMESPACE ?= reliability-demo
 UV ?= uv
 VENV ?= .venv
 PYTHON ?= python3
+NODE ?= node
 VENV_PYTHON ?= $(PYTHON)
 BEAUTYSH ?= $(VENV)/bin/beautysh
 SQLFLUFF ?= $(VENV)/bin/sqlfluff
@@ -30,6 +31,7 @@ format:
 lint:
 	@bash -n scripts/*.sh
 	@$(PYTHON) -c 'import ast, pathlib; [ast.parse(path.read_text(), filename=str(path)) for path in pathlib.Path("scripts").glob("*.py")]'
+	@$(NODE) --check dashboard/app.js
 	@test -x "$(BEAUTYSH)" || { printf 'Run make setup to install Beautysh.\n' >&2; exit 1; }
 	@test -x "$(YAMLLINT)" || { printf 'Run make setup to install Yamllint.\n' >&2; exit 1; }
 	@test -x "$(SHELLCHECK)" || { printf 'Run make setup to install ShellCheck.\n' >&2; exit 1; }

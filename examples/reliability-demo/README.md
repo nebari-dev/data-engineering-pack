@@ -19,6 +19,8 @@ make dashboard-serve
 
 Open dashboard at `http://127.0.0.1:8042`.
 
+`make load-baseline` resets demo schemas and publishes January through November.
+
 Run deliveries from another terminal:
 
 ```bash
@@ -27,6 +29,8 @@ make status
 make simulate-good
 make status
 ```
+
+Faulty December delivery omits correction affecting September. Corrected December delivery includes it.
 
 Dashboard refreshes from generated `dashboard/state.json` every two seconds. Delivery targets update this file after store state changes.
 
