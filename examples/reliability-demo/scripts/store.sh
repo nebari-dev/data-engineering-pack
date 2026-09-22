@@ -29,18 +29,6 @@ psql_file() {
     psql -q -U reliability_owner -d reliability -v ON_ERROR_STOP=1 -f "${remote_file}"
 }
 
-psql_stdout_file() {
-  local file="$1"
-  local pod
-  local remote_file
-
-  pod="$(store_pod)"
-  remote_file="/tmp/$(basename "${file}")"
-  kubectl_cmd -n "${namespace}" cp "${file}" "${pod}:${remote_file}" >/dev/null
-  kubectl_cmd -n "${namespace}" exec "${pod}" -- \
-    psql -qAt -U reliability_owner -d reliability -v ON_ERROR_STOP=1 -f "${remote_file}"
-}
-
 case "${1:-}" in
   up)
     kubectl_cmd create namespace "${namespace}" --dry-run=client -o yaml \
@@ -74,15 +62,12 @@ case "${1:-}" in
   status)
     psql_file "${demo_dir}/sql/status.sql"
     ;;
-  dashboard-state)
-    psql_stdout_file "${demo_dir}/sql/dashboard_state.sql"
-    ;;
   delete)
     test "${CONFIRM:-}" = "${namespace}"
     kubectl_cmd delete namespace "${namespace}"
     ;;
   *)
-    echo "Usage: $0 {up|load-baseline|simulate-good|simulate-bad|status|dashboard-state|delete}" >&2
+    echo "Usage: $0 {up|load-baseline|simulate-good|simulate-bad|status|delete}" >&2
     exit 2
     ;;
 esac
