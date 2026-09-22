@@ -2,7 +2,7 @@
 
 Minimal reliability demo shows one contract around business data publication.
 
-Superset reads only trusted published data. Bad candidate delivery can finish computation but stays held, leaving dashboard unchanged. Corrected candidate passes contract and replaces published data.
+Production style dashboard reads only trusted published data. Bad proposed update can finish computation but stays blocked, leaving dashboard unchanged. Corrected update passes contract and replaces published data.
 
 ## Run
 
@@ -11,15 +11,26 @@ cd examples/reliability-demo
 make setup
 make format
 make lint
-make store-up KUBE_CONTEXT=<context>
-make load-baseline KUBE_CONTEXT=<context>
-make simulate-bad KUBE_CONTEXT=<context>
-make status KUBE_CONTEXT=<context>
-make simulate-good KUBE_CONTEXT=<context>
-make status KUBE_CONTEXT=<context>
+export KUBE_CONTEXT="$(kubectl config current-context)"
+make store-up
+make load-baseline
+make dashboard-serve
 ```
 
-## Superset connection
+Open dashboard at `http://127.0.0.1:8042`.
+
+Run deliveries from another terminal:
+
+```bash
+make simulate-bad
+make status
+make simulate-good
+make status
+```
+
+Dashboard refreshes from generated `dashboard/state.json` every two seconds. Delivery targets update this file after store state changes.
+
+## Optional PostgreSQL connection
 
 Use PostgreSQL connection string from same Kubernetes cluster:
 
@@ -38,4 +49,4 @@ reliability_demo_dashboard.delivery_status
 
 ## What demo proves
 
-Dashboard remains stable when candidate data violates contract. Engineering can inspect held candidate reason without replacing last trusted published data.
+Dashboard remains stable when proposed update violates contract. Corrected update publishes through same path after contract passes.
