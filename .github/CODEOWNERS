@@ -1,0 +1,3 @@
+# Requires branch protection with "Require review from Code Owners" to be
+# enforced; inert until then, but ready the moment the repo goes public.
+* @ns-mkusper

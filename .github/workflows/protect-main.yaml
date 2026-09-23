@@ -1,0 +1,43 @@
+name: Protect main
+
+# Stopgap until real branch protection is enabled (blocked on GitHub Free
+# plan for private repos). This cannot prevent a direct push to main, but
+# it detects one, fails the run, and opens an issue naming the pusher.
+# Remove this workflow once branch protection / rulesets are active.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+
+jobs:
+  check-direct-push:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify commit arrived via a merged pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+          ACTOR: ${{ github.actor }}
+          REPO: ${{ github.repository }}
+        run: |
+          merged_pr=$(gh api "repos/${REPO}/commits/${SHA}/pulls" \
+            --jq '[.[] | select(.merged_at != null)] | first | .number // empty')
+
+          if [ -n "$merged_pr" ]; then
+            echo "OK: commit ${SHA} merged via PR #${merged_pr}."
+            exit 0
+          fi
+
+          echo "::error::Direct push to main detected (commit ${SHA} by @${ACTOR})."
+
+          gh issue create \
+            --repo "$REPO" \
+            --title "Direct push to main by @${ACTOR} (${SHA})" \
+            --body "$(printf 'Commit %s was pushed directly to `main` by @%s without a merged pull request.\n\nPolicy: all changes to `main` must go through a pull request with at least one approval.\n\nThis check is advisory until branch protection is enabled (repo must be public or org on a paid plan). See `scripts/apply-branch-protection.sh`.' "$SHA" "$ACTOR")"
+
+          exit 1
