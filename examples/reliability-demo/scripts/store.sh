@@ -81,7 +81,11 @@ case "${1:-}" in
     psql_stdout_file "${demo_dir}/sql/dashboard_state.sql"
     ;;
   delete)
-    test "${CONFIRM:-}" = "${namespace}"
+    if [[ "${CONFIRM:-}" != "${namespace}" ]]; then
+      printf 'To delete namespace %s in context %s, set CONFIRM=%s.\n' \
+        "${namespace}" "${context}" "${namespace}" >&2
+      exit 2
+    fi
     rm -f "${demo_dir}/dashboard/state.json"
     kubectl_cmd delete namespace "${namespace}"
     ;;
