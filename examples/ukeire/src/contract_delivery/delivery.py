@@ -9,7 +9,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from contract_delivery.fixture import sources_for_revision
+from contract_delivery.fixture import snapshot_for_revision
 from contract_delivery.store import connect_source, connect_target, execute, source_digest, stage
 from contract_delivery.validation import (
     CONTRACT_PATH,
@@ -89,7 +89,8 @@ def prepare_candidate(request: DeliveryRequest, contract_path=CONTRACT_PATH):
         if request.expected_revision is not None
         else None
     )
-    sources = sources_for_revision(request.candidate_revision)
+    snapshot = snapshot_for_revision(request.candidate_revision)
+    sources = (snapshot.orders_schema, snapshot.items_schema)
     period = (request.month_start, request.next_month_start)
     with (
         connect_source(autocommit=True, row_factory=dict_row) as source,
@@ -132,6 +133,7 @@ def prepare_candidate(request: DeliveryRequest, contract_path=CONTRACT_PATH):
                     "delivery_id": identity,
                     "reporting_month": period[0],
                     "candidate_revision": request.candidate_revision,
+                    "snapshot_name": snapshot.name,
                     "expected_predecessor_id": predecessor_id,
                     "input_digest": input_digest,
                     "contract_digest": contract_digest,

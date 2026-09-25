@@ -19,7 +19,7 @@ from contract_delivery.delivery import (
     publish_candidate,
     validate_candidate,
 )
-from contract_delivery.fixture import sources_for_revision
+from contract_delivery.fixture import snapshot_for_revision, sources_for_revision
 from contract_delivery.store import connect_target, execute, stage
 from contract_delivery.validation import CONTRACT_PATH
 
@@ -74,6 +74,7 @@ def test_fixture_month_scope(source_database, runtime_database):
         assert prepared["status"] == "pending"
         assert prepared["reporting_month"] == candidate.month_start
         assert prepared["candidate_revision"] == revision
+        assert prepared["snapshot_name"] == snapshot_for_revision(revision).name
         assert prepared["delivery_id"] == delivery_id(candidate.reporting_month, revision)
         assert prepared["input_digest"].startswith("sha256-rows-v1:")
         assert prepared["contract_digest"] == sha256(CONTRACT_PATH.read_bytes()).hexdigest()
@@ -116,6 +117,7 @@ def test_airflow_commands_gate_publication(runtime_database, monkeypatch, capsys
     assert result["status"] == "held"
     assert result["reporting_month"] == "1995-09"
     assert result["candidate_revision"] == 1
+    assert result["snapshot_name"] == "Order total updated, item charges unchanged"
     assert result["evidence"]["failed_rules"] == [
         {"rule": "order-charge-match", "measured_count": 1}
     ]

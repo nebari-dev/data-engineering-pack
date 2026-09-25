@@ -2,6 +2,7 @@ CREATE TABLE {schema}.delivery (
     delivery_id UUID PRIMARY KEY,
     reporting_month DATE NOT NULL CHECK (EXTRACT(DAY FROM reporting_month) = 1),
     candidate_revision INTEGER NOT NULL CHECK (candidate_revision >= 0),
+    snapshot_name TEXT NOT NULL CHECK (LENGTH(BTRIM(snapshot_name)) > 0),
     expected_predecessor_id UUID,
     input_digest TEXT NOT NULL,
     contract_digest TEXT NOT NULL,

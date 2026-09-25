@@ -100,6 +100,7 @@ def main():
         "delivery_id": str(result["delivery_id"]),
         "reporting_month": result["reporting_month"].strftime("%Y-%m"),
         "candidate_revision": result["candidate_revision"],
+        "snapshot_name": result["snapshot_name"],
         "status": result["status"],
         "validator_run_id": (result["report"] or {}).get("runId"),
     }
