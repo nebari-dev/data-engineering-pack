@@ -1,19 +1,15 @@
 apiVersion: v3.2.0
 kind: DataContract
 id: urn:openteams:order-reconciliation
-name: Order correction agreement
+name: Order total reconciliation
 version: 1.0.0
 status: active
-team:
-  name: Order data producer
 description:
-  purpose: Prevent incomplete historical corrections from changing accepted sales reporting.
-  usage: >
-    Complete replacement deliveries. Historical corrections retain order identity
-    and date. Reconciliation includes tax. Reported net sales exclude tax.
+  purpose: Block publication when order totals disagree with order lines.
+  usage: Check proposed orders for selected reporting month and revision.
   limitations: >
-    Arithmetic consistency cannot establish freshness or completeness.
-    Equally stale records, absent orders, and offsetting errors can pass.
+    Checks cannot detect missing individual orders or stale source data.
+    Offsetting line errors can pass.
 servers:
   - server: warehouse
     type: postgres
@@ -23,11 +19,10 @@ servers:
     schema: ${TARGET_DB_SCHEMA}
 schema:
   - name: staged_order
-    description: >
-      One header per candidate and order key, enforced by database primary key.
+    description: Orders proposed for publication, one row per order and delivery.
     quality:
       - id: nonempty
-        name: Delivery contains orders
+        name: Proposed data contains orders
         type: sql
         query: |
           SELECT COUNT(*)
@@ -37,14 +32,12 @@ schema:
             AND d.candidate_revision = ${CANDIDATE_REVISION}
         mustBeGreaterThan: 0
       - id: order-charge-match
-        name: Order charge reconciles
+        name: Order totals match line charges
         type: sql
-        dimension: consistency
-        businessImpact: Incomplete correction can misstate accepted sales.
-        description: >
-          Header total equals summed line charges after discount and tax.
-          Exact decimal arithmetic with cent truncation follows TPC H 3.0.1
-          section 3.3.2.1. Missing lines fail.
+        description: |
+          Each order total must equal sum of line charges after discount and tax.
+          Discounted and taxed amounts are truncated to cents. Orders without lines fail.
+          Formula reference: TPC H 3.0.1, section 3.3.2.1.
         query: |
           SELECT COUNT(*)
           FROM (
