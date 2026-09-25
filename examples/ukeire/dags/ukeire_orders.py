@@ -34,6 +34,11 @@ with DAG(
             namespace=POD_NAMESPACE,
             image=POD_IMAGE,
             arguments=[command, "{{ params | tojson }}"],
+            env_vars={
+                "OPENLINEAGE_PARENT_ID": (
+                    "{{ macros.OpenLineageProviderPlugin.lineage_parent_id(task_instance) }}"
+                ),
+            },
             env_from=[
                 k8s.V1EnvFromSource(
                     config_map_ref=k8s.V1ConfigMapEnvSource(name="ukeire-settings")

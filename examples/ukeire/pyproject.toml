@@ -2,7 +2,7 @@
 name = "nebari-ukeire"
 version = "0.0.0"
 requires-python = ">=3.13"
-dependencies = ["datacontract-cli[postgres]==1.2.0", "psycopg[binary]>=3.3,<4", "pydantic>=2,<3"]
+dependencies = ["datacontract-cli[postgres]==1.2.0", "openlineage-python==1.46.0", "psycopg[binary]>=3.3,<4", "pydantic>=2,<3"]
 
 [dependency-groups]
 dev = [ "pytest>=8,<10", "ruff>=0.12", "sqlfluff>=3.0"]

@@ -1,6 +1,9 @@
 import argparse
 import json
+import logging
 import os
+
+from openlineage.client.event_v2 import RunState
 
 from contract_delivery.delivery import (
     DeliveryRequest,
@@ -8,6 +11,7 @@ from contract_delivery.delivery import (
     publish_candidate,
     validate_candidate,
 )
+from contract_delivery.lineage import LineageRun
 from contract_delivery.store import (
     connect_source_admin,
     connect_store_admin,
@@ -16,6 +20,14 @@ from contract_delivery.store import (
     initialize,
 )
 from contract_delivery.validation import load_active_contract
+
+
+def _try_lineage(action, *args):
+    try:
+        return action(*args)
+    except Exception:
+        logging.getLogger(__name__).exception("OpenLineage event unavailable")
+        return None
 
 
 def main():
@@ -71,11 +83,19 @@ def main():
             )
         return 0
     request = DeliveryRequest.model_validate_json(args.request)
-    result = {
-        "prepare": prepare_candidate,
-        "validate": validate_candidate,
-        "publish": publish_candidate,
-    }[args.command](request)
+    lineage = _try_lineage(LineageRun, args.command, request)
+    if lineage:
+        _try_lineage(lineage.start)
+    try:
+        result = {
+            "prepare": prepare_candidate,
+            "validate": validate_candidate,
+            "publish": publish_candidate,
+        }[args.command](request)
+    except Exception:
+        if lineage:
+            _try_lineage(lineage.finish, RunState.FAIL)
+        raise
     summary = {
         "delivery_id": str(result["delivery_id"]),
         "reporting_month": result["reporting_month"].strftime("%Y-%m"),
@@ -91,7 +111,10 @@ def main():
         "validate": ("validated", "published"),
         "publish": ("published",),
     }[args.command]
-    return 0 if expected_status is None or result["status"] in expected_status else 1
+    accepted = expected_status is None or result["status"] in expected_status
+    if lineage:
+        _try_lineage(lineage.finish, RunState.COMPLETE if accepted else RunState.FAIL, result)
+    return 0 if accepted else 1
 
 
 if __name__ == "__main__":

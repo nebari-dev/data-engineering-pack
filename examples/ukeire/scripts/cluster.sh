@@ -279,6 +279,7 @@ case "$mode" in
         "${kubectl_cmd[@]}" -n "$STORE_NAMESPACE" create configmap ukeire-settings \
             --from-literal=PGCONNECT_TIMEOUT="$PGCONNECT_TIMEOUT" \
             --from-literal=PGOPTIONS="-c statement_timeout=${DB_STATEMENT_TIMEOUT_MS} -c lock_timeout=${DB_LOCK_TIMEOUT_MS}" \
+            --from-literal=OPENLINEAGE_URL="$OPENLINEAGE_URL" \
             --dry-run=client -o yaml | "${kubectl_cmd[@]}" -n "$STORE_NAMESPACE" apply -f -
         "${kubectl_cmd[@]}" -n "$STORE_NAMESPACE" apply -f deploy/store-service.yaml
         render_images deploy/store.yaml postgres="$POSTGRES_IMAGE" |
