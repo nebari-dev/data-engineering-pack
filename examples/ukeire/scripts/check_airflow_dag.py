@@ -47,6 +47,7 @@ def deployment_fields(dag):
         fields[f"{prefix}.downstream"] = set(task.downstream_task_ids)
         fields[f"{prefix}.image"] = getattr(task, "image", None)
         fields[f"{prefix}.namespace"] = getattr(task, "namespace", None)
+        fields[f"{prefix}.retries"] = getattr(task, "retries", None)
         fields[f"{prefix}.arguments"] = list(getattr(task, "arguments", None) or [])
         fields[f"{prefix}.configmaps"] = reference_names(
             getattr(task, "env_from", None), "config_map_ref"

@@ -24,12 +24,13 @@ class Params(dict):
 
 
 def example_dag():
-    def task(task_id, downstream, secret):
+    def task(task_id, downstream, secret, retries):
         return SimpleNamespace(
             task_id=task_id,
             downstream_task_ids=set(downstream),
             image="ukeire:local-01",
             namespace="ukeire",
+            retries=retries,
             arguments=[task_id, "{{ params | tojson }}"],
             env_from=[
                 SimpleNamespace(config_map_ref=SimpleNamespace(name="ukeire-settings")),
@@ -45,9 +46,9 @@ def example_dag():
             expected_revision=SimpleNamespace(value=None, schema={"type": ["integer", "null"]}),
         ),
         tasks=[
-            task("prepare_candidate", ["validate_contract"], "ukeire-runtime"),
-            task("validate_contract", ["publish_accepted_data"], "ukeire-validator"),
-            task("publish_accepted_data", [], "ukeire-runtime"),
+            task("prepare_candidate", ["validate_contract"], "ukeire-runtime", 1),
+            task("validate_contract", ["publish_accepted_data"], "ukeire-validator", 0),
+            task("publish_accepted_data", [], "ukeire-runtime", 1),
         ],
     )
 
@@ -65,6 +66,7 @@ def test_dag_comparison_detects_execution_changes():
 
     actual.tasks[0].image = "ukeire:old"
     actual.tasks[1].arguments = ["old"]
+    actual.tasks[1].retries = 1
     actual.tasks[2].env_from[1].secret_ref.name = "wrong-secret"
     actual.params.get_param("candidate_revision").schema["minimum"] = 1
     assert checker.differences(expected, actual) == [
@@ -72,6 +74,7 @@ def test_dag_comparison_detects_execution_changes():
         "tasks.prepare_candidate.image",
         "tasks.publish_accepted_data.secrets",
         "tasks.validate_contract.arguments",
+        "tasks.validate_contract.retries",
     ]
 
 

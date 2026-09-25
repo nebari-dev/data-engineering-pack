@@ -17,7 +17,6 @@ with DAG(
     catchup=False,
     max_active_runs=1,
     default_args={
-        "retries": 1,
         "retry_delay": timedelta(seconds=30),
         "execution_timeout": timedelta(minutes=5),
     },
@@ -28,9 +27,10 @@ with DAG(
     },
 ) as dag:
 
-    def delivery_task(task_id, command, secret="ukeire-runtime"):
+    def delivery_task(task_id, command, secret="ukeire-runtime", *, retries=1):
         return KubernetesPodOperator(
             task_id=task_id,
+            retries=retries,
             namespace=POD_NAMESPACE,
             image=POD_IMAGE,
             arguments=[command, "{{ params | tojson }}"],
@@ -56,6 +56,6 @@ with DAG(
         )
 
     prepare = delivery_task("prepare_candidate", "prepare")
-    validate = delivery_task("validate_contract", "validate", "ukeire-validator")
+    validate = delivery_task("validate_contract", "validate", "ukeire-validator", retries=0)
     publish = delivery_task("publish_accepted_data", "publish")
     prepare >> validate >> publish
