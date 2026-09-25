@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from uuid import uuid4
 
 from openlineage.client.event_v2 import RunState
@@ -33,7 +34,6 @@ def request(revision):
     return DeliveryRequest(
         reporting_month="1995-09",
         candidate_revision=revision,
-        expected_revision=0 if revision else None,
     )
 
 
@@ -71,6 +71,15 @@ def test_held_and_stale_publication_never_emit_accepted_output(monkeypatch):
     run = lineage.LineageRun("publish", candidate)
     run.finish(RunState.COMPLETE, {"status": "published"})
     assert client.events[-1].outputs == []
+
+    snapshot_at = datetime(2026, 9, 15, tzinfo=UTC)
+    run.finish(RunState.COMPLETE, {"status": "stale", "source_snapshot_at": snapshot_at})
+    assert client.events[-1].outputs == []
+    parameters = client.events[-1].run.facets["executionParameters"].parameters
+    assert any(
+        item.key == "source_snapshot_at" and item.value == snapshot_at.isoformat()
+        for item in parameters
+    )
 
     monkeypatch.setattr(lineage, "_current_publication", lambda *_: True)
     run.finish(RunState.COMPLETE, {"status": "published"})

@@ -1,15 +1,18 @@
-UPDATE {schema}.publication
-SET delivery_id = {delivery_id}
+INSERT INTO {schema}.publication AS accepted (
+    reporting_month, delivery_id, source_snapshot_at
+)
+SELECT
+    reporting_month,
+    delivery_id,
+    source_snapshot_at
+FROM {schema}.delivery
 WHERE
-    reporting_month = {reporting_month}
-    AND
-    delivery_id IS NOT DISTINCT FROM {predecessor}
-    AND EXISTS (
-        SELECT 1 FROM {schema}.delivery
-        WHERE
-            delivery_id = {delivery_id}
-            AND reporting_month = {reporting_month}
-            AND status = 'validated'
-            AND report ->> 'result' = 'passed'
-    )
+    delivery_id = {delivery_id}
+    AND status = 'validated'
+    AND report ->> 'result' = 'passed'
+ON CONFLICT (reporting_month) DO UPDATE
+    SET
+        delivery_id = excluded.delivery_id,
+        source_snapshot_at = excluded.source_snapshot_at
+    WHERE excluded.source_snapshot_at > accepted.source_snapshot_at
 RETURNING delivery_id;

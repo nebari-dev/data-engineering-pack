@@ -39,8 +39,7 @@ def main():
         run = subcommands.add_parser(command)
         run.add_argument(
             "request",
-            help='JSON object, for example {"reporting_month":"1995-09",'
-            '"candidate_revision":0,"expected_revision":null}',
+            help='JSON object, for example {"reporting_month":"1995-09","candidate_revision":0}',
         )
     args = parser.parse_args()
     if args.command == "check-contract":
@@ -101,6 +100,7 @@ def main():
         "reporting_month": result["reporting_month"].strftime("%Y-%m"),
         "candidate_revision": result["candidate_revision"],
         "snapshot_name": result["snapshot_name"],
+        "source_snapshot_at": result["source_snapshot_at"].isoformat(),
         "status": result["status"],
         "validator_run_id": (result["report"] or {}).get("runId"),
     }
@@ -109,8 +109,8 @@ def main():
     print(json.dumps(summary))
     expected_status = {
         "prepare": None,
-        "validate": ("validated", "published"),
-        "publish": ("published",),
+        "validate": ("validated", "published", "stale"),
+        "publish": ("published", "stale"),
     }[args.command]
     accepted = expected_status is None or result["status"] in expected_status
     if lineage:

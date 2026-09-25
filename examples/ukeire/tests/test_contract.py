@@ -1,3 +1,4 @@
+from datetime import datetime
 from types import SimpleNamespace
 
 import psycopg
@@ -5,7 +6,9 @@ import pytest
 from datacontract.model.exceptions import DataContractException
 from pydantic import ValidationError
 
-from contract_delivery.delivery import DeliveryRequest
+from contract_delivery import delivery
+from contract_delivery.delivery import DeliveryRequest, prepare_candidate
+from contract_delivery.fixture import snapshot_for_revision
 from contract_delivery.store import (
     connect_source,
     connect_source_admin,
@@ -22,18 +25,15 @@ from contract_delivery.validation import (
 @pytest.mark.parametrize(
     "payload",
     [
-        {"reporting_month": "1995-13", "candidate_revision": 0, "expected_revision": None},
-        {"reporting_month": "1995-09' OR 1=1", "candidate_revision": 0, "expected_revision": None},
-        {"reporting_month": "1995-09", "candidate_revision": True, "expected_revision": None},
-        {"reporting_month": "1995-09", "candidate_revision": -1, "expected_revision": None},
-        {"reporting_month": "1995-09", "candidate_revision": 2**31, "expected_revision": None},
-        {"reporting_month": "1995-09", "candidate_revision": 2, "expected_revision": -1},
-        {"reporting_month": "1995-09", "candidate_revision": 2, "expected_revision": 2},
-        {"reporting_month": "1995-09", "candidate_revision": 2, "expected_revision": True},
+        {"reporting_month": "1995-13", "candidate_revision": 0},
+        {"reporting_month": "1995-09' OR 1=1", "candidate_revision": 0},
+        {"reporting_month": "1995-09", "candidate_revision": True},
+        {"reporting_month": "1995-09", "candidate_revision": -1},
+        {"reporting_month": "1995-09", "candidate_revision": 2**31},
+        {"reporting_month": "1995-09", "candidate_revision": 2, "expected_revision": 0},
         {
             "reporting_month": "1995-09",
             "candidate_revision": 0,
-            "expected_revision": None,
             "bypass": True,
         },
     ],
@@ -41,6 +41,15 @@ from contract_delivery.validation import (
 def test_request_rejects_invalid_scope(payload):
     with pytest.raises(ValidationError):
         DeliveryRequest.model_validate(payload)
+
+
+@pytest.mark.parametrize("timestamp", [None, datetime(2026, 9, 14)])
+def test_source_snapshot_requires_timezone(monkeypatch, timestamp):
+    snapshot = snapshot_for_revision(0)._replace(source_snapshot_at=timestamp)
+    monkeypatch.setattr(delivery, "snapshot_for_revision", lambda _: snapshot)
+    request = DeliveryRequest(reporting_month="1995-09", candidate_revision=0)
+    with pytest.raises(ValueError, match="timezone"):
+        prepare_candidate(request)
 
 
 def test_contract_server_requires_one_named_server():
@@ -115,7 +124,7 @@ def test_connection_settings_preserve_role_boundaries(monkeypatch):
 
 
 def test_selected_contract_preserves_fingerprint():
-    request = DeliveryRequest(reporting_month="1995-09", candidate_revision=2, expected_revision=0)
+    request = DeliveryRequest(reporting_month="1995-09", candidate_revision=2)
     fingerprint, _ = load_active_contract()
     selected_fingerprint, contract = load_active_contract(request=request)
     assert selected_fingerprint == fingerprint

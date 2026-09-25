@@ -6,7 +6,7 @@ Requires installed DE Pack release `data-eng` in namespace `data-engineering` on
 cp example.env local.env
 ```
 
-`example.env` supplies disposable local passwords. Override them in ignored `local.env` for shared clusters.
+Use this setup only on isolated local Kind. `example.env` supplies disposable passwords.
 Set distinct `APP_IMAGE` tag in `local.env` for each deployed build. Use same environment file for build, load, and DAG deployment.
 
 ```sh

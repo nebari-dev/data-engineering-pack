@@ -43,7 +43,6 @@ def example_dag():
         params=Params(
             reporting_month=SimpleNamespace(value="1995-09", schema={"type": "string"}),
             candidate_revision=SimpleNamespace(value=0, schema={"type": "integer"}),
-            expected_revision=SimpleNamespace(value=None, schema={"type": ["integer", "null"]}),
         ),
         tasks=[
             task("prepare_candidate", ["validate_contract"], "ukeire-runtime", 1),

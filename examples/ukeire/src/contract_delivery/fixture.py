@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from typing import NamedTuple
 
 
@@ -5,13 +6,22 @@ class Snapshot(NamedTuple):
     name: str
     orders_schema: str
     items_schema: str
+    source_snapshot_at: datetime
 
 
 REVISION_SNAPSHOTS = {
-    0: Snapshot("Original order data", "tpch_raw", "tpch_raw"),
-    1: Snapshot("Order total updated, item charges unchanged", "tpch_corrected_source", "tpch_raw"),
+    0: Snapshot("Original order data", "tpch_raw", "tpch_raw", datetime(2026, 9, 14, tzinfo=UTC)),
+    1: Snapshot(
+        "Order total updated, item charges unchanged",
+        "tpch_corrected_source",
+        "tpch_raw",
+        datetime(2026, 9, 15, tzinfo=UTC),
+    ),
     2: Snapshot(
-        "Order total and item charges updated", "tpch_corrected_source", "tpch_corrected_source"
+        "Order total and item charges updated",
+        "tpch_corrected_source",
+        "tpch_corrected_source",
+        datetime(2026, 9, 16, tzinfo=UTC),
     ),
 }
 

@@ -3,20 +3,22 @@ CREATE TABLE {schema}.delivery (
     reporting_month DATE NOT NULL CHECK (EXTRACT(DAY FROM reporting_month) = 1),
     candidate_revision INTEGER NOT NULL CHECK (candidate_revision >= 0),
     snapshot_name TEXT NOT NULL CHECK (LENGTH(BTRIM(snapshot_name)) > 0),
-    expected_predecessor_id UUID,
+    source_snapshot_at TIMESTAMPTZ NOT NULL,
     input_digest TEXT NOT NULL,
     contract_digest TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'pending'
-    CHECK (status IN ('pending', 'validated', 'held', 'published', 'conflict')),
+    CHECK (status IN ('pending', 'validated', 'held', 'published', 'stale')),
     report JSONB,
     evidence JSONB,
     UNIQUE (reporting_month, candidate_revision),
+    UNIQUE (reporting_month, source_snapshot_at),
     CHECK (status = 'pending' OR report IS NOT NULL)
 );
 
 CREATE TABLE {schema}.publication (
     reporting_month DATE PRIMARY KEY,
-    delivery_id UUID REFERENCES {schema}.delivery (delivery_id)
+    delivery_id UUID NOT NULL REFERENCES {schema}.delivery (delivery_id),
+    source_snapshot_at TIMESTAMPTZ NOT NULL
 );
 
 CREATE VIEW {schema}.accepted_order AS

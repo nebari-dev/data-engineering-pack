@@ -108,14 +108,14 @@ class LineageRun:
             },
         )
 
-    def _emit(self, state, inputs=(), outputs=()):
+    def _emit(self, state, inputs=(), outputs=(), run=None):
         if self.client is None:
             return
         self.client.emit(
             RunEvent(
                 eventType=state,
                 eventTime=datetime.now(UTC).isoformat(),
-                run=self.run,
+                run=run or self.run,
                 job=self.job,
                 producer=PRODUCER,
                 inputs=list(inputs),
@@ -132,7 +132,24 @@ class LineageRun:
         if result is None:
             self._emit(state)
             return
+        run = self.run
         try:
+            if snapshot_at := result.get("source_snapshot_at"):
+                run = Run(
+                    runId=self.run.runId,
+                    facets=self.run.facets
+                    | {
+                        "executionParameters": ExecutionParametersRunFacet(
+                            parameters=[
+                                *self.run.facets["executionParameters"].parameters,
+                                ExecutionParameter(
+                                    key="source_snapshot_at",
+                                    value=snapshot_at.astimezone(UTC).isoformat(),
+                                ),
+                            ]
+                        )
+                    },
+                )
             inputs = []
             outputs = []
             if self.command == "prepare":
@@ -159,4 +176,4 @@ class LineageRun:
         except Exception:
             logging.getLogger(__name__).exception("OpenLineage datasets unavailable")
             inputs, outputs = (), ()
-        self._emit(state, inputs, outputs)
+        self._emit(state, inputs, outputs, run)

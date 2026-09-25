@@ -1,6 +1,6 @@
 import os
 import re
-from datetime import date
+from datetime import UTC, date, datetime
 from uuid import NAMESPACE_URL, uuid5
 
 import psycopg
@@ -23,17 +23,14 @@ class DeliveryRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     reporting_month: str
     candidate_revision: int = Field(ge=0, le=2**31 - 1, strict=True)
-    expected_revision: int | None = Field(ge=0, strict=True)
 
     @model_validator(mode="after")
-    def valid_period_and_predecessor(self):
+    def valid_period(self):
         if not re.fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])", self.reporting_month):
             raise ValueError("reporting_month must be YYYY-MM")
         month = date.fromisoformat(f"{self.reporting_month}-01")
         if month.year == 9999 and month.month == 12:
             raise ValueError("reporting_month cannot be final representable month")
-        if self.expected_revision is not None and self.expected_revision >= self.candidate_revision:
-            raise ValueError("expected_revision must precede candidate_revision")
         return self
 
     @property
@@ -63,17 +60,11 @@ def _registered(target, request, contract_path):
     result = execute(target, "sql/get_delivery.sql", {"delivery_id": identity}).fetchone()
     if result is None:
         raise ValueError("Prepare candidate before validation or publication")
-    predecessor = (
-        delivery_id(request.reporting_month, request.expected_revision)
-        if request.expected_revision is not None
-        else None
-    )
     if (
         result["reporting_month"] != request.month_start
         or result["candidate_revision"] != request.candidate_revision
-        or result["expected_predecessor_id"] != predecessor
     ):
-        raise ValueError("Candidate identity conflicts with reporting period or predecessor")
+        raise ValueError("Candidate identity conflicts with reporting period or revision")
     if result["contract_digest"] != contract_digest:
         raise ValueError("Candidate identity conflicts with contract")
     return contract, result
@@ -82,12 +73,11 @@ def _registered(target, request, contract_path):
 def prepare_candidate(request: DeliveryRequest, contract_path=CONTRACT_PATH):
     contract_digest, _ = load_active_contract(contract_path)
     identity = delivery_id(request.reporting_month, request.candidate_revision)
-    predecessor_id = (
-        delivery_id(request.reporting_month, request.expected_revision)
-        if request.expected_revision is not None
-        else None
-    )
     snapshot = snapshot_for_revision(request.candidate_revision)
+    source_snapshot_at = snapshot.source_snapshot_at
+    if not isinstance(source_snapshot_at, datetime) or source_snapshot_at.utcoffset() is None:
+        raise ValueError("Source snapshot timestamp must include timezone")
+    source_snapshot_at = source_snapshot_at.astimezone(UTC)
     sources = (snapshot.orders_schema, snapshot.items_schema)
     period = (request.month_start, request.next_month_start)
     with (
@@ -101,15 +91,14 @@ def prepare_candidate(request: DeliveryRequest, contract_path=CONTRACT_PATH):
             input_digest = source_digest(source, sources, *period)
             existing = execute(target, "sql/get_delivery.sql", {"delivery_id": identity}).fetchone()
             if existing:
-                if existing["expected_predecessor_id"] != predecessor_id:
-                    raise ValueError("Candidate identity conflicts with expected predecessor")
                 if (
                     existing["reporting_month"] != request.month_start
                     or existing["candidate_revision"] != request.candidate_revision
+                    or existing["source_snapshot_at"] != source_snapshot_at
                     or existing["input_digest"] != input_digest
                     or existing["contract_digest"] != contract_digest
                 ):
-                    raise ValueError("Candidate identity conflicts with input or contract")
+                    raise ValueError("Candidate identity conflicts with timestamp, or contract")
                 return existing
             stage(source, target, identity, sources, *period)
             outside = execute(
@@ -123,7 +112,6 @@ def prepare_candidate(request: DeliveryRequest, contract_path=CONTRACT_PATH):
             ).fetchone()["outside_count"]
             if outside:
                 raise ValueError("Staged order outside reporting month")
-            execute(target, "sql/ensure_publication.sql", {"reporting_month": period[0]})
             return execute(
                 target,
                 "sql/register_delivery.sql",
@@ -132,7 +120,7 @@ def prepare_candidate(request: DeliveryRequest, contract_path=CONTRACT_PATH):
                     "reporting_month": period[0],
                     "candidate_revision": request.candidate_revision,
                     "snapshot_name": snapshot.name,
-                    "expected_predecessor_id": predecessor_id,
+                    "source_snapshot_at": source_snapshot_at,
                     "input_digest": input_digest,
                     "contract_digest": contract_digest,
                 },
@@ -167,29 +155,16 @@ def publish_candidate(request: DeliveryRequest, contract_path=CONTRACT_PATH):
         _, existing = _registered(target, request, contract_path)
         if existing["status"] != "validated":
             return existing
+        if not isinstance(existing["report"], dict) or existing["report"].get("result") != "passed":
+            raise ValueError("Validated delivery lacks passed report")
         identity = existing["delivery_id"]
-        predecessor_id = existing["expected_predecessor_id"]
         with target.transaction():
             published = execute(
                 target,
                 "sql/publish.sql",
-                {
-                    "reporting_month": request.month_start,
-                    "delivery_id": identity,
-                    "predecessor": predecessor_id,
-                },
+                {"delivery_id": identity},
             ).fetchone()
-            if published:
-                status = "published"
-            else:
-                current = execute(
-                    target,
-                    "sql/get_publication.sql",
-                    {"reporting_month": request.month_start},
-                ).fetchone()["delivery_id"]
-                if current is None and predecessor_id is not None:
-                    return existing
-                status = "conflict"
+            status = "published" if published else "stale"
             return execute(
                 target,
                 "sql/update_status.sql",

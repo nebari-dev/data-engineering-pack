@@ -9,9 +9,8 @@ endif
 export
 export PYTHONPATH := $(CURDIR)/src
 
-REPORTING_MONTH ?= 1995-09
 CANDIDATE_REVISION ?= 0
-EXPECTED_REVISION ?= null
+REPORTING_MONTH ?= 1995-09
 
 .PHONY: setup lint format test prepare-source integration integration-separate contract-check image image-load store-up store-init store-delete dag-bootstrap dag-deploy
 .PHONY: airflow-run airflow-original airflow-order-total-updated airflow-order-total-and-items-updated
@@ -70,10 +69,10 @@ airflow-run:
 	@bash scripts/airflow-run.sh
 
 airflow-original:
-	@$(MAKE) --no-print-directory airflow-run CANDIDATE_REVISION=0 EXPECTED_REVISION=null
+	@$(MAKE) --no-print-directory airflow-run CANDIDATE_REVISION=0
 
 airflow-order-total-updated:
-	@$(MAKE) --no-print-directory airflow-run CANDIDATE_REVISION=1 EXPECTED_REVISION=0
+	@$(MAKE) --no-print-directory airflow-run CANDIDATE_REVISION=1
 
 airflow-order-total-and-items-updated:
-	@$(MAKE) --no-print-directory airflow-run CANDIDATE_REVISION=2 EXPECTED_REVISION=0
+	@$(MAKE) --no-print-directory airflow-run CANDIDATE_REVISION=2

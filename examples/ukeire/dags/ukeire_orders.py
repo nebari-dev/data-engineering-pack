@@ -23,7 +23,6 @@ with DAG(
     params={
         "reporting_month": Param("1995-09", type="string", pattern="^[0-9]{4}-(0[1-9]|1[0-2])$"),
         "candidate_revision": Param(0, type="integer", minimum=0),
-        "expected_revision": Param(None, type=["integer", "null"], minimum=0),
     },
 ) as dag:
 

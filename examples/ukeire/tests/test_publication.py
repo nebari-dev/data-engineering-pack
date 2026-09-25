@@ -2,7 +2,7 @@ import json
 import os
 import sys
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 import psycopg
@@ -25,11 +25,10 @@ from contract_delivery.validation import CONTRACT_PATH
 pytestmark = pytest.mark.integration
 
 
-def request(revision=0, expected=None, month="1995-09"):
+def request(revision=0, month="1995-09"):
     return DeliveryRequest(
         reporting_month=month,
         candidate_revision=revision,
-        expected_revision=expected,
     )
 
 
@@ -56,7 +55,7 @@ def test_fixture_month_scope(source_database, runtime_database):
     with connect_target(options=options) as probe:
         assert execute(probe, "sql/check_target_schema.sql").fetchone() == (schema, True)
     for revision in (0, 1, 2):
-        candidate = request(revision, 0 if revision else None)
+        candidate = request(revision)
         sources = sources_for_revision(revision)
         source_keys = execute(
             source_database,
@@ -75,6 +74,7 @@ def test_fixture_month_scope(source_database, runtime_database):
         assert prepared["reporting_month"] == candidate.month_start
         assert prepared["candidate_revision"] == revision
         assert prepared["snapshot_name"] == snapshot_for_revision(revision).name
+        assert prepared["source_snapshot_at"] == snapshot_for_revision(revision).source_snapshot_at
         assert prepared["delivery_id"] == delivery_id(candidate.reporting_month, revision)
         assert prepared["input_digest"].startswith("sha256-rows-v1:")
         assert prepared["contract_digest"] == contract_digest
@@ -86,14 +86,14 @@ def test_fixture_month_scope(source_database, runtime_database):
         assert staged_keys == keys
 
 
-def test_corrected_waits_for_baseline(runtime_database):
-    corrected = run_delivery(request(2, 0))
-    assert corrected["status"] == "validated"
-    assert corrected["expected_predecessor_id"] == delivery_id("1995-09", 0)
-    assert state(runtime_database)[:2] == (None, 1)
-    assert run_delivery(request())["status"] == "published"
-    assert publish_candidate(request(2, 0))["status"] == "published"
+def test_corrected_publishes_before_delayed_original(runtime_database):
+    corrected = run_delivery(request(2))
+    assert corrected["status"] == "published"
     assert state(runtime_database)[0] == delivery_id("1995-09", 2)
+    original = run_delivery(request())
+    assert original["status"] == "stale"
+    assert publish_candidate(request()) == original
+    assert state(runtime_database)[0] == corrected["delivery_id"]
 
 
 def test_airflow_commands_gate_publication(runtime_database, monkeypatch, capsys):
@@ -111,18 +111,19 @@ def test_airflow_commands_gate_publication(runtime_database, monkeypatch, capsys
     assert invoke("validate", request())[0] == 0
     assert state(runtime_database)[0] is None
     assert invoke("publish", request())[0] == 0
-    assert invoke("prepare", request(1, 0))[0] == 0
-    code, result = invoke("validate", request(1, 0))
+    assert invoke("prepare", request(1))[0] == 0
+    code, result = invoke("validate", request(1))
     assert code == 1
     assert result["status"] == "held"
     assert result["reporting_month"] == "1995-09"
     assert result["candidate_revision"] == 1
     assert result["snapshot_name"] == "Order total updated, item charges unchanged"
+    assert result["source_snapshot_at"] == snapshot_for_revision(1).source_snapshot_at.isoformat()
     assert result["evidence"]["failed_rules"] == [
         {"rule": "order-charge-match", "measured_count": 1}
     ]
     assert result["validator_run_id"]
-    assert invoke("publish", request(1, 0))[0] == 1
+    assert invoke("publish", request(1))[0] == 1
     assert state(runtime_database)[0] == delivery_id("1995-09", 0)
 
 
@@ -136,7 +137,7 @@ def test_publication_and_replay(runtime_database, monkeypatch):
         runtime_database, "tests/sql/accepted_month.sql", october_parameters
     ).fetchone()
     assert all(october_data)
-    held = run_delivery(request(1, 0))
+    held = run_delivery(request(1))
     assert (baseline["status"], held["status"]) == ("published", "held")
     evidence = held["evidence"]
     assert evidence["checked_orders"] > 0
@@ -150,7 +151,7 @@ def test_publication_and_replay(runtime_database, monkeypatch):
     baseline_count = state(runtime_database)[2]
     assert baseline_count == evidence["checked_orders"]
 
-    candidate = request(2, 0)
+    candidate = request(2)
     prepare_candidate(candidate)
     validated = validate_candidate(candidate)
     assert validated["status"] == "validated"
@@ -170,8 +171,8 @@ def test_publication_and_replay(runtime_database, monkeypatch):
         raise AssertionError("Replay must reuse retained report")
 
     monkeypatch.setattr(delivery, "validate", unexpected_validation)
-    assert run_delivery(request(1, 0)) == held
-    assert run_delivery(request(2, 0)) == corrected
+    assert run_delivery(request(1)) == held
+    assert run_delivery(request(2)) == corrected
     assert run_delivery(request()) == baseline
     assert state(runtime_database)[0] == delivery_id("1995-09", 2)
     assert state(runtime_database, "1995-10")[0] == october["delivery_id"]
@@ -181,18 +182,18 @@ def test_publication_and_replay(runtime_database, monkeypatch):
     )
 
 
-def test_stale_predecessor_conflicts(runtime_database):
-    assert run_delivery(request(month="1995-10"))["status"] == "published"
-    first = request(1, 0, month="1995-10")
-    stale_request = request(2, 0, month="1995-10")
-    for candidate in (first, stale_request):
+def test_older_valid_snapshot_is_stale(runtime_database):
+    newer = request(2, month="1995-10")
+    older = request(1, month="1995-10")
+    for candidate in (newer, older):
         prepare_candidate(candidate)
         assert validate_candidate(candidate)["status"] == "validated"
-    assert publish_candidate(first)["status"] == "published"
-    stale = publish_candidate(stale_request)
-    assert stale["status"] == "conflict"
-    assert publish_candidate(stale_request) == stale
-    assert state(runtime_database, "1995-10")[0] == delivery_id("1995-10", 1)
+    assert publish_candidate(newer)["status"] == "published"
+    stale = publish_candidate(older)
+    assert stale["status"] == "stale"
+    assert publish_candidate(older) == stale
+    assert validate_candidate(older) == stale
+    assert state(runtime_database, "1995-10")[0] == delivery_id("1995-10", 2)
 
 
 @pytest.mark.parametrize("failure", ["incomplete", "native-error", "exception"])
@@ -233,26 +234,51 @@ def test_validator_failure_preserves_pending(runtime_database, monkeypatch, fail
     assert publish_candidate(candidate)["status"] == "published"
 
 
-def test_changed_input_and_contract_conflict(runtime_database, source_admin_database, tmp_path):
+def test_changed_input_and_contract_conflict(
+    runtime_database, source_admin_database, tmp_path, monkeypatch
+):
     original = run_delivery(request())
     execute(source_admin_database, "tests/sql/mutate_source.sql", {"delta": 1})
     try:
-        with pytest.raises(ValueError, match="conflicts with input"):
+        with pytest.raises(ValueError, match="input"):
             run_delivery(request())
     finally:
         execute(source_admin_database, "tests/sql/mutate_source.sql", {"delta": -1})
     contract = tmp_path / "orders.yaml"
     contract.write_text(CONTRACT_PATH.read_text().replace("mustBe: 0", "mustBe: 1", 1))
-    with pytest.raises(ValueError, match="conflicts with input or contract"):
+    with pytest.raises(ValueError, match="contract"):
         run_delivery(request(), contract)
     with pytest.raises(ValueError, match="conflicts with contract"):
         validate_candidate(request(), contract)
     with pytest.raises(ValueError, match="conflicts with contract"):
         publish_candidate(request(), contract)
-    prepare_candidate(request(2, 0))
-    with pytest.raises(ValueError, match="predecessor"):
-        prepare_candidate(request(2, 1))
+    with monkeypatch.context() as changed:
+        changed.setattr(
+            delivery,
+            "snapshot_for_revision",
+            lambda revision: snapshot_for_revision(revision)._replace(
+                source_snapshot_at=snapshot_for_revision(revision).source_snapshot_at
+                + timedelta(seconds=1)
+            ),
+        )
+        with pytest.raises(ValueError, match="timestamp"):
+            prepare_candidate(request())
     assert run_delivery(request()) == original
+
+
+def test_source_timestamp_collision_rejects_other_identity(runtime_database, monkeypatch):
+    original = prepare_candidate(request())
+    with monkeypatch.context() as changed:
+        changed.setattr(
+            delivery,
+            "snapshot_for_revision",
+            lambda revision: snapshot_for_revision(revision)._replace(
+                source_snapshot_at=original["source_snapshot_at"]
+            ),
+        )
+        with pytest.raises(psycopg.errors.UniqueViolation):
+            prepare_candidate(request(2))
+    assert state(runtime_database) == (None, 1, 0)
 
 
 def test_contract_wording_changes_preserve_publication_and_replay(runtime_database, tmp_path):
@@ -283,7 +309,7 @@ def test_contract_wording_changes_preserve_publication_and_replay(runtime_databa
 def test_diagnostic_matches_contract_and_is_bounded(
     runtime_database, source_admin_database, faults
 ):
-    candidate = request(1, 0)
+    candidate = request(1)
     parameters = {
         "month_start": candidate.month_start,
         "next_month_start": candidate.next_month_start,
@@ -352,7 +378,7 @@ def test_diagnostic_error_preserves_held_result(runtime_database, monkeypatch, f
         monkeypatch.setattr(validation, "execute", unavailable)
     else:
         monkeypatch.setattr(delivery, "validate", invalid_diagnostic)
-    held = run_delivery(request(1, 0))
+    held = run_delivery(request(1))
     assert held["status"] == "held"
     assert held["report"]["result"] == "failed"
     assert held["report"]["runId"]
@@ -361,7 +387,7 @@ def test_diagnostic_error_preserves_held_result(runtime_database, monkeypatch, f
     assert held["evidence"]["checked_orders"] is None
     assert held["evidence"]["failed_orders"] is None
     assert held["evidence"]["failure_rate"] is None
-    assert publish_candidate(request(1, 0)) == held
+    assert publish_candidate(request(1)) == held
     assert state(runtime_database)[0] == delivery_id("1995-09", 0)
 
 
@@ -388,6 +414,13 @@ def test_concurrent_replay_publishes_once(runtime_database):
     assert state(runtime_database)[0] == delivery_id("1995-09", 0)
 
 
+def test_concurrent_versions_keep_newest_publication(runtime_database):
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        results = list(workers.map(run_delivery, (request(2), request())))
+    assert {result["status"] for result in results} <= {"published", "stale"}
+    assert state(runtime_database)[0] == delivery_id("1995-09", 2)
+
+
 def test_validator_cannot_publish(runtime_database, monkeypatch):
     prepared = prepare_candidate(request())
     with monkeypatch.context() as environment:
@@ -404,11 +437,7 @@ def test_validator_cannot_publish(runtime_database, monkeypatch):
                 execute(
                     validator,
                     "sql/publish.sql",
-                    {
-                        "delivery_id": prepared["delivery_id"],
-                        "reporting_month": request().month_start,
-                        "predecessor": None,
-                    },
+                    {"delivery_id": prepared["delivery_id"]},
                 )
             assert (
                 execute(
