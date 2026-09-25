@@ -1,0 +1,22 @@
+airflow:
+  dagProcessor:
+    extraVolumes:
+      - name: ukeire-orders
+        configMap:
+          name: ukeire-orders
+          optional: true
+    extraVolumeMounts:
+      - name: ukeire-orders
+        mountPath: /opt/airflow/dags/ukeire_orders
+        readOnly: true
+  workers:
+    celery:
+      extraVolumes:
+        - name: ukeire-orders
+          configMap:
+            name: ukeire-orders
+            optional: true
+      extraVolumeMounts:
+        - name: ukeire-orders
+          mountPath: /opt/airflow/dags/ukeire_orders
+          readOnly: true

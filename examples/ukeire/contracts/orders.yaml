@@ -1,0 +1,69 @@
+apiVersion: v3.2.0
+kind: DataContract
+id: urn:openteams:order-reconciliation
+name: Order correction agreement
+version: 1.0.0
+status: active
+team:
+  name: Order data producer
+description:
+  purpose: Prevent incomplete historical corrections from changing accepted sales reporting.
+  usage: >
+    Complete replacement deliveries. Historical corrections retain order identity
+    and date. Reconciliation includes tax. Reported net sales exclude tax.
+  limitations: >
+    Arithmetic consistency cannot establish freshness or completeness.
+    Equally stale records, absent orders, and offsetting errors can pass.
+servers:
+  - server: warehouse
+    type: postgres
+    host: ${TARGET_DB_HOST}
+    port: ${TARGET_DB_PORT}
+    database: ${TARGET_DB_NAME}
+    schema: ${TARGET_DB_SCHEMA}
+schema:
+  - name: staged_order
+    description: >
+      One header per candidate and order key, enforced by database primary key.
+    quality:
+      - id: nonempty
+        name: Delivery contains orders
+        type: sql
+        query: |
+          SELECT COUNT(*)
+          FROM "${schema}".staged_order AS o
+          INNER JOIN "${schema}".delivery AS d ON d.delivery_id = o.delivery_id
+          WHERE d.reporting_month = DATE '${REPORTING_MONTH}'
+            AND d.candidate_revision = ${CANDIDATE_REVISION}
+        mustBeGreaterThan: 0
+      - id: order-charge-match
+        name: Order charge reconciles
+        type: sql
+        dimension: consistency
+        businessImpact: Incomplete correction can misstate accepted sales.
+        description: >
+          Header total equals summed line charges after discount and tax.
+          Exact decimal arithmetic with cent truncation follows TPC H 3.0.1
+          section 3.3.2.1. Missing lines fail.
+        query: |
+          SELECT COUNT(*)
+          FROM (
+              SELECT o.order_key
+              FROM "${schema}".staged_order AS o
+              LEFT JOIN "${schema}".staged_lineitem AS l
+                ON l.delivery_id = o.delivery_id
+               AND l.order_key = o.order_key
+              INNER JOIN "${schema}".delivery AS d ON d.delivery_id = o.delivery_id
+              WHERE d.reporting_month = DATE '${REPORTING_MONTH}'
+                AND d.candidate_revision = ${CANDIDATE_REVISION}
+              GROUP BY o.order_key, o.declared_total
+              HAVING COUNT(l.line_number) = 0
+                 OR o.declared_total IS DISTINCT FROM SUM(
+                     trunc(
+                         trunc(l.extended_price * (1 - l.discount), 2)
+                         * (1 + l.tax),
+                         2
+                     )
+                 )
+          ) AS inconsistent_orders
+        mustBe: 0

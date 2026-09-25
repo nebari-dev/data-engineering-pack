@@ -1,0 +1,123 @@
+from types import SimpleNamespace
+
+import psycopg
+import pytest
+from datacontract.model.exceptions import DataContractException
+from pydantic import ValidationError
+
+from contract_delivery.delivery import DeliveryRequest
+from contract_delivery.store import (
+    connect_source,
+    connect_source_admin,
+    connect_store_admin,
+    connect_target,
+)
+from contract_delivery.validation import (
+    CONTRACT_PATH,
+    contract_server,
+    load_active_contract,
+)
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"reporting_month": "1995-13", "candidate_revision": 0, "expected_revision": None},
+        {"reporting_month": "1995-09' OR 1=1", "candidate_revision": 0, "expected_revision": None},
+        {"reporting_month": "1995-09", "candidate_revision": True, "expected_revision": None},
+        {"reporting_month": "1995-09", "candidate_revision": -1, "expected_revision": None},
+        {"reporting_month": "1995-09", "candidate_revision": 2**31, "expected_revision": None},
+        {"reporting_month": "1995-09", "candidate_revision": 2, "expected_revision": -1},
+        {"reporting_month": "1995-09", "candidate_revision": 2, "expected_revision": 2},
+        {"reporting_month": "1995-09", "candidate_revision": 2, "expected_revision": True},
+        {
+            "reporting_month": "1995-09",
+            "candidate_revision": 0,
+            "expected_revision": None,
+            "bypass": True,
+        },
+    ],
+)
+def test_request_rejects_invalid_scope(payload):
+    with pytest.raises(ValidationError):
+        DeliveryRequest.model_validate(payload)
+
+
+def test_contract_server_requires_one_named_server():
+    for servers in ([], [SimpleNamespace(server=None)], [SimpleNamespace(server="a")] * 2):
+        with pytest.raises(ValueError, match="exactly one named server"):
+            contract_server(SimpleNamespace(servers=servers))
+
+
+def test_required_business_rules(tmp_path):
+    contract = tmp_path / "orders.yaml"
+    contract.write_text(CONTRACT_PATH.read_text().replace("id: order-charge-match", "id: other"))
+    with pytest.raises(ValueError, match="required business rules"):
+        load_active_contract(contract)
+
+
+@pytest.mark.parametrize(
+    ("contract_text", "error"),
+    [
+        ("apiVersion: [", DataContractException),
+        (
+            CONTRACT_PATH.read_text().replace("id: urn:openteams:order-reconciliation\n", ""),
+            DataContractException,
+        ),
+        (CONTRACT_PATH.read_text().replace("status: active", "status: draft"), ValueError),
+        (
+            CONTRACT_PATH.read_text().replace("id: nonempty", "id: order-charge-match"),
+            ValueError,
+        ),
+    ],
+    ids=["malformed-yaml", "invalid-odcs", "inactive", "duplicate-rules"],
+)
+def test_contract_loader_rejects_invalid_contracts(tmp_path, contract_text, error):
+    contract = tmp_path / "orders.yaml"
+    contract.write_text(contract_text)
+    with pytest.raises(error):
+        load_active_contract(contract)
+
+
+def test_connection_settings_preserve_role_boundaries(monkeypatch):
+    settings = {
+        "SOURCE_DB_HOST": "source.example",
+        "SOURCE_DB_PORT": "15432",
+        "SOURCE_DB_NAME": "source_data",
+        "SOURCE_DB_USER": "source_reader",
+        "SOURCE_DB_PASSWORD": "source_password",
+        "SOURCE_ADMIN_USER": "source_admin",
+        "SOURCE_ADMIN_PASSWORD": "source_admin_password",
+        "TARGET_DB_HOST": "target.example",
+        "TARGET_DB_PORT": "25432",
+        "TARGET_DB_NAME": "target_data",
+        "TARGET_DB_USER": "target_publisher",
+        "TARGET_DB_PASSWORD": "target_password",
+        "STORE_ADMIN_USER": "store_admin",
+        "STORE_ADMIN_PASSWORD": "store_admin_password",
+    }
+    for name, value in settings.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr(psycopg, "connect", lambda **options: options)
+
+    for connect, location, role, database in (
+        (connect_source, "SOURCE", "SOURCE_DB", "source_data"),
+        (connect_target, "TARGET", "TARGET_DB", "target_data"),
+        (connect_store_admin, "TARGET", "STORE_ADMIN", "postgres"),
+        (connect_source_admin, "SOURCE", "SOURCE_ADMIN", "source_data"),
+    ):
+        options = connect()
+        assert options["host"] == settings[f"{location}_DB_HOST"]
+        assert options["port"] == settings[f"{location}_DB_PORT"]
+        assert options["dbname"] == database
+        assert options["user"] == settings[f"{role}_USER"]
+        assert options["password"] == settings[f"{role}_PASSWORD"]
+
+
+def test_selected_contract_preserves_raw_text():
+    request = DeliveryRequest(reporting_month="1995-09", candidate_revision=2, expected_revision=0)
+    raw, contract = load_active_contract(request=request)
+    assert raw == CONTRACT_PATH.read_text()
+    assert "1995-09-01" in contract.schema_[0].quality[0].query
+    assert "candidate_revision = 2" in contract.schema_[0].quality[0].query
+    assert "${REPORTING_MONTH}" not in contract.schema_[0].quality[0].query

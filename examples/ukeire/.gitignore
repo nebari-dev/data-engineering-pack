@@ -1,0 +1,5 @@
+artifacts/
+*.env
+!example.env
+.pytest_cache/
+.ruff_cache/

@@ -1,0 +1,56 @@
+from datetime import timedelta
+from pathlib import Path
+
+from airflow.providers.cncf.kubernetes.operators.pod import KubernetesPodOperator
+from airflow.sdk import DAG, Param
+from kubernetes.client import models as k8s
+
+DEPLOYMENT_DIR = Path(__file__).parent
+POD_IMAGE = (DEPLOYMENT_DIR / "image").read_text().strip()
+POD_NAMESPACE = (DEPLOYMENT_DIR / "namespace").read_text().strip()
+if not POD_IMAGE or not POD_NAMESPACE:
+    raise ValueError("Deployment image and namespace must be set")
+
+with DAG(
+    "ukeire_orders",
+    schedule=None,
+    catchup=False,
+    max_active_runs=1,
+    default_args={
+        "retries": 1,
+        "retry_delay": timedelta(seconds=30),
+        "execution_timeout": timedelta(minutes=5),
+    },
+    params={
+        "reporting_month": Param("1995-09", type="string", pattern="^[0-9]{4}-(0[1-9]|1[0-2])$"),
+        "candidate_revision": Param(0, type="integer", minimum=0),
+        "expected_revision": Param(None, type=["integer", "null"], minimum=0),
+    },
+) as dag:
+
+    def delivery_task(task_id, command, secret="ukeire-runtime"):
+        return KubernetesPodOperator(
+            task_id=task_id,
+            namespace=POD_NAMESPACE,
+            image=POD_IMAGE,
+            arguments=[command, "{{ params | tojson }}"],
+            env_from=[
+                k8s.V1EnvFromSource(
+                    config_map_ref=k8s.V1ConfigMapEnvSource(name="ukeire-settings")
+                ),
+                k8s.V1EnvFromSource(secret_ref=k8s.V1SecretEnvSource(name=secret)),
+            ],
+            in_cluster=True,
+            automount_service_account_token=False,
+            deferrable=False,
+            log_pod_spec_on_failure=False,
+            container_resources=k8s.V1ResourceRequirements(
+                requests={"cpu": "250m", "memory": "512Mi"},
+                limits={"cpu": "1", "memory": "1Gi"},
+            ),
+        )
+
+    prepare = delivery_task("prepare_candidate", "prepare")
+    validate = delivery_task("validate_contract", "validate", "ukeire-validator")
+    publish = delivery_task("publish_accepted_data", "publish")
+    prepare >> validate >> publish

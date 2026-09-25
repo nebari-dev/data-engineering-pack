@@ -1,8 +1,11 @@
 .git/
+.git
+AGENTS.md
 .github/
 .worktrees/
 ci/
 tests/
+examples/
 scripts/lint-*.py
 scripts/*-ci-*
 scripts/build-chart-dependencies.sh
