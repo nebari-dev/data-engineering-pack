@@ -1,4 +1,6 @@
+import json
 import logging
+from hashlib import sha256
 from pathlib import Path
 
 from datacontract.data_contract import DataContract
@@ -24,24 +26,38 @@ def contract_server(contract):
     return servers[0].server
 
 
-def load_active_contract(contract_path=CONTRACT_PATH, request=None):
-    contract_text = contract_path.read_text()
-    selected_text = (
-        contract_text.replace("${REPORTING_MONTH}", request.month_start.isoformat()).replace(
-            "${CANDIDATE_REVISION}", str(request.candidate_revision)
-        )
-        if request is not None
-        else contract_text
+def contract_fingerprint(contract):
+    definition = contract.model_dump(
+        mode="json", by_alias=True, exclude_none=True, exclude={"name", "description"}
     )
+    for model in definition.get("schema", []):
+        model.pop("description", None)
+        for rule in model.get("quality", []):
+            rule.pop("name", None)
+            rule.pop("description", None)
+    canonical = json.dumps(definition, sort_keys=True, separators=(",", ":"))
+    return sha256(canonical.encode()).hexdigest()
+
+
+def load_active_contract(contract_path=CONTRACT_PATH, request=None):
     contract = DataContract(
-        data_contract_str=selected_text,
+        data_contract_str=contract_path.read_text(),
         inline_references=False,
     ).get_data_contract()
     if contract.status != "active":
         raise ValueError("Contract status must be active")
     contract_server(contract)
     quality_ids(contract)
-    return contract_text, contract
+    # Fingerprint definition before binding monthly request values.
+    fingerprint = contract_fingerprint(contract)
+    if request is not None:
+        for model in contract.schema_ or []:
+            for rule in model.quality or []:
+                if rule.query is not None:
+                    rule.query = rule.query.replace(
+                        "${REPORTING_MONTH}", request.month_start.isoformat()
+                    ).replace("${CANDIDATE_REVISION}", str(request.candidate_revision))
+    return fingerprint, contract
 
 
 def validate(contract):

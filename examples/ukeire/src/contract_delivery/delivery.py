@@ -1,7 +1,6 @@
 import os
 import re
 from datetime import date
-from hashlib import sha256
 from uuid import NAMESPACE_URL, uuid5
 
 import psycopg
@@ -60,7 +59,7 @@ def _lock(target):
 
 def _registered(target, request, contract_path):
     identity = delivery_id(request.reporting_month, request.candidate_revision)
-    contract_text, contract = load_active_contract(contract_path, request)
+    contract_digest, contract = load_active_contract(contract_path, request)
     result = execute(target, "sql/get_delivery.sql", {"delivery_id": identity}).fetchone()
     if result is None:
         raise ValueError("Prepare candidate before validation or publication")
@@ -75,14 +74,13 @@ def _registered(target, request, contract_path):
         or result["expected_predecessor_id"] != predecessor
     ):
         raise ValueError("Candidate identity conflicts with reporting period or predecessor")
-    if result["contract_digest"] != sha256(contract_text.encode()).hexdigest():
+    if result["contract_digest"] != contract_digest:
         raise ValueError("Candidate identity conflicts with contract")
     return contract, result
 
 
 def prepare_candidate(request: DeliveryRequest, contract_path=CONTRACT_PATH):
-    contract_text, _ = load_active_contract(contract_path)
-    contract_digest = sha256(contract_text.encode()).hexdigest()
+    contract_digest, _ = load_active_contract(contract_path)
     identity = delivery_id(request.reporting_month, request.candidate_revision)
     predecessor_id = (
         delivery_id(request.reporting_month, request.expected_revision)

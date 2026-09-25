@@ -4,7 +4,6 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from decimal import Decimal
-from hashlib import sha256
 
 import psycopg
 import pytest
@@ -51,6 +50,7 @@ def run_delivery(candidate, contract_path=CONTRACT_PATH):
 
 
 def test_fixture_month_scope(source_database, runtime_database):
+    contract_digest, _ = validation.load_active_contract()
     schema = os.environ["TARGET_DB_SCHEMA"]
     options = f"{os.environ.get('PGOPTIONS', '')} -c search_path={schema}"
     with connect_target(options=options) as probe:
@@ -77,7 +77,7 @@ def test_fixture_month_scope(source_database, runtime_database):
         assert prepared["snapshot_name"] == snapshot_for_revision(revision).name
         assert prepared["delivery_id"] == delivery_id(candidate.reporting_month, revision)
         assert prepared["input_digest"].startswith("sha256-rows-v1:")
-        assert prepared["contract_digest"] == sha256(CONTRACT_PATH.read_bytes()).hexdigest()
+        assert prepared["contract_digest"] == contract_digest
         staged_keys = execute(
             runtime_database,
             "tests/sql/staged_keys.sql",
@@ -242,13 +242,41 @@ def test_changed_input_and_contract_conflict(runtime_database, source_admin_data
     finally:
         execute(source_admin_database, "tests/sql/mutate_source.sql", {"delta": -1})
     contract = tmp_path / "orders.yaml"
-    contract.write_text(CONTRACT_PATH.read_text() + "\n")
+    contract.write_text(CONTRACT_PATH.read_text().replace("mustBe: 0", "mustBe: 1", 1))
     with pytest.raises(ValueError, match="conflicts with input or contract"):
         run_delivery(request(), contract)
+    with pytest.raises(ValueError, match="conflicts with contract"):
+        validate_candidate(request(), contract)
+    with pytest.raises(ValueError, match="conflicts with contract"):
+        publish_candidate(request(), contract)
     prepare_candidate(request(2, 0))
     with pytest.raises(ValueError, match="predecessor"):
         prepare_candidate(request(2, 1))
     assert run_delivery(request()) == original
+
+
+def test_contract_wording_changes_preserve_publication_and_replay(runtime_database, tmp_path):
+    candidate = request()
+    prepared = prepare_candidate(candidate)
+    fingerprint, contract = delivery.load_active_contract()
+    contract.name = "Updated display name"
+    contract.description.purpose = "Updated publication description"
+    contract.schema_[0].description = "Updated order description"
+    for rule in contract.schema_[0].quality:
+        rule.name = f"Updated label for {rule.id}"
+        rule.description = f"Updated explanation for {rule.id}"
+    contract_path = tmp_path / "orders.yaml"
+    contract_path.write_text(
+        "# Editorial change\n"
+        + contract.model_dump_json(by_alias=True, exclude_none=True, indent=2)
+        + "\n"
+    )
+    assert delivery.load_active_contract(contract_path)[0] == fingerprint
+    assert prepare_candidate(candidate, contract_path) == prepared
+    assert validate_candidate(candidate, contract_path)["status"] == "validated"
+    published = publish_candidate(candidate)
+    assert published["status"] == "published"
+    assert run_delivery(candidate, contract_path) == published
 
 
 @pytest.mark.parametrize("faults", [2, 12])

@@ -114,10 +114,31 @@ def test_connection_settings_preserve_role_boundaries(monkeypatch):
         assert options["password"] == settings[f"{role}_PASSWORD"]
 
 
-def test_selected_contract_preserves_raw_text():
+def test_selected_contract_preserves_fingerprint():
     request = DeliveryRequest(reporting_month="1995-09", candidate_revision=2, expected_revision=0)
-    raw, contract = load_active_contract(request=request)
-    assert raw == CONTRACT_PATH.read_text()
+    fingerprint, _ = load_active_contract()
+    selected_fingerprint, contract = load_active_contract(request=request)
+    assert selected_fingerprint == fingerprint
     assert "1995-09-01" in contract.schema_[0].quality[0].query
     assert "candidate_revision = 2" in contract.schema_[0].quality[0].query
     assert "${REPORTING_MONTH}" not in contract.schema_[0].quality[0].query
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        ("mustBe: 0", "mustBe: 1"),
+        ("SUM(", "MAX("),
+        ("name: staged_order", "name: different_orders"),
+        ("version: 1.0.0", "version: 1.0.1"),
+    ],
+    ids=["threshold", "query", "model-name", "version"],
+)
+def test_contract_fingerprint_tracks_rule_and_identity_changes(tmp_path, before, after):
+    fingerprint, _ = load_active_contract()
+    original = CONTRACT_PATH.read_text()
+    assert before in original
+    contract_path = tmp_path / "orders.yaml"
+    contract_path.write_text(original.replace(before, after, 1))
+    changed_fingerprint, _ = load_active_contract(contract_path)
+    assert changed_fingerprint != fingerprint
