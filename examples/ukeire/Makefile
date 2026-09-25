@@ -9,7 +9,12 @@ endif
 export
 export PYTHONPATH := $(CURDIR)/src
 
+REPORTING_MONTH ?= 1995-09
+CANDIDATE_REVISION ?= 0
+EXPECTED_REVISION ?= null
+
 .PHONY: setup lint format test prepare-source integration integration-separate contract-check image image-load store-up store-init store-delete dag-bootstrap dag-deploy
+.PHONY: airflow-run airflow-original airflow-order-total-updated airflow-order-total-and-items-updated
 
 setup:
 	uv sync --locked --python "$(PYTHON_VERSION)"
@@ -18,8 +23,7 @@ lint:
 	.venv/bin/ruff check src dags scripts/*.py tests
 	.venv/bin/ruff format --check src dags scripts/*.py tests
 	.venv/bin/sqlfluff lint --config pyproject.toml sql tests/sql
-	bash -n scripts/postgres.sh
-	bash -n scripts/cluster.sh
+	bash -n scripts/*.sh
 
 format:
 	.venv/bin/ruff check --fix src dags scripts/*.py tests
@@ -61,3 +65,15 @@ dag-bootstrap:
 
 dag-deploy:
 	bash scripts/cluster.sh dag-deploy
+
+airflow-run:
+	@bash scripts/airflow-run.sh
+
+airflow-original:
+	@$(MAKE) --no-print-directory airflow-run CANDIDATE_REVISION=0 EXPECTED_REVISION=null
+
+airflow-order-total-updated:
+	@$(MAKE) --no-print-directory airflow-run CANDIDATE_REVISION=1 EXPECTED_REVISION=0
+
+airflow-order-total-and-items-updated:
+	@$(MAKE) --no-print-directory airflow-run CANDIDATE_REVISION=2 EXPECTED_REVISION=0
