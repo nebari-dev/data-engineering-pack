@@ -1,10 +1,13 @@
+import sys
 from datetime import UTC, datetime
 from uuid import uuid4
 
+import pytest
 from openlineage.client.event_v2 import RunState
 
 from contract_delivery import lineage
-from contract_delivery.models import DeliveryRequest
+from contract_delivery.__main__ import main
+from contract_delivery.models import DeliveryRequest, Snapshot
 
 
 class RecordingClient:
@@ -40,16 +43,22 @@ def request(revision):
 def test_prepare_emits_selected_source_and_committed_candidate(monkeypatch):
     client = setup_lineage(monkeypatch)
     run = lineage.LineageRun("prepare", request(1))
+    snapshot = Snapshot(
+        "Selected source",
+        "alternate_orders",
+        "alternate_items",
+        datetime(2026, 9, 15, tzinfo=UTC),
+    )
     run.start()
-    run.finish(RunState.COMPLETE, {"status": "pending"})
+    run.finish(RunState.COMPLETE, {"status": "pending"}, snapshot=snapshot)
 
     start, completed = client.events
     assert (start.eventType, completed.eventType) == (RunState.START, RunState.COMPLETE)
     assert start.run.runId == completed.run.runId
     assert completed.run.facets["parent"].job.name == "ukeire_orders.prepare_candidate"
     assert {dataset.name for dataset in completed.inputs} == {
-        "tpch_source.tpch_corrected_source.orders",
-        "tpch_source.tpch_raw.lineitem",
+        "tpch_source.alternate_orders.orders",
+        "tpch_source.alternate_items.lineitem",
     }
     assert {dataset.name for dataset in completed.outputs} == {
         "orders_target.order_contract.staged_order",
@@ -91,11 +100,26 @@ def test_held_and_stale_publication_never_emit_accepted_output(monkeypatch):
 
 def test_failed_prepare_emits_terminal_event_without_datasets(monkeypatch):
     client = setup_lineage(monkeypatch)
-    run = lineage.LineageRun("prepare", request(3))
-    run.start()
-    run.finish(RunState.FAIL)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["contract_delivery", "prepare", request(3).model_dump_json()],
+    )
+    with pytest.raises(ValueError, match="Fixture has no candidate revision 3"):
+        main()
 
     assert [event.eventType for event in client.events] == [RunState.START, RunState.FAIL]
+    assert client.events[-1].inputs == []
+    assert client.events[-1].outputs == []
+
+
+def test_missing_preparation_snapshot_keeps_terminal_event(monkeypatch):
+    client = setup_lineage(monkeypatch)
+    run = lineage.LineageRun("prepare", request(1))
+    run.start()
+    run.finish(RunState.COMPLETE, {"status": "pending"})
+
+    assert [event.eventType for event in client.events] == [RunState.START, RunState.COMPLETE]
     assert client.events[-1].inputs == []
     assert client.events[-1].outputs == []
 

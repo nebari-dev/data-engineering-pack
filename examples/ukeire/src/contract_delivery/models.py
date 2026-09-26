@@ -1,5 +1,6 @@
 import re
-from datetime import date
+from datetime import date, datetime
+from typing import NamedTuple
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -38,3 +39,10 @@ class DeliveryRequest(BaseModel):
     @property
     def delivery_id(self) -> UUID:
         return delivery_id(self.reporting_month, self.candidate_revision)
+
+
+class Snapshot(NamedTuple):
+    name: str
+    orders_schema: str
+    items_schema: str
+    source_snapshot_at: datetime

@@ -10,6 +10,7 @@ from contract_delivery.delivery import (
     publish_candidate,
     validate_candidate,
 )
+from contract_delivery.fixture import snapshot_for_revision
 from contract_delivery.lineage import LineageRun
 from contract_delivery.models import DeliveryRequest
 from contract_delivery.store import (
@@ -22,9 +23,9 @@ from contract_delivery.store import (
 from contract_delivery.validation import load_active_contract
 
 
-def _try_lineage(action, *args):
+def _try_lineage(action, *args, **kwargs):
     try:
-        return action(*args)
+        return action(*args, **kwargs)
     except Exception:
         logging.getLogger(__name__).exception("OpenLineage event unavailable")
         return None
@@ -85,12 +86,16 @@ def main():
     lineage = _try_lineage(LineageRun, args.command, request)
     if lineage:
         _try_lineage(lineage.start)
+    snapshot = None
     try:
-        result = {
-            "prepare": prepare_candidate,
-            "validate": validate_candidate,
-            "publish": publish_candidate,
-        }[args.command](request)
+        if args.command == "prepare":
+            snapshot = snapshot_for_revision(request.candidate_revision)
+            result = prepare_candidate(request, snapshot)
+        else:
+            result = {
+                "validate": validate_candidate,
+                "publish": publish_candidate,
+            }[args.command](request)
     except Exception:
         if lineage:
             _try_lineage(lineage.finish, RunState.FAIL)
@@ -114,7 +119,12 @@ def main():
     }[args.command]
     accepted = expected_status is None or result["status"] in expected_status
     if lineage:
-        _try_lineage(lineage.finish, RunState.COMPLETE if accepted else RunState.FAIL, result)
+        _try_lineage(
+            lineage.finish,
+            RunState.COMPLETE if accepted else RunState.FAIL,
+            result,
+            snapshot=snapshot,
+        )
     return 0 if accepted else 1
 
 

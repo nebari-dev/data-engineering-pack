@@ -21,7 +21,7 @@ from openlineage.client.generated.parent_run import ParentRunFacet
 from openlineage.client.generated.parent_run import Run as ParentRun
 from psycopg.rows import dict_row
 
-from contract_delivery.fixture import sources_for_revision
+from contract_delivery.models import Snapshot
 from contract_delivery.store import connect_target, execute
 
 PRODUCER = "https://github.com/nebari-dev/data-engineering-pack"
@@ -123,7 +123,7 @@ class LineageRun:
     def start(self):
         self._emit(RunState.START)
 
-    def finish(self, state, result=None):
+    def finish(self, state, result=None, *, snapshot: Snapshot | None = None):
         if self.client is None:
             return
         if result is None:
@@ -150,10 +150,11 @@ class LineageRun:
             inputs = []
             outputs = []
             if self.command == "prepare":
-                orders_schema, lines_schema = sources_for_revision(self.request.candidate_revision)
+                if snapshot is None:
+                    raise ValueError("Preparation snapshot unavailable")
                 inputs = [
-                    _dataset("SOURCE", orders_schema, "orders", InputDataset),
-                    _dataset("SOURCE", lines_schema, "lineitem", InputDataset),
+                    _dataset("SOURCE", snapshot.orders_schema, "orders", InputDataset),
+                    _dataset("SOURCE", snapshot.items_schema, "lineitem", InputDataset),
                 ]
                 if state == RunState.COMPLETE:
                     outputs = _candidate(OutputDataset)

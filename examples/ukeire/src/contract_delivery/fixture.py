@@ -1,13 +1,6 @@
 from datetime import UTC, datetime
-from typing import NamedTuple
 
-
-class Snapshot(NamedTuple):
-    name: str
-    orders_schema: str
-    items_schema: str
-    source_snapshot_at: datetime
-
+from contract_delivery.models import Snapshot
 
 REVISION_SNAPSHOTS = {
     0: Snapshot("Original order data", "tpch_raw", "tpch_raw", datetime(2026, 9, 14, tzinfo=UTC)),

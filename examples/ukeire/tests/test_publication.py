@@ -22,7 +22,7 @@ from contract_delivery.fixture import (
     sources_for_revision,
 )
 from contract_delivery.models import DeliveryRequest, delivery_id
-from contract_delivery.store import connect_target, execute, stage
+from contract_delivery.store import connect_target, execute, source_digest, stage
 from contract_delivery.validation import CONTRACT_PATH
 
 pytestmark = pytest.mark.integration
@@ -44,7 +44,11 @@ def state(connection, month="1995-09"):
 
 
 def run_delivery(candidate, contract_path=CONTRACT_PATH):
-    prepare_candidate(candidate, contract_path)
+    prepare_candidate(
+        candidate,
+        snapshot_for_revision(candidate.candidate_revision),
+        contract_path=contract_path,
+    )
     checked = validate_candidate(candidate, contract_path)
     if checked["status"] not in ("validated", "published"):
         return checked
@@ -72,7 +76,7 @@ def test_fixture_month_scope(source_database, runtime_database):
         assert 0 < len(order_keys) < 2204
         assert len(keys) - len(order_keys) > len(order_keys)
         assert 1575 in order_keys
-        prepared = prepare_candidate(candidate)
+        prepared = prepare_candidate(candidate, snapshot_for_revision(revision))
         assert prepared["status"] == "pending"
         assert prepared["reporting_month"] == candidate.month_start
         assert prepared["candidate_revision"] == revision
@@ -87,6 +91,30 @@ def test_fixture_month_scope(source_database, runtime_database):
             {"delivery_id": prepared["delivery_id"]},
         ).fetchall()
         assert staged_keys == keys
+
+
+def test_preparation_uses_supplied_snapshot(source_database, runtime_database):
+    candidate = request()
+    selected = snapshot_for_revision(2)
+    prepared = prepare_candidate(candidate, selected)
+    period = (candidate.month_start, candidate.next_month_start)
+
+    assert prepared["snapshot_name"] == selected.name
+    assert prepared["source_snapshot_at"] == selected.source_snapshot_at
+    original = snapshot_for_revision(0)
+    with source_database.transaction():
+        selected_digest = source_digest(
+            source_database,
+            (selected.orders_schema, selected.items_schema),
+            *period,
+        )
+        original_digest = source_digest(
+            source_database,
+            (original.orders_schema, original.items_schema),
+            *period,
+        )
+    assert prepared["input_digest"] == selected_digest
+    assert prepared["input_digest"] != original_digest
 
 
 def test_corrected_publishes_before_delayed_original(runtime_database):
@@ -163,7 +191,7 @@ def test_publication_and_replay(runtime_database, monkeypatch):
     assert baseline_count == evidence["checked_orders"]
 
     candidate = request(2)
-    prepare_candidate(candidate)
+    prepare_candidate(candidate, snapshot_for_revision(candidate.candidate_revision))
     validated = validate_candidate(candidate)
     assert validated["status"] == "validated"
 
@@ -209,7 +237,7 @@ def test_newer_timestamp_replaces_higher_revision(runtime_database, monkeypatch)
     newer = request(1, month="1995-10")
     older = request(2, month="1995-10")
     for candidate in (newer, older):
-        prepare_candidate(candidate)
+        prepare_candidate(candidate, snapshot_for_revision(candidate.candidate_revision))
         assert validate_candidate(candidate)["status"] == "validated"
     previous = publish_candidate(older)
     assert previous["status"] == "published"
@@ -223,7 +251,7 @@ def test_newer_timestamp_replaces_higher_revision(runtime_database, monkeypatch)
 def test_validator_failure_preserves_pending(runtime_database, monkeypatch, failure):
     original = delivery.validate
     candidate = request()
-    prepared = prepare_candidate(candidate)
+    prepared = prepare_candidate(candidate, snapshot_for_revision(candidate.candidate_revision))
 
     def incomplete_report(*args):
         report = original(*args)
@@ -257,9 +285,7 @@ def test_validator_failure_preserves_pending(runtime_database, monkeypatch, fail
     assert publish_candidate(candidate)["status"] == "published"
 
 
-def test_changed_input_and_contract_conflict(
-    runtime_database, source_admin_database, tmp_path, monkeypatch
-):
+def test_changed_input_and_contract_conflict(runtime_database, source_admin_database, tmp_path):
     original = run_delivery(request())
     execute(source_admin_database, "tests/sql/mutate_source.sql", {"delta": 1})
     try:
@@ -275,38 +301,27 @@ def test_changed_input_and_contract_conflict(
         validate_candidate(request(), contract)
     with pytest.raises(ValueError, match="conflicts with contract"):
         publish_candidate(request(), contract)
-    with monkeypatch.context() as changed:
-        changed.setattr(
-            delivery,
-            "snapshot_for_revision",
-            lambda revision: snapshot_for_revision(revision)._replace(
-                source_snapshot_at=snapshot_for_revision(revision).source_snapshot_at
-                + timedelta(seconds=1)
-            ),
-        )
-        with pytest.raises(ValueError, match="timestamp"):
-            prepare_candidate(request())
+    changed_snapshot = snapshot_for_revision(0)._replace(
+        source_snapshot_at=snapshot_for_revision(0).source_snapshot_at + timedelta(seconds=1)
+    )
+    with pytest.raises(ValueError, match="timestamp"):
+        prepare_candidate(request(), changed_snapshot)
     assert run_delivery(request()) == original
 
 
-def test_source_timestamp_collision_rejects_other_identity(runtime_database, monkeypatch):
-    original = prepare_candidate(request())
-    with monkeypatch.context() as changed:
-        changed.setattr(
-            delivery,
-            "snapshot_for_revision",
-            lambda revision: snapshot_for_revision(revision)._replace(
-                source_snapshot_at=original["source_snapshot_at"]
-            ),
-        )
-        with pytest.raises(psycopg.errors.UniqueViolation):
-            prepare_candidate(request(2))
+def test_source_timestamp_collision_rejects_other_identity(runtime_database):
+    original = prepare_candidate(request(), snapshot_for_revision(0))
+    colliding_snapshot = snapshot_for_revision(2)._replace(
+        source_snapshot_at=original["source_snapshot_at"]
+    )
+    with pytest.raises(psycopg.errors.UniqueViolation):
+        prepare_candidate(request(2), colliding_snapshot)
     assert state(runtime_database) == (None, 1, 0)
 
 
 def test_contract_wording_changes_preserve_publication_and_replay(runtime_database, tmp_path):
     candidate = request()
-    prepared = prepare_candidate(candidate)
+    prepared = prepare_candidate(candidate, snapshot_for_revision(candidate.candidate_revision))
     fingerprint, contract = delivery.load_active_contract()
     contract.name = "Updated display name"
     contract.description.purpose = "Updated publication description"
@@ -321,7 +336,14 @@ def test_contract_wording_changes_preserve_publication_and_replay(runtime_databa
         + "\n"
     )
     assert delivery.load_active_contract(contract_path)[0] == fingerprint
-    assert prepare_candidate(candidate, contract_path) == prepared
+    assert (
+        prepare_candidate(
+            candidate,
+            snapshot_for_revision(candidate.candidate_revision),
+            contract_path=contract_path,
+        )
+        == prepared
+    )
     assert validate_candidate(candidate, contract_path)["status"] == "validated"
     published = publish_candidate(candidate)
     assert published["status"] == "published"
@@ -445,7 +467,7 @@ def test_concurrent_versions_keep_newest_publication(runtime_database):
 
 
 def test_validator_cannot_publish(runtime_database, monkeypatch):
-    prepared = prepare_candidate(request())
+    prepared = prepare_candidate(request(), snapshot_for_revision(0))
     with monkeypatch.context() as environment:
         environment.setenv("TARGET_DB_USER", os.environ["TARGET_VALIDATOR_USER"])
         environment.setenv("TARGET_DB_PASSWORD", os.environ["TARGET_VALIDATOR_PASSWORD"])

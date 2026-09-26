@@ -6,7 +6,6 @@ import pytest
 from datacontract.model.exceptions import DataContractException
 from pydantic import ValidationError
 
-from contract_delivery import delivery
 from contract_delivery.delivery import prepare_candidate
 from contract_delivery.fixture import snapshot_for_revision
 from contract_delivery.models import DeliveryRequest, delivery_id
@@ -51,12 +50,11 @@ def test_request_identity_stays_out_of_payload():
 
 
 @pytest.mark.parametrize("timestamp", [None, datetime(2026, 9, 14)])
-def test_source_snapshot_requires_timezone(monkeypatch, timestamp):
+def test_source_snapshot_requires_timezone(timestamp):
     snapshot = snapshot_for_revision(0)._replace(source_snapshot_at=timestamp)
-    monkeypatch.setattr(delivery, "snapshot_for_revision", lambda _: snapshot)
     request = DeliveryRequest(reporting_month="1995-09", candidate_revision=0)
     with pytest.raises(ValueError, match="timezone"):
-        prepare_candidate(request)
+        prepare_candidate(request, snapshot)
 
 
 def test_contract_server_requires_one_named_server():

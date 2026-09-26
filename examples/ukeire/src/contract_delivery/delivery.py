@@ -5,8 +5,7 @@ import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from contract_delivery.fixture import snapshot_for_revision
-from contract_delivery.models import DeliveryRequest
+from contract_delivery.models import DeliveryRequest, Snapshot
 from contract_delivery.store import connect_source, connect_target, execute, source_digest, stage
 from contract_delivery.validation import (
     CONTRACT_PATH,
@@ -37,10 +36,14 @@ def _registered(target, request, contract_path):
     return contract, result
 
 
-def prepare_candidate(request: DeliveryRequest, contract_path=CONTRACT_PATH):
+def prepare_candidate(
+    request: DeliveryRequest,
+    snapshot: Snapshot,
+    *,
+    contract_path=CONTRACT_PATH,
+):
     contract_digest, _ = load_active_contract(contract_path)
     identity = request.delivery_id
-    snapshot = snapshot_for_revision(request.candidate_revision)
     source_snapshot_at = snapshot.source_snapshot_at
     if not isinstance(source_snapshot_at, datetime) or source_snapshot_at.utcoffset() is None:
         raise ValueError("Source snapshot timestamp must include timezone")
