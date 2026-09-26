@@ -6,9 +6,9 @@ from pathlib import Path
 
 DAG_ID = "ukeire_orders"
 EXPECTED_GRAPH = {
-    "prepare_candidate": {"validate_contract"},
-    "validate_contract": {"publish_accepted_data"},
-    "publish_accepted_data": set(),
+    "prepare_delivery": {"validate_delivery"},
+    "validate_delivery": {"publish_delivery"},
+    "publish_delivery": set(),
 }
 
 

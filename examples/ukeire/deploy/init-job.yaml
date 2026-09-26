@@ -26,6 +26,10 @@ spec:
                 echo 'Source and target database names must differ' >&2
                 exit 1
               fi
+              if [ "$SOURCE_DB_SCHEMA" != tpch_current ]; then
+                echo 'Bundled source setup requires tpch_current schema' >&2
+                exit 1
+              fi
               createdb "$TARGET_DB_NAME"
               source_cmd() {
                 PGHOST="$SOURCE_DB_HOST" PGPORT="$SOURCE_DB_PORT" \

@@ -66,23 +66,67 @@ def execute(connection, filename, parameters=None, **identifiers):
 
 def initialize(connection):
     with connection.transaction():
+        execute(
+            connection,
+            "sql/owner_role.sql",
+            target_owner=os.environ["TARGET_DB_OWNER_ROLE"],
+        )
+        execute(connection, "sql/tpch_functions.sql")
         execute(connection, "sql/staging.sql")
         execute(connection, "sql/publication.sql")
+        execute(connection, "sql/delivery_functions.sql")
+        execute(connection, "sql/decision_function.sql")
         execute(
             connection,
-            "sql/decision_function.sql",
-            target_validator=os.environ["TARGET_VALIDATOR_USER"],
-        )
-        execute(
-            connection,
-            "sql/validation_access.sql",
+            "sql/target_access.sql",
             target_database=os.environ["TARGET_DB_NAME"],
+            target_user=os.environ["TARGET_DB_USER"],
             target_reader=os.environ["TARGET_DB_READER_USER"],
             target_validator=os.environ["TARGET_VALIDATOR_USER"],
         )
 
 
-def source_digest(source_connection, sources, month_start, next_month_start):
+def provision():
+    """Provision disposable store roles and schemas. Reset store after partial failure."""
+    with connect_store_admin() as connection:
+        execute(
+            connection,
+            "sql/target_roles.sql",
+            {
+                "target_password": os.environ["TARGET_DB_PASSWORD"],
+                "target_reader_password": os.environ["TARGET_DB_READER_PASSWORD"],
+                "target_validator_password": os.environ["TARGET_VALIDATOR_PASSWORD"],
+            },
+            target_owner=os.environ["TARGET_DB_OWNER_ROLE"],
+            target_user=os.environ["TARGET_DB_USER"],
+            target_reader=os.environ["TARGET_DB_READER_USER"],
+            target_validator=os.environ["TARGET_VALIDATOR_USER"],
+        )
+        execute(
+            connection,
+            "sql/target_ownership.sql",
+            target_database=os.environ["TARGET_DB_NAME"],
+            target_owner=os.environ["TARGET_DB_OWNER_ROLE"],
+        )
+    with connect_store_admin(dbname=os.environ["TARGET_DB_NAME"]) as connection:
+        initialize(connection)
+    with connect_source_admin() as connection:
+        execute(
+            connection,
+            "sql/source_role.sql",
+            {"source_password": os.environ["SOURCE_DB_PASSWORD"]},
+            source_user=os.environ["SOURCE_DB_USER"],
+        )
+        execute(
+            connection,
+            "sql/source_access.sql",
+            source_database=os.environ["SOURCE_DB_NAME"],
+            source_schema=os.environ["SOURCE_DB_SCHEMA"],
+            source_user=os.environ["SOURCE_DB_USER"],
+        )
+
+
+def source_digest(source_connection, source_schema, month_start, next_month_start):
     digest = sha256()
     period = {"month_start": month_start, "next_month_start": next_month_start}
     with source_connection.cursor("ukeire_digest") as cursor:
@@ -90,8 +134,7 @@ def source_digest(source_connection, sources, month_start, next_month_start):
             statement(
                 "sql/source_digest.sql",
                 period,
-                orders_schema=sources[0],
-                lines_schema=sources[1],
+                source_schema=source_schema,
             ),
             period,
         )
@@ -102,23 +145,25 @@ def source_digest(source_connection, sources, month_start, next_month_start):
     return f"sha256-rows-v1:{digest.hexdigest()}"
 
 
-def stage(source_connection, target_connection, identity, sources, month_start, next_month_start):
+def stage(
+    source_connection,
+    target_connection,
+    identity,
+    source_schema,
+    month_start,
+    next_month_start,
+):
     period = {"month_start": month_start, "next_month_start": next_month_start}
-    for select_file, insert_file, source_schema, identifiers in (
-        ("sql/select_orders.sql", "sql/insert_order.sql", sources[0], {}),
-        (
-            "sql/select_lineitems.sql",
-            "sql/insert_lineitem.sql",
-            sources[1],
-            {"orders_schema": sources[0]},
-        ),
+    for select_file, insert_file in (
+        ("sql/select_orders.sql", "sql/insert_order.sql"),
+        ("sql/select_lineitems.sql", "sql/insert_lineitem.sql"),
     ):
         with (
             source_connection.cursor("ukeire_stage") as reader,
             target_connection.cursor() as writer,
         ):
             reader.execute(
-                statement(select_file, period, source_schema=source_schema, **identifiers),
+                statement(select_file, period, source_schema=source_schema),
                 period,
             )
             while rows := reader.fetchmany(READ_BATCH_SIZE):

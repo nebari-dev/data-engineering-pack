@@ -9,10 +9,11 @@ endif
 export
 export PYTHONPATH := $(CURDIR)/src
 
-CANDIDATE_REVISION ?= 0
+CLUSTER_MODES := image-load store-up store-init store-delete dag-bootstrap dag-deploy \
+	airflow-run airflow-identity-rotate source-apply-total-change source-apply-line-change source-reset
 
-.PHONY: setup lint format test prepare-source integration integration-separate contract-check image image-load store-up store-init store-delete dag-bootstrap dag-deploy
-.PHONY: airflow-run airflow-original airflow-order-total-updated airflow-order-total-and-items-updated
+.PHONY: setup lint format test prepare-source integration integration-separate contract-check image
+.PHONY: $(CLUSTER_MODES)
 
 setup:
 	uv sync --locked --python "$(PYTHON_VERSION)"
@@ -46,35 +47,8 @@ contract-check:
 image: contract-check
 	docker build --build-arg PYTHON_VERSION="$(PYTHON_VERSION)" --build-arg UV_VERSION="$(UV_VERSION)" -t "$(APP_IMAGE)" .
 
-image-load:
-	bash scripts/cluster.sh image-load
-
-store-up:
-	bash scripts/cluster.sh store-up
-
-store-init:
-	bash scripts/cluster.sh store-init
-
-store-delete:
-	bash scripts/cluster.sh store-delete
-
-dag-bootstrap:
-	bash scripts/cluster.sh dag-bootstrap
-
-dag-deploy:
-	bash scripts/cluster.sh dag-deploy
-
-airflow-run:
-	@bash scripts/airflow-run.sh
-
-airflow-original:
-	@$(MAKE) --no-print-directory airflow-run CANDIDATE_REVISION=0
-
-airflow-order-total-updated:
-	@$(MAKE) --no-print-directory airflow-run CANDIDATE_REVISION=1
-
-airflow-order-total-and-items-updated:
-	@$(MAKE) --no-print-directory airflow-run CANDIDATE_REVISION=2
+$(CLUSTER_MODES):
+	bash scripts/cluster.sh $@
 
 include deploy/cluster.mk
 include deploy/ports.mk

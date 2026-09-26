@@ -19,10 +19,6 @@ from openlineage.client.generated.execution_parameters_run import (
 from openlineage.client.generated.parent_run import Job as ParentJob
 from openlineage.client.generated.parent_run import ParentRunFacet
 from openlineage.client.generated.parent_run import Run as ParentRun
-from psycopg.rows import dict_row
-
-from contract_delivery.models import Snapshot
-from contract_delivery.store import connect_target, execute
 
 PRODUCER = "https://github.com/nebari-dev/data-engineering-pack"
 
@@ -34,27 +30,16 @@ def _dataset(role, schema, table, kind):
     )
 
 
-def _candidate(kind):
+def _staged(kind):
     schema = os.environ["TARGET_DB_SCHEMA"]
     return [
         _dataset("TARGET", schema, table, kind) for table in ("staged_order", "staged_lineitem")
     ]
 
 
-def _current_publication(request, result):
-    with connect_target(row_factory=dict_row) as connection:
-        current = execute(
-            connection,
-            "sql/get_publication.sql",
-            {"reporting_month": request.month_start},
-        ).fetchone()
-    return current is not None and current["delivery_id"] == result["delivery_id"]
-
-
 class LineageRun:
     def __init__(self, command, request):
         self.command = command
-        self.request = request
         parent_id = os.environ.get("OPENLINEAGE_PARENT_ID")
         if parent_id and not os.environ.get("OPENLINEAGE_URL"):
             raise ValueError("OPENLINEAGE_URL is required for Airflow lineage")
@@ -94,12 +79,9 @@ class LineageRun:
                     parameters=[
                         ExecutionParameter(key="reporting_month", value=request.reporting_month),
                         ExecutionParameter(
-                            key="candidate_revision", value=str(request.candidate_revision)
+                            key="airflow_instance_id", value=str(request.airflow_instance_id)
                         ),
-                        ExecutionParameter(
-                            key="delivery_id",
-                            value=str(request.delivery_id),
-                        ),
+                        ExecutionParameter(key="request_key", value=request.request_key),
                     ]
                 ),
             },
@@ -123,7 +105,7 @@ class LineageRun:
     def start(self):
         self._emit(RunState.START)
 
-    def finish(self, state, result=None, *, snapshot: Snapshot | None = None):
+    def finish(self, state, result=None):
         if self.client is None:
             return
         if result is None:
@@ -131,40 +113,42 @@ class LineageRun:
             return
         run = self.run
         try:
-            if snapshot_at := result.get("source_snapshot_at"):
-                run = Run(
-                    runId=self.run.runId,
-                    facets=self.run.facets
-                    | {
-                        "executionParameters": ExecutionParametersRunFacet(
-                            parameters=[
-                                *self.run.facets["executionParameters"].parameters,
-                                ExecutionParameter(
-                                    key="source_snapshot_at",
-                                    value=snapshot_at.astimezone(UTC).isoformat(),
-                                ),
-                            ]
-                        )
-                    },
-                )
+            details = [
+                ExecutionParameter(key="delivery_id", value=str(result["delivery_id"])),
+                ExecutionParameter(
+                    key="observation_sequence", value=str(result["observation_sequence"])
+                ),
+                ExecutionParameter(key="registered_at", value=result["registered_at"].isoformat()),
+            ]
+            for flag in ("delivery_created", "source_read", "publication_changed"):
+                if flag in result:
+                    details.append(ExecutionParameter(key=flag, value=str(result[flag]).lower()))
+            run = Run(
+                runId=self.run.runId,
+                facets=self.run.facets
+                | {
+                    "executionParameters": ExecutionParametersRunFacet(
+                        parameters=[*self.run.facets["executionParameters"].parameters, *details]
+                    )
+                },
+            )
             inputs = []
             outputs = []
             if self.command == "prepare":
-                if snapshot is None:
-                    raise ValueError("Preparation snapshot unavailable")
-                inputs = [
-                    _dataset("SOURCE", snapshot.orders_schema, "orders", InputDataset),
-                    _dataset("SOURCE", snapshot.items_schema, "lineitem", InputDataset),
-                ]
-                if state == RunState.COMPLETE:
-                    outputs = _candidate(OutputDataset)
+                if result["source_read"]:
+                    schema = os.environ["SOURCE_DB_SCHEMA"]
+                    inputs = [
+                        _dataset("SOURCE", schema, "orders", InputDataset),
+                        _dataset("SOURCE", schema, "lineitem", InputDataset),
+                    ]
+                if state == RunState.COMPLETE and result["delivery_created"]:
+                    outputs = _staged(OutputDataset)
             else:
-                inputs = _candidate(InputDataset)
+                inputs = _staged(InputDataset)
                 if (
                     self.command == "publish"
                     and state == RunState.COMPLETE
-                    and result["status"] == "published"
-                    and _current_publication(self.request, result)
+                    and result["publication_changed"]
                 ):
                     schema = os.environ["TARGET_DB_SCHEMA"]
                     outputs = [

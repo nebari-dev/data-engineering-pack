@@ -1,13 +1,14 @@
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from uuid import uuid4
 
 import pytest
 from openlineage.client.event_v2 import RunState
 
+from contract_delivery import __main__ as cli
 from contract_delivery import lineage
 from contract_delivery.__main__ import main
-from contract_delivery.models import DeliveryRequest, Snapshot
+from contract_delivery.models import DeliveryRequest
 
 
 class RecordingClient:
@@ -21,120 +22,114 @@ class RecordingClient:
 def setup_lineage(monkeypatch):
     client = RecordingClient()
     monkeypatch.setattr(lineage, "OpenLineageClient", lambda **_: client)
-    monkeypatch.setenv(
-        "OPENLINEAGE_PARENT_ID", f"default/ukeire_orders.prepare_candidate/{uuid4()}"
-    )
+    monkeypatch.setenv("OPENLINEAGE_PARENT_ID", f"default/ukeire_orders.prepare_delivery/{uuid4()}")
     monkeypatch.setenv("OPENLINEAGE_URL", "http://marquez:80")
     for role, database in (("SOURCE", "tpch_source"), ("TARGET", "orders_target")):
         monkeypatch.setenv(f"{role}_DB_HOST", "store")
         monkeypatch.setenv(f"{role}_DB_PORT", "5432")
         monkeypatch.setenv(f"{role}_DB_NAME", database)
+    monkeypatch.setenv("SOURCE_DB_SCHEMA", "tpch_current")
     monkeypatch.setenv("TARGET_DB_SCHEMA", "order_contract")
     return client
 
 
-def request(revision):
+def request():
     return DeliveryRequest(
         reporting_month="1995-09",
-        candidate_revision=revision,
+        airflow_instance_id=uuid4(),
+        request_key='["ukeire_orders","manual__first"]',
     )
 
 
-def test_prepare_emits_selected_source_and_committed_candidate(monkeypatch):
+def result(**overrides):
+    return {
+        "delivery_id": uuid4(),
+        "observation_sequence": 1,
+        "registered_at": datetime(2026, 9, 15, tzinfo=UTC),
+        "status": "pending",
+    } | overrides
+
+
+def test_prepare_outputs_only_created_delivery(monkeypatch):
     client = setup_lineage(monkeypatch)
-    run = lineage.LineageRun("prepare", request(1))
-    snapshot = Snapshot(
-        "Selected source",
-        "alternate_orders",
-        "alternate_items",
-        datetime(2026, 9, 15, tzinfo=UTC),
-    )
+    run = lineage.LineageRun("prepare", request())
     run.start()
-    run.finish(RunState.COMPLETE, {"status": "pending"}, snapshot=snapshot)
-
+    run.finish(RunState.COMPLETE, result(delivery_created=True, source_read=True))
     start, completed = client.events
     assert (start.eventType, completed.eventType) == (RunState.START, RunState.COMPLETE)
     assert start.run.runId == completed.run.runId
-    assert completed.run.facets["parent"].job.name == "ukeire_orders.prepare_candidate"
     assert {dataset.name for dataset in completed.inputs} == {
-        "tpch_source.alternate_orders.orders",
-        "tpch_source.alternate_items.lineitem",
+        "tpch_source.tpch_current.orders",
+        "tpch_source.tpch_current.lineitem",
     }
     assert {dataset.name for dataset in completed.outputs} == {
         "orders_target.order_contract.staged_order",
         "orders_target.order_contract.staged_lineitem",
     }
-
-
-def test_held_and_stale_publication_never_emit_accepted_output(monkeypatch):
-    client = setup_lineage(monkeypatch)
-    candidate = request(1)
-    lineage.LineageRun("validate", candidate).finish(RunState.FAIL, {"status": "held"})
-    assert client.events[-1].outputs == []
+    run.finish(RunState.COMPLETE, result(delivery_created=False, source_read=True))
     assert {dataset.name for dataset in client.events[-1].inputs} == {
-        "orders_target.order_contract.staged_order",
-        "orders_target.order_contract.staged_lineitem",
+        "tpch_source.tpch_current.orders",
+        "tpch_source.tpch_current.lineitem",
     }
-
-    monkeypatch.setattr(lineage, "_current_publication", lambda *_: False)
-    run = lineage.LineageRun("publish", candidate)
-    run.finish(RunState.COMPLETE, {"status": "published"})
+    assert client.events[-1].outputs == []
+    run.finish(RunState.COMPLETE, result(delivery_created=False, source_read=False))
+    assert client.events[-1].inputs == []
     assert client.events[-1].outputs == []
 
-    snapshot_at = datetime(2026, 9, 15, tzinfo=UTC)
-    run.finish(RunState.COMPLETE, {"status": "stale", "source_snapshot_at": snapshot_at})
-    assert client.events[-1].outputs == []
-    parameters = client.events[-1].run.facets["executionParameters"].parameters
-    assert any(
-        item.key == "source_snapshot_at" and item.value == snapshot_at.isoformat()
-        for item in parameters
-    )
 
-    monkeypatch.setattr(lineage, "_current_publication", lambda *_: True)
-    run.finish(RunState.COMPLETE, {"status": "published"})
+def test_publication_outputs_only_changed_pointer(monkeypatch):
+    client = setup_lineage(monkeypatch)
+    run = lineage.LineageRun("publish", request())
+    run.finish(RunState.COMPLETE, result(status="published", publication_changed=False))
+    assert client.events[-1].outputs == []
+    run.finish(RunState.COMPLETE, result(status="published", publication_changed=True))
     assert {dataset.name for dataset in client.events[-1].outputs} == {
         "orders_target.order_contract.accepted_order",
         "orders_target.order_contract.accepted_lineitem",
     }
 
 
-def test_failed_prepare_emits_terminal_event_without_datasets(monkeypatch):
+def test_terminal_event_survives_dataset_lookup_failure(monkeypatch):
     client = setup_lineage(monkeypatch)
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        ["contract_delivery", "prepare", request(3).model_dump_json()],
-    )
-    with pytest.raises(ValueError, match="TPC H sample has no snapshot for candidate revision 3"):
+    monkeypatch.setattr(lineage, "_dataset", lambda *_: 1 / 0)
+    run = lineage.LineageRun("publish", request())
+    run.start()
+    run.finish(RunState.COMPLETE, result(status="published", publication_changed=True))
+    assert [event.eventType for event in client.events] == [RunState.START, RunState.COMPLETE]
+    assert client.events[-1].outputs == []
+
+
+def test_failed_prepare_still_emits_terminal_event(monkeypatch):
+    client = setup_lineage(monkeypatch)
+    monkeypatch.setattr(sys, "argv", ["contract_delivery", "prepare", request().model_dump_json()])
+
+    def unavailable(*args, **kwargs):
+        raise RuntimeError("Source unavailable")
+
+    monkeypatch.setattr("contract_delivery.__main__.prepare_delivery", unavailable)
+    with pytest.raises(RuntimeError, match="Source unavailable"):
         main()
-
     assert [event.eventType for event in client.events] == [RunState.START, RunState.FAIL]
-    assert client.events[-1].inputs == []
     assert client.events[-1].outputs == []
 
 
-def test_missing_preparation_snapshot_keeps_terminal_event(monkeypatch):
+def test_held_delivery_has_distinct_exit_and_termination_message(monkeypatch, tmp_path, capsys):
     client = setup_lineage(monkeypatch)
-    run = lineage.LineageRun("prepare", request(1))
-    run.start()
-    run.finish(RunState.COMPLETE, {"status": "pending"})
+    termination_message = tmp_path / "termination-log"
+    termination_message.touch()
+    monkeypatch.setattr(cli, "TERMINATION_MESSAGE_PATH", termination_message)
+    monkeypatch.setattr(sys, "argv", ["contract_delivery", "validate", request().model_dump_json()])
+    held = result(
+        status="held",
+        reporting_month=date(1995, 9, 1),
+        report={"runId": "validator-run"},
+        evidence={"failed_rules": []},
+    )
+    monkeypatch.setattr(cli, "validate_delivery", lambda _: held)
 
-    assert [event.eventType for event in client.events] == [RunState.START, RunState.COMPLETE]
-    assert client.events[-1].inputs == []
-    assert client.events[-1].outputs == []
-
-
-def test_publication_lookup_failure_keeps_terminal_event(monkeypatch):
-    client = setup_lineage(monkeypatch)
-
-    def unavailable(*_):
-        raise ConnectionError("Publication lookup unavailable")
-
-    monkeypatch.setattr(lineage, "_current_publication", unavailable)
-    run = lineage.LineageRun("publish", request(2))
-    run.start()
-    run.finish(RunState.COMPLETE, {"status": "published"})
-
-    assert [event.eventType for event in client.events] == [RunState.START, RunState.COMPLETE]
-    assert client.events[-1].inputs == []
-    assert client.events[-1].outputs == []
+    assert main() == 3
+    output = capsys.readouterr()
+    assert '"status": "held"' in output.out
+    assert "Contract held for 1995-09" in output.err
+    assert termination_message.read_text() == output.err
+    assert [event.eventType for event in client.events] == [RunState.START, RunState.FAIL]

@@ -1,26 +1,23 @@
 import argparse
 import json
 import logging
-import os
+import sys
+from pathlib import Path
 
 from openlineage.client.event_v2 import RunState
 
 from contract_delivery.delivery import (
-    prepare_candidate,
-    publish_candidate,
-    validate_candidate,
+    prepare_delivery,
+    publish_delivery,
+    validate_delivery,
 )
 from contract_delivery.lineage import LineageRun
 from contract_delivery.models import DeliveryRequest
-from contract_delivery.store import (
-    connect_source_admin,
-    connect_store_admin,
-    connect_target,
-    execute,
-    initialize,
-)
-from contract_delivery.tpch_snapshots import snapshot_for_revision
-from contract_delivery.validation import load_active_contract
+from contract_delivery.store import provision
+from contract_delivery.validation import load_contract
+
+HELD_EXIT_CODE = 3
+TERMINATION_MESSAGE_PATH = Path("/dev/termination-log")
 
 
 def _try_lineage(action, *args, **kwargs):
@@ -32,6 +29,11 @@ def _try_lineage(action, *args, **kwargs):
 
 
 def main():
+    logging.basicConfig(
+        level=logging.INFO,
+        stream=sys.stderr,
+        format="%(levelname)s %(name)s: %(message)s",
+    )
     parser = argparse.ArgumentParser()
     subcommands = parser.add_subparsers(dest="command", required=True)
     subcommands.add_parser("init")
@@ -40,62 +42,26 @@ def main():
         run = subcommands.add_parser(command)
         run.add_argument(
             "request",
-            help='JSON object, for example {"reporting_month":"1995-09","candidate_revision":0}',
+            help="JSON request with reporting_month, airflow_instance_id, and request_key",
         )
     args = parser.parse_args()
     if args.command == "check-contract":
-        load_active_contract()
+        load_contract()
         return 0
     if args.command == "init":
-        with connect_store_admin() as connection:
-            execute(
-                connection,
-                "sql/target_roles.sql",
-                {
-                    "target_password": os.environ["TARGET_DB_PASSWORD"],
-                    "target_reader_password": os.environ["TARGET_DB_READER_PASSWORD"],
-                    "target_validator_password": os.environ["TARGET_VALIDATOR_PASSWORD"],
-                },
-                target_user=os.environ["TARGET_DB_USER"],
-                target_reader=os.environ["TARGET_DB_READER_USER"],
-                target_validator=os.environ["TARGET_VALIDATOR_USER"],
-            )
-            execute(
-                connection,
-                "sql/target_ownership.sql",
-                target_database=os.environ["TARGET_DB_NAME"],
-                target_user=os.environ["TARGET_DB_USER"],
-            )
-        with connect_target() as connection:
-            execute(connection, "sql/tpch_functions.sql")
-            initialize(connection)
-        with connect_source_admin() as connection:
-            execute(
-                connection,
-                "sql/source_role.sql",
-                {"source_password": os.environ["SOURCE_DB_PASSWORD"]},
-                source_user=os.environ["SOURCE_DB_USER"],
-            )
-            execute(
-                connection,
-                "sql/source_access.sql",
-                source_database=os.environ["SOURCE_DB_NAME"],
-                source_user=os.environ["SOURCE_DB_USER"],
-            )
+        provision()
         return 0
     request = DeliveryRequest.model_validate_json(args.request)
     lineage = _try_lineage(LineageRun, args.command, request)
     if lineage:
         _try_lineage(lineage.start)
-    snapshot = None
     try:
         if args.command == "prepare":
-            snapshot = snapshot_for_revision(request.candidate_revision)
-            result = prepare_candidate(request, snapshot)
+            result = prepare_delivery(request)
         else:
             result = {
-                "validate": validate_candidate,
-                "publish": publish_candidate,
+                "validate": validate_delivery,
+                "publish": publish_delivery,
             }[args.command](request)
     except Exception:
         if lineage:
@@ -104,12 +70,16 @@ def main():
     summary = {
         "delivery_id": str(result["delivery_id"]),
         "reporting_month": result["reporting_month"].strftime("%Y-%m"),
-        "candidate_revision": result["candidate_revision"],
-        "snapshot_name": result["snapshot_name"],
-        "source_snapshot_at": result["source_snapshot_at"].isoformat(),
+        "observation_sequence": result["observation_sequence"],
+        "registered_at": result["registered_at"].isoformat(),
         "status": result["status"],
         "validator_run_id": (result["report"] or {}).get("runId"),
     }
+    if args.command == "prepare":
+        summary["delivery_created"] = result["delivery_created"]
+        summary["source_read"] = result["source_read"]
+    if args.command == "publish":
+        summary["publication_changed"] = result["publication_changed"]
     if result["status"] == "held":
         summary["evidence"] = result["evidence"]
     print(json.dumps(summary))
@@ -124,8 +94,19 @@ def main():
             lineage.finish,
             RunState.COMPLETE if accepted else RunState.FAIL,
             result,
-            snapshot=snapshot,
         )
+    if not accepted and result["status"] == "held":
+        message = (
+            f"Contract held for {summary['reporting_month']}. "
+            f"Delivery {summary['delivery_id']}. Publication unchanged. See task logs for evidence."
+        )
+        print(message, file=sys.stderr)
+        if TERMINATION_MESSAGE_PATH.exists():
+            try:
+                TERMINATION_MESSAGE_PATH.write_text(message + "\n", encoding="utf-8")
+            except OSError:
+                logging.getLogger(__name__).warning("Cannot write Kubernetes termination message")
+        return HELD_EXIT_CODE
     return 0 if accepted else 1
 
 

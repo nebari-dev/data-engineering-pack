@@ -10,8 +10,10 @@ case "$mode" in
     *) printf 'Unknown mode: %s\n' "$mode" >&2; exit 1 ;;
 esac
 
+dump_file=data/tpch-slice.dump
+prepare_sql=deploy/sql/prepare_tpch_source.sql
 functions_sql=sql/tpch_functions.sql
-for input in "$DUMP_FILE" "$PREPARE_SQL_FILE" "$functions_sql"; do
+for input in "$dump_file" "$prepare_sql" "$functions_sql"; do
     test -f "$input" && test -r "$input" || {
         printf 'Cannot read input: %s\n' "$input" >&2
         exit 1
@@ -93,11 +95,11 @@ fi
 docker exec "$target_container" createdb -U "$STORE_ADMIN_USER" "$TARGET_DB_NAME"
 docker exec "$source_container" createdb -U "$SOURCE_ADMIN_USER" "$SOURCE_DB_NAME"
 docker exec -i "$source_container" pg_restore --exit-on-error --no-owner --no-acl \
-    -U "$SOURCE_ADMIN_USER" -d "$SOURCE_DB_NAME" < "$DUMP_FILE"
+    -U "$SOURCE_ADMIN_USER" -d "$SOURCE_DB_NAME" < "$dump_file"
 docker exec -i "$source_container" psql -X --single-transaction -v ON_ERROR_STOP=1 \
     -U "$SOURCE_ADMIN_USER" -d "$SOURCE_DB_NAME" -f - < "$functions_sql"
 docker exec -i "$source_container" psql -X --single-transaction -v ON_ERROR_STOP=1 \
-    -U "$SOURCE_ADMIN_USER" -d "$SOURCE_DB_NAME" -f - < "$PREPARE_SQL_FILE"
+    -U "$SOURCE_ADMIN_USER" -d "$SOURCE_DB_NAME" -f - < "$prepare_sql"
 
 if [ "$mode" = integration ]; then
     source_address="$(docker port "$source_container" 5432/tcp)"
@@ -108,9 +110,5 @@ if [ "$mode" = integration ]; then
     export DATACONTRACT_POSTGRES_USERNAME="$TARGET_DB_READER_USER"
     export DATACONTRACT_POSTGRES_PASSWORD="$TARGET_DB_READER_PASSWORD"
     .venv/bin/python -m contract_delivery init
-    marker=integration
-    if [ "$separate" = true ]; then
-        marker=separate_instances
-    fi
-    .venv/bin/pytest -q -m "$marker"
+    .venv/bin/pytest -q -m integration
 fi

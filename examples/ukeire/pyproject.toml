@@ -5,7 +5,7 @@ requires-python = ">=3.13"
 dependencies = ["datacontract-cli[postgres]==1.2.0", "openlineage-python==1.46.0", "psycopg[binary]>=3.3,<4", "pydantic>=2,<3"]
 
 [dependency-groups]
-dev = [ "pytest>=8,<10", "ruff>=0.12", "sqlfluff>=3.0"]
+dev = [ "jinja2>=3,<4", "pyyaml>=6,<7", "pytest>=8,<10", "ruff>=0.12", "sqlfluff>=3.0"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -13,7 +13,6 @@ pythonpath = ["src"]
 addopts = ["--strict-markers"]
 markers = [
   "integration: requires PostgreSQL",
-  "separate_instances: requires independent source and target PostgreSQL instances",
 ]
 
 [tool.ruff]
@@ -30,9 +29,8 @@ max_line_length = 100
 
 [tool.sqlfluff.templater.python.context]
 schema = "order_contract"
-orders_schema = "tpch_raw"
-lines_schema = "tpch_raw"
-source_schema = "tpch_raw"
+source_schema = "tpch_current"
+target_schema = "'order_contract'"
 delivery_id = "1"
 order_key = "1"
 order_date = "'1995-01-01'"
@@ -45,6 +43,7 @@ source_database = "tpch_source"
 source_user = "source_reader"
 source_password = "NULL"
 target_database = "orders_target"
+target_owner = "contract_owner"
 target_user = "contract_publisher"
 target_password = "NULL"
 target_reader = "contract_reader"
@@ -53,16 +52,14 @@ target_validator = "contract_validator"
 target_validator_password = "NULL"
 lock_scope = "NULL"
 reporting_month = "DATE '1995-09-01'"
-candidate_revision = "1"
-snapshot_name = "NULL"
+airflow_instance_id = "'2aa2e12b-8194-4d32-9fe5-bbf1ba6e3ef9'::uuid"
+request_key = "'run'"
 month_start = "DATE '1995-09-01'"
 next_month_start = "DATE '1995-10-01'"
 example_limit = "10"
-order_limit = "10"
 evidence = "NULL"
-source_snapshot_at = "TIMESTAMPTZ '2026-09-14 00:00:00+00'"
 input_digest = "NULL"
-contract_digest = "NULL"
+execution_digest = "NULL"
 status = "NULL"
 report = "NULL"
 delta = "1"

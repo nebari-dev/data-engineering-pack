@@ -1,6 +1,8 @@
+import ast
 import copy
 import hashlib
 import importlib.util
+import json
 import os
 import subprocess
 import sys
@@ -9,6 +11,9 @@ from types import ModuleType, SimpleNamespace
 
 import pytest
 import yaml
+from jinja2 import Environment, StrictUndefined
+
+from contract_delivery.models import DeliveryRequest
 
 EXAMPLE = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location(
@@ -16,6 +21,40 @@ spec = importlib.util.spec_from_file_location(
 )
 checker = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(checker)
+
+
+def test_request_template_renders_trusted_request():
+    tree = ast.parse((EXAMPLE / "dags/ukeire_orders.py").read_text())
+    template = next(
+        ast.literal_eval(node.value)
+        for node in tree.body
+        if isinstance(node, ast.Assign)
+        and any(
+            isinstance(target, ast.Name) and target.id == "REQUEST_TEMPLATE"
+            for target in node.targets
+        )
+    )
+    rendered = (
+        Environment(undefined=StrictUndefined)
+        .from_string(template)
+        .render(
+            params={
+                "reporting_month": "1995-09",
+                "airflow_instance_id": "injected",
+                "request_key": "injected",
+            },
+            var={"value": {"ukeire_airflow_instance_id": "2aa2e12b-8194-4d32-9fe5-bbf1ba6e3ef9"}},
+            dag={"dag_id": "ukeire_orders"},
+            run_id="manual__2026-09-26T18:50:15.231399+00:00",
+        )
+    )
+    request = DeliveryRequest.model_validate_json(rendered)
+    assert request.reporting_month == "1995-09"
+    assert str(request.airflow_instance_id) == "2aa2e12b-8194-4d32-9fe5-bbf1ba6e3ef9"
+    assert json.loads(request.request_key) == [
+        "ukeire_orders",
+        "manual__2026-09-26T18:50:15.231399+00:00",
+    ]
 
 
 class Params(dict):
@@ -31,7 +70,7 @@ def example_dag():
             image="ukeire:local-01",
             namespace="ukeire",
             retries=retries,
-            arguments=[task_id, "{{ params | tojson }}"],
+            arguments=[task_id, "{{ {'reporting_month': params.reporting_month} | tojson }}"],
             env_from=[
                 SimpleNamespace(config_map_ref=SimpleNamespace(name="ukeire-settings")),
                 SimpleNamespace(secret_ref=SimpleNamespace(name=secret)),
@@ -42,12 +81,11 @@ def example_dag():
         dag_id="ukeire_orders",
         params=Params(
             reporting_month=SimpleNamespace(value="1995-09", schema={"type": "string"}),
-            candidate_revision=SimpleNamespace(value=0, schema={"type": "integer"}),
         ),
         tasks=[
-            task("prepare_candidate", ["validate_contract"], "ukeire-runtime", 1),
-            task("validate_contract", ["publish_accepted_data"], "ukeire-validator", 0),
-            task("publish_accepted_data", [], "ukeire-runtime", 1),
+            task("prepare_delivery", ["validate_delivery"], "ukeire-runtime", 1),
+            task("validate_delivery", ["publish_delivery"], "ukeire-validator", 0),
+            task("publish_delivery", [], "ukeire-runtime", 1),
         ],
     )
 
@@ -67,13 +105,13 @@ def test_dag_comparison_detects_execution_changes():
     actual.tasks[1].arguments = ["old"]
     actual.tasks[1].retries = 1
     actual.tasks[2].env_from[1].secret_ref.name = "wrong-secret"
-    actual.params.get_param("candidate_revision").schema["minimum"] = 1
+    actual.params.get_param("reporting_month").schema["pattern"] = "wrong"
     assert checker.differences(expected, actual) == [
-        "params.candidate_revision.schema",
-        "tasks.prepare_candidate.image",
-        "tasks.publish_accepted_data.secrets",
-        "tasks.validate_contract.arguments",
-        "tasks.validate_contract.retries",
+        "params.reporting_month.schema",
+        "tasks.prepare_delivery.image",
+        "tasks.publish_delivery.secrets",
+        "tasks.validate_delivery.arguments",
+        "tasks.validate_delivery.retries",
     ]
 
 
@@ -109,7 +147,19 @@ def test_worker_verification_does_not_read_serialized_dag(tmp_path, monkeypatch)
     ):
         monkeypatch.setitem(sys.modules, name, module)
 
-    assert checker.main([str(tmp_path), checksum, "ukeire:local-01", "ukeire", "worker", "1"]) == 0
+    assert (
+        checker.main(
+            [
+                str(tmp_path),
+                checksum,
+                "ukeire:local-01",
+                "ukeire",
+                "worker",
+                "1",
+            ]
+        )
+        == 0
+    )
 
 
 @pytest.mark.parametrize(
@@ -141,6 +191,7 @@ def test_initialization_rejects_external_or_shared_database_before_creation(tmp_
         SOURCE_DB_HOST="ukeire-store",
         SOURCE_DB_PORT="5432",
         SOURCE_DB_NAME="tpch_source",
+        SOURCE_DB_SCHEMA="tpch_current",
         TARGET_DB_HOST="ukeire-store",
         TARGET_DB_PORT="5432",
         TARGET_DB_NAME="orders_target",

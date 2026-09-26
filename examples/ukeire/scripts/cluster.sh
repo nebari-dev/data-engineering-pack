@@ -1,11 +1,37 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-mode="${1:?Expected store-up, store-init, store-delete, image-load, dag-bootstrap, or dag-deploy}"
+mode="${1:?Expected Ukeire deployment or source operation}"
 : "${KUBE_CONTEXT:?Set KUBE_CONTEXT explicitly}"
 kubectl_cmd=(kubectl --context "$KUBE_CONTEXT")
 dag_configmap_name=ukeire-orders
 dag_mount_path=/opt/airflow/dags/ukeire_orders
+
+airflow_exec() {
+    local resource="$1" container="$2"
+    shift 2
+    "${kubectl_cmd[@]}" -n "$AIRFLOW_NAMESPACE" exec -i \
+        "$resource" -c "$container" -- \
+        env AIRFLOW__LOGGING__LOGGING_LEVEL=WARNING "$@"
+}
+
+airflow_identity() {
+    local resource="deployment/$AIRFLOW_RELEASE-dag-processor" container=dag-processor
+    if [ "$1" = verify ]; then
+        resource="statefulset/$AIRFLOW_RELEASE-worker"
+        container=worker
+    fi
+    airflow_exec "$resource" "$container" python - "$@" \
+        < scripts/airflow_identity.py
+}
+
+verify_worker() {
+    airflow_exec "statefulset/$AIRFLOW_RELEASE-worker" worker python - \
+        "$dag_mount_path" "$dag_checksum" "$APP_IMAGE" \
+        "$STORE_NAMESPACE" worker "$DAG_DEPLOY_TIMEOUT" \
+        < scripts/check_airflow_dag.py
+    airflow_identity verify "$1"
+}
 
 dag_mount_ready() {
     "${kubectl_cmd[@]}" -n "$AIRFLOW_NAMESPACE" get "$1" -o json |
@@ -42,8 +68,8 @@ if any(mount.get("subPath") or mount.get("subPathExpr") for mount in mounts):
 
 check_dag_root() {
     local resource="$1" container="$2" root
-    if ! root=$("${kubectl_cmd[@]}" -n "$AIRFLOW_NAMESPACE" exec "$resource" \
-        -c "$container" -- airflow config get-value core dags_folder); then
+    if ! root=$(airflow_exec "$resource" "$container" \
+        airflow config get-value core dags_folder); then
         printf 'Cannot read Dag discovery path from %s.\n' "$resource" >&2
         return 1
     fi
@@ -87,8 +113,8 @@ PGPASSWORD="$POSTGRES_PASSWORD" PGOPTIONS="-c search_path=$1" \
             "$TARGET_DB_NAME" >&2
         return 1
     fi
-    if [ "$result" != "$TARGET_DB_SCHEMA|t" ]; then
-        if [ "$result" = '|f' ]; then
+    if [ "$result" != "$TARGET_DB_SCHEMA|t|$TARGET_DB_OWNER_ROLE" ]; then
+        if [ "$result" = '|f|' ]; then
             printf 'Target schema %s is missing. Run make store-init for fresh store.\n' \
                 "$TARGET_DB_SCHEMA" >&2
             printf 'Previously initialized store requires explicit disposable reset.\n' >&2
@@ -143,6 +169,14 @@ render_images() {
 
 check_bundled_store() {
     local expected_store=ukeire-store:5432
+    if [[ ! "${TARGET_DB_OWNER_ROLE:-}" =~ ^[a-z_][a-z0-9_]{0,62}$ ]]; then
+        printf 'TARGET_DB_OWNER_ROLE must be simple PostgreSQL identifier\n' >&2
+        exit 1
+    fi
+    if [ "$STORE_NAMESPACE" != ukeire ] || [ "$STORE_NAMESPACE" = "$AIRFLOW_NAMESPACE" ]; then
+        printf 'Bundled Ukeire store requires separate ukeire namespace\n' >&2
+        exit 1
+    fi
     if [ "$SOURCE_DB_HOST:$SOURCE_DB_PORT" != "$expected_store" ] ||
         [ "$TARGET_DB_HOST:$TARGET_DB_PORT" != "$expected_store" ]; then
         printf 'Bundled Ukeire store requires source and target at %s\n' "$expected_store" >&2
@@ -150,6 +184,10 @@ check_bundled_store() {
     fi
     if [ "$SOURCE_DB_NAME" = "$TARGET_DB_NAME" ]; then
         printf 'Source and target database names must differ\n' >&2
+        exit 1
+    fi
+    if [ "$SOURCE_DB_SCHEMA" != tpch_current ]; then
+        printf 'Bundled TPC H source uses tpch_current. Changing source requires separate setup.\n' >&2
         exit 1
     fi
 }
@@ -253,6 +291,7 @@ case "$mode" in
             --from-literal=SOURCE_DB_HOST="$SOURCE_DB_HOST"
             --from-literal=SOURCE_DB_PORT="$SOURCE_DB_PORT"
             --from-literal=SOURCE_DB_NAME="$SOURCE_DB_NAME"
+            --from-literal=SOURCE_DB_SCHEMA="$SOURCE_DB_SCHEMA"
             --from-literal=SOURCE_DB_USER="$SOURCE_DB_USER"
             --from-literal=SOURCE_DB_PASSWORD="$SOURCE_DB_PASSWORD"
             --from-literal=TARGET_DB_HOST="$TARGET_DB_HOST"
@@ -277,6 +316,7 @@ case "$mode" in
         ensure_secret ukeire-runtime "${runtime_secret_args[@]}"
         ensure_secret ukeire-validator "${validator_secret_args[@]}"
         "${kubectl_cmd[@]}" -n "$STORE_NAMESPACE" create configmap ukeire-settings \
+            --from-literal=TARGET_DB_OWNER_ROLE="$TARGET_DB_OWNER_ROLE" \
             --from-literal=PGCONNECT_TIMEOUT="$PGCONNECT_TIMEOUT" \
             --from-literal=PGOPTIONS="-c statement_timeout=${DB_STATEMENT_TIMEOUT_MS} -c lock_timeout=${DB_LOCK_TIMEOUT_MS}" \
             --from-literal=OPENLINEAGE_URL="$OPENLINEAGE_URL" \
@@ -293,6 +333,8 @@ case "$mode" in
         ;;
     store-init)
         check_bundled_store
+        dump_file=data/tpch-slice.dump
+        prepare_sql=deploy/sql/prepare_tpch_source.sql
         functions_sql=sql/tpch_functions.sql
         if ! existing_job=$("${kubectl_cmd[@]}" -n "$STORE_NAMESPACE" get job ukeire-init \
             -o name --ignore-not-found); then
@@ -315,7 +357,7 @@ case "$mode" in
                     ;;
             esac
         else
-            for input in "$DUMP_FILE" "$PREPARE_SQL_FILE" "$functions_sql" deploy/init-job.yaml; do
+            for input in "$dump_file" "$prepare_sql" "$functions_sql" deploy/init-job.yaml; do
                 if [ ! -f "$input" ]; then
                     printf 'Missing initialization input: %s\n' "$input" >&2
                     exit 1
@@ -323,9 +365,9 @@ case "$mode" in
             done
             "${kubectl_cmd[@]}" -n "$STORE_NAMESPACE" rollout status statefulset/ukeire-store --timeout=180s
             "${kubectl_cmd[@]}" -n "$STORE_NAMESPACE" create configmap ukeire-source \
-                --from-file=source.dump="$DUMP_FILE" \
+                --from-file=source.dump="$dump_file" \
                 --from-file=tpch_functions.sql="$functions_sql" \
-                --from-file=prepare_tpch_source.sql="$PREPARE_SQL_FILE" \
+                --from-file=prepare_tpch_source.sql="$prepare_sql" \
                 --dry-run=client -o yaml | "${kubectl_cmd[@]}" -n "$STORE_NAMESPACE" apply --server-side -f -
             render_images deploy/init-job.yaml \
                 source="$POSTGRES_IMAGE" initialize="$APP_IMAGE" |
@@ -354,10 +396,6 @@ case "$mode" in
         ;;
     store-delete)
         check_bundled_store
-        if [ "$STORE_NAMESPACE" != ukeire ] || [ "$STORE_NAMESPACE" = "$AIRFLOW_NAMESPACE" ]; then
-            printf 'Automatic reset requires separate ukeire namespace\n' >&2
-            exit 1
-        fi
         if [ "${CONFIRM_STORE_DELETE:-}" != "$KUBE_CONTEXT:$STORE_NAMESPACE" ]; then
             printf 'Set CONFIRM_STORE_DELETE=%s:%s to delete Ukeire store resources and PVC\n' \
                 "$KUBE_CONTEXT" "$STORE_NAMESPACE" >&2
@@ -384,6 +422,7 @@ case "$mode" in
         esac
         ;;
     dag-deploy)
+        check_bundled_store
         : "${DAG_DEPLOY_TIMEOUT:?Set DAG_DEPLOY_TIMEOUT}"
         if [[ ! "$DAG_DEPLOY_TIMEOUT" =~ ^[1-9][0-9]*$ ]]; then
             printf 'DAG_DEPLOY_TIMEOUT must be positive integer seconds.\n' >&2
@@ -400,15 +439,63 @@ case "$mode" in
             --dry-run=client -o yaml | "${kubectl_cmd[@]}" -n "$AIRFLOW_NAMESPACE" apply -f -
         "${kubectl_cmd[@]}" -n "$AIRFLOW_NAMESPACE" rollout status deployment/"$AIRFLOW_RELEASE"-dag-processor --timeout="${DAG_DEPLOY_TIMEOUT}s"
         "${kubectl_cmd[@]}" -n "$AIRFLOW_NAMESPACE" rollout status statefulset/"$AIRFLOW_RELEASE"-worker --timeout="${DAG_DEPLOY_TIMEOUT}s"
+        airflow_instance_id=$(airflow_identity ensure)
         check_airflow_discovery
-        "${kubectl_cmd[@]}" -n "$AIRFLOW_NAMESPACE" exec -i \
-            deployment/"$AIRFLOW_RELEASE"-dag-processor -c dag-processor -- \
+        airflow_exec "deployment/$AIRFLOW_RELEASE-dag-processor" dag-processor \
             python - "$dag_mount_path" "$dag_checksum" "$APP_IMAGE" \
-            "$STORE_NAMESPACE" processor "$DAG_DEPLOY_TIMEOUT" < scripts/check_airflow_dag.py
-        "${kubectl_cmd[@]}" -n "$AIRFLOW_NAMESPACE" exec -i \
-            statefulset/"$AIRFLOW_RELEASE"-worker -c worker -- \
-            python - "$dag_mount_path" "$dag_checksum" "$APP_IMAGE" \
-            "$STORE_NAMESPACE" worker "$DAG_DEPLOY_TIMEOUT" < scripts/check_airflow_dag.py
+            "$STORE_NAMESPACE" processor "$DAG_DEPLOY_TIMEOUT" \
+            < scripts/check_airflow_dag.py
+        verify_worker "$airflow_instance_id"
+        ;;
+    airflow-identity-rotate)
+        if [ "${CONFIRM_IDENTITY_ROTATE:-}" != "$KUBE_CONTEXT" ]; then
+            printf 'Set CONFIRM_IDENTITY_ROTATE=%s to rotate Airflow identity\n' "$KUBE_CONTEXT" >&2
+            exit 1
+        fi
+        airflow_instance_id=$(airflow_identity rotate)
+        printf 'Airflow identity rotated to %s. Verifying worker resolution.\n' \
+            "$airflow_instance_id"
+        airflow_identity verify "$airflow_instance_id"
+        ;;
+    airflow-run)
+        request='{}'
+        if [ -n "${REPORTING_MONTH:-}" ]; then
+            request=$(python3 -c '
+import json
+import sys
+
+print(json.dumps({"reporting_month": sys.argv[1]}))
+' "$REPORTING_MONTH")
+        fi
+        airflow_exec "deployment/$AIRFLOW_RELEASE-dag-processor" dag-processor \
+            airflow dags unpause ukeire_orders >/dev/null
+        airflow_exec "deployment/$AIRFLOW_RELEASE-dag-processor" dag-processor \
+            airflow dags trigger ukeire_orders -c "$request"
+        ;;
+    source-apply-total-change | source-apply-line-change | source-reset)
+        check_bundled_store
+        if [ "$(init_job_state)" != complete ]; then
+            printf 'Initialize bundled store before changing source data.\n' >&2
+            exit 1
+        fi
+        source_database=$("${kubectl_cmd[@]}" -n "$STORE_NAMESPACE" get secret ukeire-runtime -o json |
+            python3 -c '
+import base64
+import json
+import sys
+
+print(base64.b64decode(json.load(sys.stdin)["data"]["SOURCE_DB_NAME"]).decode())
+')
+        case "$mode" in
+            source-apply-total-change) source_sql=deploy/sql/apply_total_change.sql ;;
+            source-apply-line-change) source_sql=deploy/sql/apply_line_change.sql ;;
+            source-reset) source_sql=deploy/sql/reset_source.sql ;;
+        esac
+        "${kubectl_cmd[@]}" -n "$STORE_NAMESPACE" exec -i pod/ukeire-store-0 \
+            -c postgres -- sh -c '
+PGPASSWORD="$POSTGRES_PASSWORD" exec psql -X -v ON_ERROR_STOP=1 \
+    -h 127.0.0.1 -U "$POSTGRES_USER" -d "$1"
+' sh "$source_database" < "$source_sql"
         ;;
     *)
         printf 'Unknown mode: %s\n' "$mode" >&2

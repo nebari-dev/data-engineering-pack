@@ -649,6 +649,8 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "jinja2" },
+    { name = "pyyaml" },
     { name = "pytest" },
     { name = "ruff" },
     { name = "sqlfluff" },
@@ -664,6 +666,8 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "jinja2", specifier = ">=3,<4" },
+    { name = "pyyaml", specifier = ">=6,<7" },
     { name = "pytest", specifier = ">=8,<10" },
     { name = "ruff", specifier = ">=0.12" },
     { name = "sqlfluff", specifier = ">=3.0" },

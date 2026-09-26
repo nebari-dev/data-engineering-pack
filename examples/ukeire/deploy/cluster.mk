@@ -1,14 +1,12 @@
-CLUSTER_NAME ?= ukeire
-KUBE_CONTEXT ?= kind-$(CLUSTER_NAME)
+KUBE_CONTEXT ?= kind-ukeire
 OPERATOR_IMAGE ?= nebari-operator:latest
 
 .PHONY: preflight de-up example-up up cluster-delete rebuild
 
 preflight:
-	@test "$(KUBE_CONTEXT)" = "kind-$(CLUSTER_NAME)" || { printf 'KUBE_CONTEXT must match CLUSTER_NAME\n' >&2; exit 1; }
+	@test "$(KUBE_CONTEXT)" = kind-ukeire || { printf 'Full setup supports kind-ukeire only\n' >&2; exit 1; }
 	@for tool in docker kind kubectl helm uv python3; do command -v "$$tool" >/dev/null || { printf 'Missing command: %s\n' "$$tool" >&2; exit 1; }; done
 	@test -f ../../Chart.yaml && test -f deploy/data-engineering-values.yaml && test -f deploy/airflow-values.yaml
-	@test -f "$(DUMP_FILE)" && test -f "$(PREPARE_SQL_FILE)" || { printf 'Missing Ukeire initialization input\n' >&2; exit 1; }
 
 de-up:
 	@helm repo add apache-airflow https://airflow.apache.org --force-update
@@ -38,12 +36,12 @@ up: preflight
 	@$(MAKE) example-up
 
 cluster-delete:
-	@test "$(CLUSTER_NAME)" = ukeire && test "$(KUBE_CONTEXT)" = kind-ukeire || { printf 'Deletion supports kind-ukeire only\n' >&2; exit 1; }
+	@test "$(KUBE_CONTEXT)" = kind-ukeire || { printf 'Deletion supports kind-ukeire only\n' >&2; exit 1; }
 	@test "$(CONFIRM_CLUSTER_DELETE)" = kind-ukeire || { printf 'Set CONFIRM_CLUSTER_DELETE=kind-ukeire to delete cluster\n' >&2; exit 1; }
 	@kind delete cluster --name ukeire
 
 rebuild: preflight
-	@test "$(CLUSTER_NAME)" = ukeire && test "$(KUBE_CONTEXT)" = kind-ukeire || { printf 'Rebuild supports kind-ukeire only\n' >&2; exit 1; }
+	@test "$(KUBE_CONTEXT)" = kind-ukeire || { printf 'Rebuild supports kind-ukeire only\n' >&2; exit 1; }
 	@test -n "$(NEBARI_OPERATOR_DIR)" && test -f "$(NEBARI_OPERATOR_DIR)/Makefile" || { printf 'Set NEBARI_OPERATOR_DIR to nebari-operator checkout before rebuilding\n' >&2; exit 1; }
 	@clusters=$$(kind get clusters) || exit 1; \
 	if printf '%s\n' "$$clusters" | grep -Fxq ukeire; then \
@@ -51,7 +49,7 @@ rebuild: preflight
 		$(MAKE) cluster-delete CONFIRM_CLUSTER_DELETE=kind-ukeire; \
 	fi
 	@$(MAKE) -C "$(NEBARI_OPERATOR_DIR)/dev" setup CLUSTER_NAME=ukeire
-	@kubectl config use-context kind-ukeire >/dev/null
+	@kubectl config use-context "$(KUBE_CONTEXT)" >/dev/null
 	@$(MAKE) -C "$(NEBARI_OPERATOR_DIR)" docker-build IMG="$(OPERATOR_IMAGE)"
 	@kind load docker-image --name ukeire "$(OPERATOR_IMAGE)"
 	@$(MAKE) -C "$(NEBARI_OPERATOR_DIR)" deploy IMG="$(OPERATOR_IMAGE)"

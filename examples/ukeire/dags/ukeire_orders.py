@@ -11,6 +11,14 @@ POD_NAMESPACE = (DEPLOYMENT_DIR / "namespace").read_text().strip()
 if not POD_IMAGE or not POD_NAMESPACE:
     raise ValueError("Deployment image and namespace must be set")
 
+REQUEST_TEMPLATE = (
+    "{{ {"
+    "'reporting_month': params.reporting_month, "
+    "'airflow_instance_id': var.value.ukeire_airflow_instance_id, "
+    "'request_key': [dag.dag_id, run_id] | tojson"
+    "} | tojson }}"
+)
+
 with DAG(
     "ukeire_orders",
     schedule=None,
@@ -22,7 +30,6 @@ with DAG(
     },
     params={
         "reporting_month": Param("1995-09", type="string", pattern="^[0-9]{4}-(0[1-9]|1[0-2])$"),
-        "candidate_revision": Param(0, type="integer", minimum=0),
     },
 ) as dag:
 
@@ -32,7 +39,10 @@ with DAG(
             retries=retries,
             namespace=POD_NAMESPACE,
             image=POD_IMAGE,
-            arguments=[command, "{{ params | tojson }}"],
+            arguments=[
+                command,
+                REQUEST_TEMPLATE,
+            ],
             env_vars={
                 "OPENLINEAGE_PARENT_ID": (
                     "{{ macros.OpenLineageProviderPlugin.lineage_parent_id(task_instance) }}"
@@ -48,13 +58,14 @@ with DAG(
             automount_service_account_token=False,
             deferrable=False,
             log_pod_spec_on_failure=False,
+            termination_message_policy="FallbackToLogsOnError",
             container_resources=k8s.V1ResourceRequirements(
                 requests={"cpu": "250m", "memory": "512Mi"},
                 limits={"cpu": "1", "memory": "1Gi"},
             ),
         )
 
-    prepare = delivery_task("prepare_candidate", "prepare")
-    validate = delivery_task("validate_contract", "validate", "ukeire-validator", retries=0)
-    publish = delivery_task("publish_accepted_data", "publish")
+    prepare = delivery_task("prepare_delivery", "prepare")
+    validate = delivery_task("validate_delivery", "validate", "ukeire-validator", retries=0)
+    publish = delivery_task("publish_delivery", "publish")
     prepare >> validate >> publish

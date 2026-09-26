@@ -7,7 +7,7 @@ FROM (
         sha256(convert_to(
             jsonb_build_array(order_key, order_date, total_price)::TEXT, 'UTF8'
         )) AS row_hash
-    FROM {orders_schema}.orders
+    FROM {source_schema}.orders
     WHERE order_date >= {month_start} AND order_date < {next_month_start}
 
     UNION ALL
@@ -20,8 +20,8 @@ FROM (
             )::TEXT,
             'UTF8'
         )) AS row_hash
-    FROM {lines_schema}.lineitem AS l
-    INNER JOIN {orders_schema}.orders AS o ON l.order_key = o.order_key
+    FROM {source_schema}.lineitem AS l
+    INNER JOIN {source_schema}.orders AS o ON l.order_key = o.order_key
     WHERE o.order_date >= {month_start} AND o.order_date < {next_month_start}
 ) AS source_rows
 ORDER BY source_kind, row_hash;

@@ -1,14 +1,15 @@
 import json
 import logging
+import os
 from collections import Counter
 from hashlib import sha256
-from pathlib import Path
+from importlib.metadata import version
 
 from datacontract.data_contract import DataContract
 
-from contract_delivery.store import execute
+from contract_delivery.store import ROOT, execute
 
-CONTRACT_PATH = Path(__file__).resolve().parents[2] / "contracts/orders.yaml"
+CONTRACT_PATH = ROOT / "contracts/orders.yaml"
 REQUIRED_RULES = {"nonempty", "order-charge-match"}
 
 
@@ -49,7 +50,7 @@ def contract_fingerprint(contract):
     return sha256(canonical.encode()).hexdigest()
 
 
-def load_active_contract(contract_path=CONTRACT_PATH, request=None):
+def load_contract(contract_path=CONTRACT_PATH):
     contract = DataContract(
         data_contract_str=contract_path.read_text(),
         inline_references=False,
@@ -61,16 +62,49 @@ def load_active_contract(contract_path=CONTRACT_PATH, request=None):
         quality_ids(contract)
     except ValueError as error:
         raise ValueError(f"{contract_path}: {error}") from error
-    # Fingerprint definition before binding monthly request values.
+    for model in contract.schema_ or []:
+        for rule in model.quality or []:
+            if rule.query is not None and rule.type != "sql":
+                raise ValueError(f"{contract_path}: Query rule {rule.id} must have type sql")
+            if rule.type == "sql" and "${DELIVERY_ID}" not in (rule.query or ""):
+                raise ValueError(
+                    f"{contract_path}: SQL quality rule {rule.id} needs ${{DELIVERY_ID}}"
+                )
     fingerprint = contract_fingerprint(contract)
-    if request is not None:
-        for model in contract.schema_ or []:
-            for rule in model.quality or []:
-                if rule.query is not None:
-                    rule.query = rule.query.replace(
-                        "${REPORTING_MONTH}", request.month_start.isoformat()
-                    ).replace("${CANDIDATE_REVISION}", str(request.candidate_revision))
     return fingerprint, contract
+
+
+def bind_contract(contract, delivery_id):
+    for model in contract.schema_ or []:
+        for rule in model.quality or []:
+            if rule.query is not None:
+                rule.query = rule.query.replace("${DELIVERY_ID}", str(delivery_id))
+    return contract
+
+
+def execution_digest(connection, contract_fingerprint_value):
+    components = execute(
+        connection,
+        "sql/execution_components.sql",
+        {"target_schema": os.environ["TARGET_DB_SCHEMA"]},
+    ).fetchall()
+    if not any(row["component"] == "function" for row in components):
+        raise ValueError("TPC H validation functions are not installed")
+    for table in ("staged_order", "staged_lineitem"):
+        if not any(
+            row["component"] == "column" and row["component_name"].startswith(f"{table}.")
+            for row in components
+        ):
+            raise ValueError(f"{table} is not installed")
+    definition = {
+        "contract": contract_fingerprint_value,
+        "validator": version("datacontract-cli"),
+        "components": [
+            (row["component"], row["component_name"], row["definition"]) for row in components
+        ],
+    }
+    canonical = json.dumps(definition, sort_keys=True, separators=(",", ":"))
+    return sha256(canonical.encode()).hexdigest()
 
 
 def validate(contract):
@@ -104,18 +138,15 @@ def decision(report, contract):
     return "held" if failed else "validated"
 
 
-def failure_evidence(connection, candidate, report):
+def failure_evidence(connection, delivery, report):
     try:
-        counts = {
-            check.qualityId: (check.diagnostics or {}).get("value") for check in report.checks or []
-        }
-        checked = counts.get("nonempty")
-        failed = counts.get("order-charge-match")
         rows = execute(
             connection,
             "sql/violations.sql",
-            {"delivery_id": candidate["delivery_id"], "example_limit": 10},
+            {"delivery_id": delivery["delivery_id"], "example_limit": 10},
         ).fetchall()
+        checked = rows[0]["checked_orders"]
+        failed = rows[0]["failed_orders"]
         examples = [
             {
                 "order_key": row["order_key"],
@@ -127,23 +158,25 @@ def failure_evidence(connection, candidate, report):
                 "missing_lines": row["missing_lines"],
             }
             for row in rows
+            if row["order_key"] is not None
         ]
         return {
             "checked_orders": checked,
             "failed_orders": failed,
-            "failure_rate": failed / checked if checked and failed is not None else None,
+            "failure_rate": failed / checked if checked else None,
             "failed_rules": [
-                {"rule": check.qualityId, "measured_count": counts.get(check.qualityId)}
+                {"rule": check.qualityId}
                 for check in report.checks or []
                 if check.result == "failed"
             ],
             "examples": examples,
-            "diagnostics_available": True,
+            "evidence_available": True,
+            "evidence_query_digest": sha256((ROOT / "sql/violations.sql").read_bytes()).hexdigest(),
         }
     except Exception as error:
         logging.getLogger(__name__).warning(
             "Optional failure evidence unavailable for %s (%s)",
-            candidate["delivery_id"],
+            delivery["delivery_id"],
             type(error).__name__,
         )
         return {
@@ -152,5 +185,6 @@ def failure_evidence(connection, candidate, report):
             "failure_rate": None,
             "failed_rules": [],
             "examples": [],
-            "diagnostics_available": False,
+            "evidence_available": False,
+            "evidence_query_digest": None,
         }

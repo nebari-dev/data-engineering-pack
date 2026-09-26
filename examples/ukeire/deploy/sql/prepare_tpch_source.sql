@@ -1,32 +1,29 @@
-CREATE SCHEMA tpch_corrected_source;
-SET search_path TO tpch_raw, pg_catalog;
+CREATE SCHEMA tpch_current;
 
-CREATE TABLE tpch_corrected_source.orders AS
+CREATE TABLE tpch_current.orders AS
 SELECT
     order_key,
     order_date,
     total_price
-FROM orders;
+FROM tpch_raw.orders;
 
-CREATE TABLE tpch_corrected_source.lineitem AS
+CREATE TABLE tpch_current.lineitem AS
 SELECT
     order_key,
     line_number,
     extended_price,
     discount,
     tax
-FROM lineitem;
+FROM tpch_raw.lineitem;
 
-SET search_path TO tpch_corrected_source, tpch_raw, pg_catalog;
-
-ALTER TABLE orders
+ALTER TABLE tpch_current.orders
 ADD PRIMARY KEY (order_key),
 ALTER COLUMN order_date SET NOT NULL,
 ALTER COLUMN total_price SET NOT NULL;
 
-ALTER TABLE lineitem
+ALTER TABLE tpch_current.lineitem
 ADD PRIMARY KEY (order_key, line_number),
-ADD FOREIGN KEY (order_key) REFERENCES orders (order_key),
+ADD FOREIGN KEY (order_key) REFERENCES tpch_current.orders (order_key),
 ALTER COLUMN extended_price SET NOT NULL,
 ALTER COLUMN discount SET NOT NULL,
 ALTER COLUMN tax SET NOT NULL,
@@ -34,84 +31,43 @@ ADD CHECK (extended_price >= 0),
 ADD CHECK (discount BETWEEN 0 AND 1),
 ADD CHECK (tax BETWEEN 0 AND 1);
 
-CREATE VIEW line_totals AS
-SELECT
-    order_key,
-    count(*) AS line_count,
-    sum(tpch.line_item_total_amount(extended_price, discount, tax)) AS total_price
-FROM lineitem
-GROUP BY order_key;
-
 DO $$
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM orders) THEN
+    IF NOT EXISTS (SELECT 1 FROM tpch_raw.orders) THEN
         RAISE EXCEPTION 'Source contains no orders';
     END IF;
 
     IF EXISTS (
         SELECT 1
-        FROM orders
-        LEFT JOIN line_totals AS totals
-            ON totals.order_key = orders.order_key
-        WHERE totals.line_count IS NULL
-            OR orders.total_price IS DISTINCT FROM totals.total_price
+        FROM tpch_raw.orders AS o
+        LEFT JOIN (
+            SELECT order_key,
+                SUM(tpch.line_item_total_amount(extended_price, discount, tax)) AS total_price
+            FROM tpch_raw.lineitem
+            GROUP BY order_key
+        ) AS totals ON totals.order_key = o.order_key
+        WHERE o.total_price IS DISTINCT FROM totals.total_price
     ) THEN
         RAISE EXCEPTION 'Original order totals do not reconcile';
     END IF;
 
-    IF EXISTS (
-        SELECT 1
-        FROM late_correction
-        GROUP BY order_key, line_number
-        HAVING count(*) > 1
-    ) OR NOT EXISTS (
-        SELECT 1 FROM late_correction
-    ) THEN
-        RAISE EXCEPTION 'Expected distinct correction records';
-    END IF;
-
-    IF EXISTS (
-        SELECT 1
-        FROM late_correction AS correction
-        LEFT JOIN lineitem
-            ON lineitem.order_key = correction.order_key
-            AND lineitem.line_number = correction.line_number
-        WHERE lineitem.line_number IS NULL
-            OR lineitem.discount IS DISTINCT FROM correction.old_discount
-            OR correction.new_discount IS NULL
-            OR correction.new_discount NOT BETWEEN 0 AND 1
-            OR correction.new_discount = correction.old_discount
-    ) THEN
-        RAISE EXCEPTION 'Correction does not match original line';
-    END IF;
-END $$;
-
-UPDATE lineitem
-SET discount = correction.new_discount
-FROM late_correction AS correction
-WHERE
-    lineitem.order_key = correction.order_key
-    AND lineitem.line_number = correction.line_number;
-
-UPDATE orders
-SET total_price = totals.total_price
-FROM line_totals AS totals
-WHERE
-    orders.order_key = totals.order_key
-    AND orders.order_key IN (
-        SELECT order_key FROM late_correction
-    );
-
-DO $$
-BEGIN
-    IF EXISTS (
-        SELECT 1
-        FROM orders
-        LEFT JOIN line_totals AS totals
-            ON totals.order_key = orders.order_key
-        WHERE totals.line_count IS NULL
-            OR orders.total_price IS DISTINCT FROM totals.total_price
-    ) THEN
-        RAISE EXCEPTION 'Corrected order totals do not reconcile';
+    IF NOT EXISTS (SELECT 1 FROM tpch_raw.late_correction)
+        OR EXISTS (
+            SELECT 1 FROM tpch_raw.late_correction
+            GROUP BY order_key, line_number HAVING COUNT(*) > 1
+        )
+        OR EXISTS (
+            SELECT 1
+            FROM tpch_raw.late_correction AS correction
+            LEFT JOIN tpch_raw.lineitem AS line
+                ON line.order_key = correction.order_key
+                AND line.line_number = correction.line_number
+            WHERE line.line_number IS NULL
+                OR line.discount IS DISTINCT FROM correction.old_discount
+                OR correction.new_discount IS NULL
+                OR correction.new_discount NOT BETWEEN 0 AND 1
+                OR correction.new_discount = correction.old_discount
+        ) THEN
+        RAISE EXCEPTION 'Correction records do not match original lines';
     END IF;
 END $$;

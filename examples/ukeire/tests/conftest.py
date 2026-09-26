@@ -5,6 +5,7 @@ import pytest
 from contract_delivery.store import (
     connect_source,
     connect_source_admin,
+    connect_store_admin,
     connect_target,
     execute,
     initialize,
@@ -35,8 +36,10 @@ def runtime_database(database, monkeypatch):
         "TARGET_DB_SCHEMA",
         os.environ["TARGET_DB_SCHEMA"] + "_runtime",
     )
-    initialize(database)
+    with connect_store_admin(dbname=os.environ["TARGET_DB_NAME"], autocommit=True) as admin:
+        initialize(admin)
     try:
         yield database
     finally:
-        execute(database, "tests/sql/drop_schema.sql")
+        with connect_store_admin(dbname=os.environ["TARGET_DB_NAME"]) as admin:
+            execute(admin, "tests/sql/drop_schema.sql")

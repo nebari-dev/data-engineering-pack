@@ -22,9 +22,11 @@ def run_cluster_mode(tmp_path, mode="store-delete", **overrides):
         SOURCE_DB_HOST="ukeire-store",
         SOURCE_DB_PORT="5432",
         SOURCE_DB_NAME="tpch_source",
+        SOURCE_DB_SCHEMA="tpch_current",
         TARGET_DB_HOST="ukeire-store",
         TARGET_DB_PORT="5432",
         TARGET_DB_NAME="orders_target",
+        TARGET_DB_OWNER_ROLE="contract_owner",
         CONFIRM_STORE_DELETE="kind-ukeire-test:ukeire",
     )
     environment.update(overrides)
@@ -80,6 +82,7 @@ def test_reset_requires_confirmation(tmp_path):
     ("mode", "override"),
     [
         ("store-up", {"TARGET_DB_HOST": "external-target"}),
+        ("store-up", {"STORE_NAMESPACE": "other"}),
         ("store-up", {"SOURCE_DB_NAME": "orders_target"}),
         ("store-init", {"SOURCE_DB_HOST": "external-source"}),
         ("store-init", {"TARGET_DB_HOST": "external-target"}),
@@ -87,7 +90,7 @@ def test_reset_requires_confirmation(tmp_path):
         ("store-delete", {"TARGET_DB_PORT": "15432"}),
     ],
 )
-def test_bundled_store_rejects_external_or_shared_database(tmp_path, mode, override):
+def test_bundled_store_rejects_invalid_scope(tmp_path, mode, override):
     result, calls = run_cluster_mode(tmp_path, mode, **override)
     assert result.returncode != 0
     assert calls == []

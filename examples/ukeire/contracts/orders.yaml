@@ -6,7 +6,7 @@ version: 1.0.0
 status: active
 description:
   purpose: Block publication when order totals disagree with order lines.
-  usage: Check proposed orders for selected reporting month and revision.
+  usage: Check one registered set of proposed orders.
   limitations: >
     Checks cannot detect missing individual orders or stale source data.
     Offsetting line errors can pass.
@@ -27,9 +27,7 @@ schema:
         query: |
           SELECT COUNT(*)
           FROM "${schema}".staged_order AS o
-          INNER JOIN "${schema}".delivery AS d ON d.delivery_id = o.delivery_id
-          WHERE d.reporting_month = DATE '${REPORTING_MONTH}'
-            AND d.candidate_revision = ${CANDIDATE_REVISION}
+          WHERE o.delivery_id = '${DELIVERY_ID}'::uuid
         mustBeGreaterThan: 0
       - id: order-charge-match
         name: Order totals match line charges
@@ -46,9 +44,7 @@ schema:
               LEFT JOIN "${schema}".staged_lineitem AS l
                 ON l.delivery_id = o.delivery_id
                AND l.order_key = o.order_key
-              INNER JOIN "${schema}".delivery AS d ON d.delivery_id = o.delivery_id
-              WHERE d.reporting_month = DATE '${REPORTING_MONTH}'
-                AND d.candidate_revision = ${CANDIDATE_REVISION}
+              WHERE o.delivery_id = '${DELIVERY_ID}'::uuid
               GROUP BY o.order_key, o.declared_total
               HAVING COUNT(l.line_number) = 0
                  OR o.declared_total IS DISTINCT FROM SUM(

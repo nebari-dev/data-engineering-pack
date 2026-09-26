@@ -1,33 +1,32 @@
-import json
 import os
-import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal
+from threading import Event
+from types import SimpleNamespace
+from uuid import UUID, uuid4
 
 import psycopg
 import pytest
-from psycopg.types.json import Jsonb
+from psycopg import sql
+from psycopg.rows import dict_row
 
-from contract_delivery import delivery, validation
-from contract_delivery.__main__ import main
-from contract_delivery.delivery import (
-    prepare_candidate,
-    publish_candidate,
-    validate_candidate,
-)
-from contract_delivery.models import DeliveryRequest, delivery_id
-from contract_delivery.store import connect_target, execute, source_digest, stage
-from contract_delivery.tpch_snapshots import REVISION_SNAPSHOTS, snapshot_for_revision
-from contract_delivery.validation import CONTRACT_PATH
+from contract_delivery import delivery
+from contract_delivery.delivery import prepare_delivery, publish_delivery, validate_delivery
+from contract_delivery.models import DeliveryRequest
+from contract_delivery.store import connect_store_admin, connect_target, execute
+from contract_delivery.validation import CONTRACT_PATH, failure_evidence
 
 pytestmark = pytest.mark.integration
+AIRFLOW_INSTANCE = UUID("2aa2e12b-8194-4d32-9fe5-bbf1ba6e3ef9")
 
 
-def request(revision=0, month="1995-09"):
+def request(key="first", month="1995-09", instance=AIRFLOW_INSTANCE):
     return DeliveryRequest(
         reporting_month=month,
-        candidate_revision=revision,
+        airflow_instance_id=instance,
+        request_key=key,
     )
 
 
@@ -39,526 +38,431 @@ def state(connection, month="1995-09"):
     ).fetchone()
 
 
-def run_delivery(candidate, contract_path=CONTRACT_PATH):
-    prepare_candidate(
-        candidate,
-        snapshot_for_revision(candidate.candidate_revision),
-        contract_path=contract_path,
-    )
-    checked = validate_candidate(candidate, contract_path)
-    if checked["status"] not in ("validated", "published"):
+def validate_as_validator(delivery_request, contract_path=CONTRACT_PATH):
+    with pytest.MonkeyPatch.context() as credentials:
+        credentials.setenv("TARGET_DB_USER", os.environ["TARGET_VALIDATOR_USER"])
+        credentials.setenv("TARGET_DB_PASSWORD", os.environ["TARGET_VALIDATOR_PASSWORD"])
+        return validate_delivery(delivery_request, contract_path)
+
+
+def run_delivery(delivery_request, contract_path=CONTRACT_PATH):
+    prepare_delivery(delivery_request, contract_path=contract_path)
+    checked = validate_as_validator(delivery_request, contract_path)
+    if checked["status"] != "validated":
         return checked
-    return publish_candidate(candidate, contract_path)
+    return publish_delivery(delivery_request, contract_path)
 
 
-def test_line_item_total_amount_follows_tpch(source_admin_database, database):
+def wait_for_advisory_waiter():
+    deadline = time.monotonic() + 10
+    with connect_target(autocommit=True) as probe:
+        while time.monotonic() < deadline:
+            waiting = probe.execute(
+                "SELECT COUNT(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted"
+            ).fetchone()[0]
+            if waiting:
+                return
+            time.sleep(0.05)
+    raise AssertionError("Preparation did not wait for target schema lock")
+
+
+def longer_lock_wait(monkeypatch):
+    current = os.environ.get("PGOPTIONS", "")
+    monkeypatch.setenv(
+        "PGOPTIONS",
+        f"{current} -c lock_timeout=30000 -c statement_timeout=45000",
+    )
+
+
+@pytest.fixture
+def source_state(source_admin_database):
+    yield source_admin_database
+    execute(source_admin_database, "deploy/sql/reset_source.sql")
+
+
+def test_line_item_total_amount_follows_tpch(source_admin_database):
     arguments = (Decimal("10.01"), Decimal("0.01"), Decimal("0.01"))
-    for connection in (source_admin_database, database):
-        result = connection.execute(
-            "SELECT tpch.line_item_total_amount(%s, %s, %s)", arguments
-        ).fetchone()
-        assert result[0] == Decimal("9.99")
+    with connect_store_admin(dbname=os.environ["TARGET_DB_NAME"]) as target_admin:
+        connections = (source_admin_database, target_admin)
+        for connection in connections:
+            result = connection.execute(
+                "SELECT tpch.line_item_total_amount(%s, %s, %s)", arguments
+            ).fetchone()
+            assert result[0] == Decimal("9.99")
 
 
-def test_tpch_snapshot_month_scope(source_database, runtime_database):
-    contract_digest, _ = validation.load_active_contract()
+def test_source_observation_hold_correction_and_reversion(runtime_database, source_state):
     schema = os.environ["TARGET_DB_SCHEMA"]
     options = f"{os.environ.get('PGOPTIONS', '')} -c search_path={schema}"
     with connect_target(options=options) as probe:
-        assert execute(probe, "deploy/sql/check_target_schema.sql").fetchone() == (schema, True)
-    for revision in (0, 1, 2):
-        candidate = request(revision)
-        snapshot = snapshot_for_revision(revision)
-        sources = (snapshot.orders_schema, snapshot.items_schema)
-        source_keys = execute(
-            source_database,
-            "tests/sql/source_month_keys.sql",
-            {"month_start": candidate.month_start, "next_month_start": candidate.next_month_start},
-            orders_schema=sources[0],
-            lines_schema=sources[1],
-        ).fetchall()
-        keys = [(row["key_kind"], row["order_key"], row["line_number"]) for row in source_keys]
-        order_keys = [key for kind, key, _ in keys if kind == 0]
-        assert 0 < len(order_keys) < 2204
-        assert len(keys) - len(order_keys) > len(order_keys)
-        assert 1575 in order_keys
-        prepared = prepare_candidate(candidate, snapshot_for_revision(revision))
-        assert prepared["status"] == "pending"
-        assert prepared["reporting_month"] == candidate.month_start
-        assert prepared["candidate_revision"] == revision
-        assert prepared["snapshot_name"] == snapshot_for_revision(revision).name
-        assert prepared["source_snapshot_at"] == snapshot_for_revision(revision).source_snapshot_at
-        assert prepared["delivery_id"] == delivery_id(candidate.reporting_month, revision)
-        assert prepared["input_digest"].startswith("sha256-rows-v1:")
-        assert prepared["contract_digest"] == contract_digest
-        staged_keys = execute(
-            runtime_database,
-            "tests/sql/staged_keys.sql",
-            {"delivery_id": prepared["delivery_id"]},
-        ).fetchall()
-        assert staged_keys == keys
-
-
-def test_preparation_uses_supplied_snapshot(source_database, runtime_database):
-    candidate = request()
-    selected = snapshot_for_revision(2)
-    prepared = prepare_candidate(candidate, selected)
-    period = (candidate.month_start, candidate.next_month_start)
-
-    assert prepared["snapshot_name"] == selected.name
-    assert prepared["source_snapshot_at"] == selected.source_snapshot_at
-    original = snapshot_for_revision(0)
-    with source_database.transaction():
-        selected_digest = source_digest(
-            source_database,
-            (selected.orders_schema, selected.items_schema),
-            *period,
+        assert execute(probe, "deploy/sql/check_target_schema.sql").fetchone() == (
+            schema,
+            True,
+            os.environ["TARGET_DB_OWNER_ROLE"],
         )
-        original_digest = source_digest(
-            source_database,
-            (original.orders_schema, original.items_schema),
-            *period,
-        )
-    assert prepared["input_digest"] == selected_digest
-    assert prepared["input_digest"] != original_digest
 
+    first = request()
+    original = run_delivery(first)
+    assert original["status"] == "published"
+    assert original["observation_sequence"] > 0
+    assert original["registered_at"].utcoffset() is not None
+    assert state(runtime_database)[0] == original["delivery_id"]
 
-def test_corrected_publishes_before_delayed_original(runtime_database):
-    corrected = run_delivery(request(2))
+    unchanged = prepare_delivery(request("unchanged"))
+    assert unchanged["delivery_id"] == original["delivery_id"]
+    assert unchanged["delivery_created"] is False
+    assert unchanged["source_read"] is True
+    assert publish_delivery(request("unchanged"))["publication_changed"] is False
+
+    execute(source_state, "deploy/sql/apply_total_change.sql")
+    held_request = request("total-only")
+    held = run_delivery(held_request)
+    assert held["status"] == "held"
+    assert held["observation_sequence"] > original["observation_sequence"]
+    assert held["evidence"]["failed_orders"] == 1
+    assert held["evidence"]["examples"][0]["order_key"] == 1575
+    assert held["evidence"]["examples"][0]["discrepancy"] == "-537.65"
+    assert held["evidence"]["evidence_query_digest"]
+    assert state(runtime_database)[0] == original["delivery_id"]
+    assert prepare_delivery(request("same-fault"))["delivery_id"] == held["delivery_id"]
+
+    execute(source_state, "deploy/sql/apply_line_change.sql")
+    corrected = run_delivery(request("complete"))
     assert corrected["status"] == "published"
-    assert state(runtime_database)[0] == delivery_id("1995-09", 2)
-    original = run_delivery(request())
-    assert original["status"] == "stale"
-    assert publish_candidate(request()) == original
-    assert validate_candidate(request()) == original
+    assert corrected["observation_sequence"] > held["observation_sequence"]
+    assert state(runtime_database)[0] == corrected["delivery_id"]
+    assert prepare_delivery(first)["delivery_id"] == original["delivery_id"]
+    assert publish_delivery(first)["publication_changed"] is False
     assert state(runtime_database)[0] == corrected["delivery_id"]
 
-
-def test_airflow_commands_gate_publication(runtime_database, monkeypatch, capsys):
-    def invoke(command, candidate):
-        monkeypatch.setattr(
-            sys,
-            "argv",
-            ["contract_delivery", command, candidate.model_dump_json()],
-        )
-        exit_code = main()
-        return exit_code, json.loads(capsys.readouterr().out)
-
-    assert invoke("prepare", request())[1]["status"] == "pending"
-    assert invoke("publish", request())[0] == 1
-    assert invoke("validate", request())[0] == 0
-    assert state(runtime_database)[0] is None
-    assert invoke("publish", request())[0] == 0
-    assert invoke("prepare", request(1))[0] == 0
-    code, result = invoke("validate", request(1))
-    assert code == 1
-    assert result["status"] == "held"
-    assert result["reporting_month"] == "1995-09"
-    assert result["candidate_revision"] == 1
-    assert result["snapshot_name"] == "Order total updated, item charges unchanged"
-    assert result["source_snapshot_at"] == snapshot_for_revision(1).source_snapshot_at.isoformat()
-    assert result["evidence"]["failed_rules"] == [
-        {"rule": "order-charge-match", "measured_count": 1}
-    ]
-    assert result["validator_run_id"]
-    assert invoke("publish", request(1))[0] == 1
-    assert state(runtime_database)[0] == delivery_id("1995-09", 0)
+    execute(source_state, "deploy/sql/reset_source.sql")
+    assert state(runtime_database)[0] == corrected["delivery_id"]
+    reverted = run_delivery(request("reverted"))
+    assert reverted["status"] == "published"
+    assert reverted["delivery_id"] != original["delivery_id"]
+    assert reverted["observation_sequence"] > corrected["observation_sequence"]
+    assert state(runtime_database)[0] == reverted["delivery_id"]
+    assert state(runtime_database)[1] == 4
 
 
-@pytest.mark.separate_instances
-def test_publication_and_replay(runtime_database, monkeypatch):
-    monkeypatch.setitem(
-        REVISION_SNAPSHOTS,
-        1,
-        snapshot_for_revision(1)._replace(
-            source_snapshot_at=snapshot_for_revision(2).source_snapshot_at + timedelta(days=1)
-        ),
-    )
-    baseline = run_delivery(request())
-    october = run_delivery(request(month="1995-10"))
-    assert october["status"] == "published"
-    october_parameters = {"reporting_month": date(1995, 10, 1)}
-    october_data = execute(
-        runtime_database, "tests/sql/accepted_month.sql", october_parameters
-    ).fetchone()
-    assert all(october_data)
-    held = run_delivery(request(1))
-    assert (baseline["status"], held["status"]) == ("published", "held")
-    evidence = held["evidence"]
-    assert evidence["checked_orders"] > 0
-    assert evidence["failed_orders"] == 1
-    assert evidence["failure_rate"] == 1 / evidence["checked_orders"]
-    assert evidence["diagnostics_available"] is True
-    assert len(evidence["examples"]) == 1
-    assert evidence["examples"][0]["order_key"] == 1575
-    assert evidence["examples"][0]["discrepancy"] == "-537.65"
-    assert held["report"]["result"] == "failed"
-    baseline_count = state(runtime_database)[2]
-    assert baseline_count == evidence["checked_orders"]
+def test_independent_source_and_target_databases(runtime_database, source_state):
+    original = run_delivery(request())
+    october = run_delivery(request("october", "1995-10"))
+    assert (original["status"], october["status"]) == ("published", "published")
+    assert state(runtime_database)[0] == original["delivery_id"]
+    assert state(runtime_database, "1995-10")[0] == october["delivery_id"]
 
-    candidate = request(2)
-    prepare_candidate(candidate, snapshot_for_revision(candidate.candidate_revision))
-    validated = validate_candidate(candidate)
-    assert validated["status"] == "validated"
 
-    def unexpected_source(*args, **kwargs):
-        raise AssertionError("Retained validation and publication must not read source")
+def test_new_request_resumes_pending_delivery(runtime_database):
+    first = prepare_delivery(request("prepare-only"))
+    resumed_request = request("resume")
+    resumed = prepare_delivery(resumed_request)
+    assert resumed["delivery_id"] == first["delivery_id"]
+    assert resumed["delivery_created"] is False
+    assert validate_as_validator(resumed_request)["status"] == "validated"
+    assert publish_delivery(resumed_request)["publication_changed"] is True
+    assert state(runtime_database)[0] == first["delivery_id"]
+
+
+def test_retry_after_source_changes_uses_exact_binding(runtime_database, source_state, monkeypatch):
+    first = request()
+    prepared = prepare_delivery(first)
+    execute(source_state, "deploy/sql/apply_total_change.sql")
+
+    def unexpected_source(**_):
+        raise AssertionError("Bound request must not reconnect to source")
 
     with monkeypatch.context() as patched:
         patched.setattr(delivery, "connect_source", unexpected_source)
-        assert validate_candidate(candidate) == validated
-        corrected = publish_candidate(candidate)
-        assert publish_candidate(candidate) == corrected
-    assert corrected["status"] == "published"
-    assert (
-        baseline["source_snapshot_at"]
-        < corrected["source_snapshot_at"]
-        < held["source_snapshot_at"]
-    )
-    assert state(runtime_database) == (delivery_id("1995-09", 2), 4, baseline_count)
-
-    def unexpected_validation(*args):
-        raise AssertionError("Replay must reuse retained report")
-
-    monkeypatch.setattr(delivery, "validate", unexpected_validation)
-    assert run_delivery(request(1)) == held
-    assert run_delivery(request(2)) == corrected
-    assert run_delivery(request()) == baseline
-    assert state(runtime_database)[0] == delivery_id("1995-09", 2)
-    assert state(runtime_database, "1995-10")[0] == october["delivery_id"]
-    assert (
-        execute(runtime_database, "tests/sql/accepted_month.sql", october_parameters).fetchone()
-        == october_data
-    )
+        replay = prepare_delivery(first)
+    assert replay["delivery_id"] == prepared["delivery_id"]
+    assert replay["delivery_created"] is False
+    assert replay["source_read"] is False
+    next_observation = prepare_delivery(request("later"))
+    assert next_observation["delivery_id"] != prepared["delivery_id"]
+    assert next_observation["delivery_created"] is True
+    assert next_observation["source_read"] is True
 
 
-def test_newer_timestamp_replaces_higher_revision(runtime_database, monkeypatch):
-    monkeypatch.setitem(
-        REVISION_SNAPSHOTS,
-        1,
-        snapshot_for_revision(1)._replace(
-            source_snapshot_at=snapshot_for_revision(2).source_snapshot_at + timedelta(days=1)
-        ),
-    )
-    newer = request(1, month="1995-10")
-    older = request(2, month="1995-10")
-    for candidate in (newer, older):
-        prepare_candidate(candidate, snapshot_for_revision(candidate.candidate_revision))
-        assert validate_candidate(candidate)["status"] == "validated"
-    previous = publish_candidate(older)
-    assert previous["status"] == "published"
-    assert publish_candidate(newer)["status"] == "published"
-    assert publish_candidate(older) == previous
-    assert validate_candidate(older) == previous
-    assert state(runtime_database, "1995-10")[0] == delivery_id("1995-10", 1)
+def test_new_airflow_identity_does_not_reuse_request_binding(runtime_database, source_state):
+    first = prepare_delivery(request())
+    execute(source_state, "deploy/sql/apply_total_change.sql")
+    second = prepare_delivery(request(instance=uuid4()))
+    assert second["delivery_id"] != first["delivery_id"]
 
 
-@pytest.mark.parametrize("failure", ["incomplete", "native-error", "exception"])
-def test_validator_failure_preserves_pending(runtime_database, monkeypatch, failure):
-    original = delivery.validate
-    candidate = request()
-    prepared = prepare_candidate(candidate, snapshot_for_revision(candidate.candidate_revision))
-
-    def incomplete_report(*args):
-        report = original(*args)
-        report.checks.pop()
-        return report
-
-    def unavailable(*args, **kwargs):
-        raise RuntimeError("validator unavailable")
-
-    with monkeypatch.context() as patched:
-        if failure == "incomplete":
-            patched.setattr(delivery, "validate", incomplete_report)
-        elif failure == "native-error":
-            patched.setattr("datacontract.data_contract.execute_data_contract_test", unavailable)
-        else:
-            patched.setattr(delivery, "validate", unavailable)
-        if failure == "exception":
-            with pytest.raises(RuntimeError, match="validator unavailable"):
-                validate_candidate(candidate)
-            assert publish_candidate(candidate) == prepared
-        else:
-            pending = validate_candidate(candidate)
-            assert pending["status"] == "pending"
-            assert pending["report"]["runId"]
-            if failure == "native-error":
-                assert pending["report"]["result"] == "error"
-                assert any(check["result"] == "error" for check in pending["report"]["checks"])
-            assert publish_candidate(candidate) == pending
-    assert state(runtime_database)[0] is None
-    assert validate_candidate(candidate)["status"] == "validated"
-    assert publish_candidate(candidate)["status"] == "published"
-
-
-def test_changed_input_and_contract_conflict(runtime_database, source_admin_database, tmp_path):
-    original = run_delivery(request())
-    execute(source_admin_database, "tests/sql/mutate_source.sql", {"delta": 1})
-    try:
-        with pytest.raises(ValueError, match="stored fields: input_digest"):
-            run_delivery(request())
-    finally:
-        execute(source_admin_database, "tests/sql/mutate_source.sql", {"delta": -1})
+def test_changed_executable_contract_rejects_old_request(runtime_database, tmp_path):
+    first = request()
+    original = prepare_delivery(first)
     contract = tmp_path / "orders.yaml"
     contract.write_text(CONTRACT_PATH.read_text().replace("mustBe: 0", "mustBe: 1", 1))
-    with pytest.raises(ValueError, match="stored fields: contract_digest"):
-        run_delivery(request(), contract)
-    with pytest.raises(ValueError, match="conflicts with contract"):
-        validate_candidate(request(), contract)
-    with pytest.raises(ValueError, match="conflicts with contract"):
-        publish_candidate(request(), contract)
-    changed_snapshot = snapshot_for_revision(0)._replace(
-        source_snapshot_at=snapshot_for_revision(0).source_snapshot_at + timedelta(seconds=1)
-    )
-    with pytest.raises(ValueError, match="stored fields: source_snapshot_at"):
-        prepare_candidate(request(), changed_snapshot)
-    assert run_delivery(request()) == original
+    with pytest.raises(ValueError, match="different executable contract"):
+        prepare_delivery(first, contract_path=contract)
+    with pytest.raises(ValueError, match="different executable contract"):
+        validate_as_validator(first, contract)
+    changed = prepare_delivery(request("changed-policy"), contract_path=contract)
+    assert changed["delivery_id"] != original["delivery_id"]
+    assert changed["input_digest"] == original["input_digest"]
 
 
-def test_source_timestamp_collision_rejects_other_identity(runtime_database):
-    original = prepare_candidate(request(), snapshot_for_revision(0))
-    colliding_snapshot = snapshot_for_revision(2)._replace(
-        source_snapshot_at=original["source_snapshot_at"]
-    )
-    with pytest.raises(psycopg.errors.UniqueViolation):
-        prepare_candidate(request(2), colliding_snapshot)
-    assert state(runtime_database) == (None, 1, 0)
-
-
-def test_contract_wording_changes_preserve_publication_and_replay(runtime_database, tmp_path):
-    candidate = request()
-    prepared = prepare_candidate(candidate, snapshot_for_revision(candidate.candidate_revision))
-    fingerprint, contract = delivery.load_active_contract()
-    contract.name = "Updated display name"
-    contract.description.purpose = "Updated publication description"
-    contract.schema_[0].description = "Updated order description"
-    for rule in contract.schema_[0].quality:
-        rule.name = f"Updated label for {rule.id}"
-        rule.description = f"Updated explanation for {rule.id}"
-    contract_path = tmp_path / "orders.yaml"
-    contract_path.write_text(
-        "# Editorial change\n"
-        + contract.model_dump_json(by_alias=True, exclude_none=True, indent=2)
-        + "\n"
-    )
-    assert delivery.load_active_contract(contract_path)[0] == fingerprint
-    assert (
-        prepare_candidate(
-            candidate,
-            snapshot_for_revision(candidate.candidate_revision),
-            contract_path=contract_path,
+def test_contract_wording_changes_preserve_binding(runtime_database, tmp_path):
+    first = request()
+    original = prepare_delivery(first)
+    contract = tmp_path / "orders.yaml"
+    contract.write_text(
+        CONTRACT_PATH.read_text().replace(
+            "name: Order total reconciliation", "name: Monthly order check", 1
         )
-        == prepared
     )
-    assert validate_candidate(candidate, contract_path)["status"] == "validated"
-    published = publish_candidate(candidate)
-    assert published["status"] == "published"
-    assert run_delivery(candidate, contract_path) == published
+    replay = prepare_delivery(first, contract_path=contract)
+    assert replay["delivery_id"] == original["delivery_id"]
+    assert replay["delivery_created"] is False
 
 
-@pytest.mark.parametrize("faults", [2, 12])
-def test_diagnostic_matches_contract_and_is_bounded(
-    runtime_database, source_admin_database, faults
-):
-    candidate = request(1)
-    parameters = {
-        "month_start": candidate.month_start,
-        "next_month_start": candidate.next_month_start,
-        "order_limit": faults,
-        "delta": 1,
-    }
-    faulty_keys = {
-        row[0]
-        for row in execute(
-            source_admin_database, "tests/sql/mutate_month_orders.sql", parameters
-        ).fetchall()
-    } | {1575}
-    try:
-        held = run_delivery(candidate)
-        assert held["status"] == "held"
-        assert held["evidence"]["failed_orders"] == faults + 1
-        examples = held["evidence"]["examples"]
-        assert [row["order_key"] for row in examples] == sorted(faulty_keys)[:10]
-        for row in examples:
-            discrepancy = Decimal("-537.65") if row["order_key"] == 1575 else Decimal("1.00")
-            assert Decimal(row["discrepancy"]) == discrepancy
-            assert Decimal(row["declared_total"]) - Decimal(row["calculated_total"]) == discrepancy
-            assert row["missing_lines"] is False
-    finally:
-        execute(
-            source_admin_database,
-            "tests/sql/mutate_month_orders.sql",
-            parameters | {"delta": -1},
-        )
-
-
-def test_source_change_outside_month_does_not_change_identity(
-    runtime_database, source_admin_database
-):
-    baseline = run_delivery(request())
-    change = {"month_start": date(1995, 10, 1), "next_month_start": date(1995, 11, 1), "delta": 1}
-    execute(source_admin_database, "tests/sql/mutate_raw_month_order.sql", change)
-    try:
-        assert run_delivery(request()) == baseline
-    finally:
-        execute(
-            source_admin_database,
-            "tests/sql/mutate_raw_month_order.sql",
-            change | {"delta": -1},
-        )
-
-
-@pytest.mark.parametrize("failure", ["query", "value"])
-def test_diagnostic_error_preserves_held_result(runtime_database, monkeypatch, failure):
-    original = validation.execute
-    original_validate = delivery.validate
-
-    def unavailable(connection, filename, *args, **kwargs):
-        if filename == "sql/violations.sql":
-            raise psycopg.OperationalError("diagnostic unavailable")
-        return original(connection, filename, *args, **kwargs)
-
-    def invalid_diagnostic(*args):
-        report = original_validate(*args)
-        check = next(check for check in report.checks if check.qualityId == "nonempty")
-        check.diagnostics["value"] = "unavailable"
-        return report
-
-    assert run_delivery(request())["status"] == "published"
-    if failure == "query":
-        monkeypatch.setattr(validation, "execute", unavailable)
-    else:
-        monkeypatch.setattr(delivery, "validate", invalid_diagnostic)
-    held = run_delivery(request(1))
-    assert held["status"] == "held"
-    assert held["report"]["result"] == "failed"
-    assert held["report"]["runId"]
-    assert held["evidence"]["diagnostics_available"] is False
-    assert held["evidence"]["examples"] == []
-    assert held["evidence"]["checked_orders"] is None
-    assert held["evidence"]["failed_orders"] is None
-    assert held["evidence"]["failure_rate"] is None
-    assert publish_candidate(request(1)) == held
-    assert state(runtime_database)[0] == delivery_id("1995-09", 0)
-
-
-def test_publication_transaction_rolls_back(runtime_database, monkeypatch):
+def test_failed_binding_rolls_back_staged_rows(runtime_database, monkeypatch):
     original = delivery.execute
 
     def interrupted(connection, filename, *args, **kwargs):
-        if filename == "sql/update_status.sql":
-            raise RuntimeError("Interrupted before publication commit")
+        if filename == "sql/bind_request.sql":
+            raise RuntimeError("Interrupted before binding commit")
         return original(connection, filename, *args, **kwargs)
 
-    monkeypatch.setattr(delivery, "execute", interrupted)
-    with pytest.raises(RuntimeError):
-        run_delivery(request())
+    with monkeypatch.context() as patched:
+        patched.setattr(delivery, "execute", interrupted)
+        with pytest.raises(RuntimeError, match="binding commit"):
+            prepare_delivery(request())
+    assert state(runtime_database) == (None, 0, 0)
+    assert prepare_delivery(request())["delivery_created"] is True
+
+
+def test_publisher_cannot_change_staging_or_approve_itself(runtime_database):
+    first = request()
+    prepared = prepare_delivery(first)
+    schema = os.environ["TARGET_DB_SCHEMA"]
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        runtime_database.execute(f'TRUNCATE "{schema}".staged_order CASCADE')
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        runtime_database.execute(f'UPDATE "{schema}".delivery SET status = %s', ("validated",))
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        runtime_database.execute(
+            f'INSERT INTO "{schema}".publication '
+            "(reporting_month, delivery_id, observation_sequence) VALUES (%s, %s, %s)",
+            (
+                prepared["reporting_month"],
+                prepared["delivery_id"],
+                prepared["observation_sequence"],
+            ),
+        )
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        runtime_database.execute(
+            f'ALTER TABLE "{schema}".staged_order DISABLE TRIGGER sealed_order'
+        )
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        execute(
+            runtime_database,
+            "sql/record_decision.sql",
+            {
+                "delivery_id": prepared["delivery_id"],
+                "status": "validated",
+                "report": None,
+                "evidence": None,
+            },
+        )
+    with pytest.raises(psycopg.errors.RaiseException, match="validated status"):
+        execute(runtime_database, "sql/publish.sql", {"delivery_id": prepared["delivery_id"]})
+    with pytest.raises(psycopg.errors.RaiseException, match="Request month does not match"):
+        execute(
+            runtime_database,
+            "sql/bind_request.sql",
+            {
+                "airflow_instance_id": AIRFLOW_INSTANCE,
+                "request_key": "wrong-month",
+                "reporting_month": date(1995, 10, 1),
+                "delivery_id": prepared["delivery_id"],
+            },
+        )
     assert state(runtime_database)[0] is None
-    monkeypatch.setattr(delivery, "execute", original)
-    assert publish_candidate(request())["status"] == "published"
+    assert validate_as_validator(first)["status"] == "validated"
+    assert publish_delivery(first)["publication_changed"] is True
 
 
-def test_concurrent_replay_publishes_once(runtime_database):
-    with ThreadPoolExecutor(max_workers=2) as workers:
-        results = list(workers.map(lambda _: run_delivery(request()), range(2)))
-    assert results[0] == results[1]
-    assert state(runtime_database)[0] == delivery_id("1995-09", 0)
+def test_registration_rejects_staged_order_outside_month(runtime_database):
+    schema = os.environ["TARGET_DB_SCHEMA"]
+    identity = uuid4()
+    with pytest.raises(psycopg.errors.RaiseException, match="outside delivery month"):
+        with runtime_database.transaction():
+            runtime_database.execute(
+                f'INSERT INTO "{schema}".staged_order '
+                "(delivery_id, order_key, order_date, declared_total) VALUES (%s, %s, %s, %s)",
+                (identity, 1, date(1995, 10, 1), Decimal("10.00")),
+            )
+            execute(
+                runtime_database,
+                "sql/register_delivery.sql",
+                {
+                    "delivery_id": identity,
+                    "reporting_month": date(1995, 9, 1),
+                    "input_digest": "test-input",
+                    "execution_digest": "test-contract",
+                },
+            )
+    assert state(runtime_database) == (None, 0, 0)
 
 
-def test_concurrent_versions_keep_newest_publication(runtime_database):
-    with ThreadPoolExecutor(max_workers=2) as workers:
-        results = list(workers.map(run_delivery, (request(2), request())))
-    assert {result["status"] for result in results} <= {"published", "stale"}
-    assert state(runtime_database)[0] == delivery_id("1995-09", 2)
+def test_unregistered_staging_cannot_commit(runtime_database):
+    schema = os.environ["TARGET_DB_SCHEMA"]
+    with connect_target(autocommit=True) as publisher:
+        with pytest.raises(psycopg.errors.ForeignKeyViolation):
+            with publisher.transaction():
+                publisher.execute(
+                    f'INSERT INTO "{schema}".staged_order '
+                    "(delivery_id, order_key, order_date, declared_total) VALUES (%s, %s, %s, %s)",
+                    (uuid4(), 1, date(1995, 9, 1), Decimal("10.00")),
+                )
+    assert state(runtime_database) == (None, 0, 0)
+
+
+def test_failure_evidence_counts_clean_delivery_without_diagnostics(runtime_database):
+    prepared = prepare_delivery(request())
+    report = SimpleNamespace(checks=[SimpleNamespace(qualityId="future-rule", result="failed")])
+    with connect_target(
+        autocommit=True,
+        row_factory=dict_row,
+        user=os.environ["TARGET_VALIDATOR_USER"],
+        password=os.environ["TARGET_VALIDATOR_PASSWORD"],
+    ) as target:
+        evidence = failure_evidence(target, prepared, report)
+    assert evidence["checked_orders"] > 0
+    assert evidence["failed_orders"] == 0
+    assert evidence["examples"] == []
+    assert evidence["failed_rules"] == [{"rule": "future-rule"}]
+    assert evidence["evidence_available"] is True
+
+
+def test_public_cannot_connect_to_target_database(runtime_database):
+    role = f"ukeire_probe_{uuid4().hex}"
+    password = "probe-only"
+    with connect_store_admin(autocommit=True) as admin:
+        admin.execute(
+            sql.SQL("CREATE ROLE {} LOGIN PASSWORD %s").format(sql.Identifier(role)),
+            (password,),
+        )
+        try:
+            with pytest.raises(psycopg.OperationalError, match="permission denied for database"):
+                with psycopg.connect(
+                    host=os.environ["TARGET_DB_HOST"],
+                    port=os.environ["TARGET_DB_PORT"],
+                    dbname=os.environ["TARGET_DB_NAME"],
+                    user=role,
+                    password=password,
+                ):
+                    pass
+        finally:
+            admin.execute(sql.SQL("DROP ROLE {}").format(sql.Identifier(role)))
+
+
+def test_delayed_valid_observation_cannot_replace_newer_one(runtime_database, source_state):
+    earlier = request("earlier")
+    later = request("later")
+    first = prepare_delivery(earlier)
+    execute(source_state, "deploy/sql/apply_total_change.sql")
+    execute(source_state, "deploy/sql/apply_line_change.sql")
+    second = prepare_delivery(later)
+    assert validate_as_validator(earlier)["status"] == "validated"
+    assert validate_as_validator(later)["status"] == "validated"
+    assert publish_delivery(later)["publication_changed"] is True
+    stale = publish_delivery(earlier)
+    assert stale["status"] == "stale"
+    assert stale["publication_changed"] is False
+    assert first["observation_sequence"] < second["observation_sequence"]
+    assert state(runtime_database)[0] == second["delivery_id"]
 
 
 def test_validator_cannot_publish(runtime_database, monkeypatch):
-    prepared = prepare_candidate(request(), snapshot_for_revision(0))
+    first = request()
+    prepared = prepare_delivery(first)
     with monkeypatch.context() as environment:
         environment.setenv("TARGET_DB_USER", os.environ["TARGET_VALIDATOR_USER"])
         environment.setenv("TARGET_DB_PASSWORD", os.environ["TARGET_VALIDATOR_PASSWORD"])
         with connect_target(autocommit=True) as validator:
             with pytest.raises(psycopg.errors.InsufficientPrivilege):
-                execute(
-                    validator,
-                    "tests/sql/missing_lines.sql",
-                    {"delivery_id": prepared["delivery_id"]},
-                )
-            with pytest.raises(psycopg.errors.InsufficientPrivilege):
-                execute(
-                    validator,
-                    "sql/publish.sql",
-                    {"delivery_id": prepared["delivery_id"]},
-                )
-            assert (
-                execute(
-                    validator,
-                    "sql/record_decision.sql",
-                    {
-                        "delivery_id": prepared["delivery_id"],
-                        "status": "published",
-                        "report": Jsonb({}),
-                        "evidence": None,
-                    },
-                ).fetchone()
-                is None
-            )
-        validated = validate_candidate(request())
-        assert validated["status"] == "validated"
-        assert validated["report"]["result"] == "passed"
-        assert validated["report"]["runId"]
-    assert validate_candidate(request()) == validated
-    assert publish_candidate(request())["status"] == "published"
+                execute(validator, "sql/publish.sql", {"delivery_id": prepared["delivery_id"]})
+    assert validate_as_validator(first)["status"] == "validated"
+    assert publish_delivery(first)["status"] == "published"
 
 
-@pytest.mark.separate_instances
-def test_runtime_roles(database, source_database):
-    source_role = execute(source_database, "tests/sql/role_capabilities.sql").fetchone()
-    assert (source_role["rolsuper"], source_role["can_create"]) == (False, False)
-    assert execute(database, "tests/sql/role_capabilities.sql").fetchone() == (False, True)
+def test_source_reader_cannot_read_pristine_reference(source_database):
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        source_database.execute("SELECT order_key FROM tpch_raw.orders LIMIT 1")
 
 
-def test_empty_and_missing_lines(runtime_database, monkeypatch):
-    empty_request = request(month="1900-01")
-    empty = run_delivery(empty_request)
-    assert empty["status"] == "held"
-    assert empty["evidence"]["checked_orders"] == 0
-    assert empty["evidence"]["failure_rate"] is None
-    assert empty["evidence"]["examples"] == []
-    assert empty["evidence"]["failed_rules"] == [{"rule": "nonempty", "measured_count": 0}]
-    assert publish_candidate(empty_request) == empty
-    assert state(runtime_database, empty_request.reporting_month)[0] is None
-
-    def missing_lines(source, target, identity, *args):
-        stage(source, target, identity, *args)
-        execute(target, "tests/sql/missing_lines.sql", {"delivery_id": identity})
-
-    monkeypatch.setattr(delivery, "stage", missing_lines)
-    missing = run_delivery(request())
-    assert missing["status"] == "held"
-    assert missing["evidence"]["failed_orders"] == 1
-    assert len(missing["evidence"]["examples"]) == 1
-    example = missing["evidence"]["examples"][0]
-    assert example["order_key"] == 1575
-    assert example["missing_lines"] is True
-    assert example["calculated_total"] is None
-    assert example["discrepancy"] is None
-    assert publish_candidate(request()) == missing
-    assert state(runtime_database)[0] is None
+def test_source_snapshot_starts_after_target_lock(runtime_database, source_state, monkeypatch):
+    longer_lock_wait(monkeypatch)
+    blocker = connect_target(autocommit=True)
+    try:
+        delivery._lock(blocker)
+        with ThreadPoolExecutor(max_workers=1) as workers:
+            pending = workers.submit(prepare_delivery, request())
+            wait_for_advisory_waiter()
+            execute(source_state, "deploy/sql/apply_total_change.sql")
+            blocker.close()
+            prepared = pending.result(timeout=20)
+        assert validate_as_validator(request())["status"] == "held"
+        assert prepared["delivery_created"] is True
+    finally:
+        blocker.close()
 
 
-def test_database_rejects_duplicate_line(database, source_database):
-    candidate = request()
-    identity = delivery_id(candidate.reporting_month, candidate.candidate_revision)
-    snapshot = snapshot_for_revision(0)
-    with source_database.transaction(), database.transaction():
-        stage(
-            source_database,
-            database,
-            identity,
-            (snapshot.orders_schema, snapshot.items_schema),
-            candidate.month_start,
-            candidate.next_month_start,
-        )
-    with pytest.raises(psycopg.errors.UniqueViolation), database.transaction():
-        execute(database, "tests/sql/duplicate_line.sql", {"delivery_id": identity})
+def test_serialized_observations_keep_last_known_good(runtime_database, source_state, monkeypatch):
+    longer_lock_wait(monkeypatch)
+    captured = Event()
+    release = Event()
+    original_digest = delivery.source_digest
+
+    def pause_after_digest(*args):
+        digest = original_digest(*args)
+        if not captured.is_set():
+            captured.set()
+            if not release.wait(10):
+                raise TimeoutError("Source capture barrier was not released")
+        return digest
+
+    monkeypatch.setattr(delivery, "source_digest", pause_after_digest)
+    first = request("earlier")
+    second = request("later")
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        try:
+            earlier = workers.submit(prepare_delivery, first)
+            assert captured.wait(10)
+            execute(source_state, "deploy/sql/apply_total_change.sql")
+            later = workers.submit(prepare_delivery, second)
+            wait_for_advisory_waiter()
+        finally:
+            release.set()
+        old_delivery = earlier.result(timeout=20)
+        new_delivery = later.result(timeout=20)
+    assert old_delivery["observation_sequence"] < new_delivery["observation_sequence"]
+    assert validate_as_validator(second)["status"] == "held"
+    assert validate_as_validator(first)["status"] == "validated"
+    assert publish_delivery(first)["publication_changed"] is True
+    assert state(runtime_database)[0] == old_delivery["delivery_id"]
+
+
+def test_lock_contention_does_not_register_delivery(runtime_database, monkeypatch):
+    blocker = connect_target(autocommit=True)
+    first = request()
+    try:
+        delivery._lock(blocker)
+        with monkeypatch.context() as patched:
+            patched.setenv("PGOPTIONS", "-c lock_timeout=200 -c statement_timeout=1000")
+
+            def unexpected_source(**_):
+                raise AssertionError("Source read began before target lock")
+
+            patched.setattr(delivery, "connect_source", unexpected_source)
+            with pytest.raises(psycopg.errors.LockNotAvailable):
+                prepare_delivery(first)
+        assert state(runtime_database) == (None, 0, 0)
+    finally:
+        blocker.close()
+    assert prepare_delivery(first)["delivery_created"] is True
