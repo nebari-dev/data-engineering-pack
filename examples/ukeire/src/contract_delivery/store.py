@@ -1,17 +1,20 @@
 import os
 import re
+from datetime import date
 from hashlib import sha256
 from pathlib import Path
+from typing import Any
+from uuid import UUID
 
 import psycopg
-from psycopg import sql
+from psycopg import Connection, Cursor, sql
 from psycopg.rows import dict_row
 
 ROOT = Path(__file__).resolve().parents[2]
 READ_BATCH_SIZE = 512
 
 
-def _connect(location, role, **options):
+def _connect(location: str, role: str, **options: Any) -> Connection[Any]:
     database = f"{location}_DB"
     return psycopg.connect(
         **(
@@ -27,15 +30,15 @@ def _connect(location, role, **options):
     )
 
 
-def connect_source(**options):
+def connect_source(**options: Any) -> Connection[Any]:
     return _connect("SOURCE", "SOURCE_DB", **({"row_factory": dict_row} | options))
 
 
-def connect_target(**options):
+def connect_target(**options: Any) -> Connection[Any]:
     return _connect("TARGET", "TARGET_DB", **({"cursor_factory": psycopg.ClientCursor} | options))
 
 
-def connect_store_admin(**options):
+def connect_store_admin(**options: Any) -> Connection[Any]:
     return _connect(
         "TARGET",
         "STORE_ADMIN",
@@ -43,13 +46,15 @@ def connect_store_admin(**options):
     )
 
 
-def connect_source_admin(**options):
+def connect_source_admin(**options: Any) -> Connection[Any]:
     return _connect(
         "SOURCE", "SOURCE_ADMIN", **({"cursor_factory": psycopg.ClientCursor} | options)
     )
 
 
-def statement(filename, parameters=None, **identifiers):
+def statement(
+    filename: str, parameters: dict[str, Any] | None = None, **identifiers: str
+) -> sql.Composed:
     schema = os.environ["TARGET_DB_SCHEMA"]
     if not re.fullmatch(r"[a-z_][a-z0-9_]{0,62}", schema):
         raise ValueError("Staging schema must be simple PostgreSQL identifier")
@@ -60,11 +65,16 @@ def statement(filename, parameters=None, **identifiers):
     )
 
 
-def execute(connection, filename, parameters=None, **identifiers):
+def execute[RowT](
+    connection: Connection[RowT],
+    filename: str,
+    parameters: dict[str, Any] | None = None,
+    **identifiers: str,
+) -> Cursor[RowT]:
     return connection.execute(statement(filename, parameters, **identifiers), parameters)
 
 
-def initialize(connection):
+def initialize(connection: Connection[Any]) -> None:
     with connection.transaction():
         execute(
             connection,
@@ -86,7 +96,7 @@ def initialize(connection):
         )
 
 
-def provision():
+def provision() -> None:
     """Provision disposable store roles and schemas. Reset store after partial failure."""
     with connect_store_admin() as connection:
         execute(
@@ -126,7 +136,12 @@ def provision():
         )
 
 
-def source_digest(source_connection, source_schema, month_start, next_month_start):
+def source_digest(
+    source_connection: Connection[dict[str, Any]],
+    source_schema: str,
+    month_start: date,
+    next_month_start: date,
+) -> str:
     digest = sha256()
     period = {"month_start": month_start, "next_month_start": next_month_start}
     with source_connection.cursor("ukeire_digest") as cursor:
@@ -146,13 +161,13 @@ def source_digest(source_connection, source_schema, month_start, next_month_star
 
 
 def stage(
-    source_connection,
-    target_connection,
-    identity,
-    source_schema,
-    month_start,
-    next_month_start,
-):
+    source_connection: Connection[dict[str, Any]],
+    target_connection: Connection[Any],
+    identity: UUID,
+    source_schema: str,
+    month_start: date,
+    next_month_start: date,
+) -> None:
     period = {"month_start": month_start, "next_month_start": next_month_start}
     for select_file, insert_file in (
         ("sql/select_orders.sql", "sql/insert_order.sql"),

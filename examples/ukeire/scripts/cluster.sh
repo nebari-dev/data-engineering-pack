@@ -104,6 +104,8 @@ check_target_schema() {
         printf 'TARGET_DB_SCHEMA must be simple PostgreSQL identifier.\n' >&2
         return 1
     fi
+    # Variables inside sh -c expand in store container.
+    # shellcheck disable=SC2016
     if ! result=$("${kubectl_cmd[@]}" -n "$STORE_NAMESPACE" exec -i pod/ukeire-store-0 \
         -c postgres -- sh -c '
 PGPASSWORD="$POSTGRES_PASSWORD" PGOPTIONS="-c search_path=$1" \
@@ -491,6 +493,8 @@ print(base64.b64decode(json.load(sys.stdin)["data"]["SOURCE_DB_NAME"]).decode())
             source-apply-line-change) source_sql=deploy/sql/apply_line_change.sql ;;
             source-reset) source_sql=deploy/sql/reset_source.sql ;;
         esac
+        # Variables inside sh -c expand in store container.
+        # shellcheck disable=SC2016
         "${kubectl_cmd[@]}" -n "$STORE_NAMESPACE" exec -i pod/ukeire-store-0 \
             -c postgres -- sh -c '
 PGPASSWORD="$POSTGRES_PASSWORD" exec psql -X -v ON_ERROR_STOP=1 \

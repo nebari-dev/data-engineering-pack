@@ -73,7 +73,7 @@ start_container() {
         -e "POSTGRES_USER=$admin_user" \
         -e "POSTGRES_DB=postgres" \
         -e "POSTGRES_PASSWORD=$admin_password" "$POSTGRES_IMAGE" >/dev/null
-    for attempt in {1..30}; do
+    for _ in {1..30}; do
         if docker exec "$name" pg_isready -h 127.0.0.1 \
             -U "$admin_user" -d postgres >/dev/null 2>&1; then
             ready=1

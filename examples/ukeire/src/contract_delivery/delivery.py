@@ -1,11 +1,21 @@
 import os
-from uuid import uuid4
+from datetime import date
+from pathlib import Path
+from typing import Any, cast
+from uuid import UUID, uuid4
 
 import psycopg
+from open_data_contract_standard.model import OpenDataContractStandard
+from psycopg import Connection
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from contract_delivery.models import DeliveryRequest
+from contract_delivery.models import (
+    DeliveryRequest,
+    DeliveryRow,
+    PreparedDelivery,
+    PublishedDelivery,
+)
 from contract_delivery.store import connect_source, connect_target, execute, source_digest, stage
 from contract_delivery.validation import (
     CONTRACT_PATH,
@@ -18,11 +28,11 @@ from contract_delivery.validation import (
 )
 
 
-def _lock(target):
+def _lock(target: Connection[Any]) -> None:
     execute(target, "sql/lock.sql", {"lock_scope": os.environ["TARGET_DB_SCHEMA"]})
 
 
-def _binding(request):
+def _binding(request: DeliveryRequest) -> dict[str, UUID | str | date]:
     return {
         "airflow_instance_id": request.airflow_instance_id,
         "request_key": request.request_key,
@@ -30,14 +40,30 @@ def _binding(request):
     }
 
 
-def _bound_delivery(target, request, digest):
-    result = execute(target, "sql/get_request_delivery.sql", _binding(request)).fetchone()
+def _delivery_row(row: object) -> DeliveryRow:
+    if row is None:
+        raise ValueError("Expected delivery row was not returned")
+    return cast(DeliveryRow, row)
+
+
+def _optional_delivery_row(row: object) -> DeliveryRow | None:
+    return None if row is None else cast(DeliveryRow, row)
+
+
+def _bound_delivery(
+    target: Connection[Any], request: DeliveryRequest, digest: str
+) -> DeliveryRow | None:
+    result = _optional_delivery_row(
+        execute(target, "sql/get_request_delivery.sql", _binding(request)).fetchone()
+    )
     if result and result["execution_digest"] != digest:
         raise ValueError("Registered delivery uses different executable contract")
     return result
 
 
-def _registered(target, request, contract_path):
+def _registered(
+    target: Connection[Any], request: DeliveryRequest, contract_path: Path
+) -> tuple[OpenDataContractStandard, DeliveryRow]:
     fingerprint, contract = load_contract(contract_path)
     result = _bound_delivery(target, request, execution_digest(target, fingerprint))
     if result is None:
@@ -45,15 +71,19 @@ def _registered(target, request, contract_path):
     return contract, result
 
 
-def _observe(source, target, request, digest):
+def _observe(
+    source: Connection[Any], target: Connection[Any], request: DeliveryRequest, digest: str
+) -> PreparedDelivery:
     period = (request.month_start, request.next_month_start)
     schema = os.environ["SOURCE_DB_SCHEMA"]
     input_digest = source_digest(source, schema, *period)
-    latest = execute(
-        target,
-        "sql/latest_delivery.sql",
-        {"reporting_month": request.month_start},
-    ).fetchone()
+    latest = _optional_delivery_row(
+        execute(
+            target,
+            "sql/latest_delivery.sql",
+            {"reporting_month": request.month_start},
+        ).fetchone(),
+    )
     if latest and (latest["input_digest"], latest["execution_digest"]) == (
         input_digest,
         digest,
@@ -64,26 +94,30 @@ def _observe(source, target, request, digest):
     else:
         identity = uuid4()
         stage(source, target, identity, schema, *period)
-        result = execute(
-            target,
-            "sql/register_delivery.sql",
-            {
-                "delivery_id": identity,
-                "reporting_month": request.month_start,
-                "input_digest": input_digest,
-                "execution_digest": digest,
-            },
-        ).fetchone()
+        result = _delivery_row(
+            execute(
+                target,
+                "sql/register_delivery.sql",
+                {
+                    "delivery_id": identity,
+                    "reporting_month": request.month_start,
+                    "input_digest": input_digest,
+                    "execution_digest": digest,
+                },
+            ).fetchone()
+        )
         created = True
     execute(
         target,
         "sql/bind_request.sql",
         _binding(request) | {"delivery_id": identity},
     )
-    return result | {"delivery_created": created, "source_read": True}
+    return PreparedDelivery(**result, delivery_created=created, source_read=True)
 
 
-def prepare_delivery(request: DeliveryRequest, *, contract_path=CONTRACT_PATH):
+def prepare_delivery(
+    request: DeliveryRequest, *, contract_path: Path = CONTRACT_PATH
+) -> PreparedDelivery:
     fingerprint, _ = load_contract(contract_path)
     with connect_target(autocommit=True, row_factory=dict_row) as target:
         target.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ
@@ -92,14 +126,14 @@ def prepare_delivery(request: DeliveryRequest, *, contract_path=CONTRACT_PATH):
             digest = execution_digest(target, fingerprint)
             existing = _bound_delivery(target, request, digest)
             if existing:
-                return existing | {"delivery_created": False, "source_read": False}
+                return PreparedDelivery(**existing, delivery_created=False, source_read=False)
             with connect_source(autocommit=True, row_factory=dict_row) as source:
                 source.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ
                 with source.transaction():
                     return _observe(source, target, request, digest)
 
 
-def validate_delivery(request: DeliveryRequest, contract_path=CONTRACT_PATH):
+def validate_delivery(request: DeliveryRequest, contract_path: Path = CONTRACT_PATH) -> DeliveryRow:
     with connect_target(autocommit=True, row_factory=dict_row) as target:
         _lock(target)
         contract, existing = _registered(target, request, contract_path)
@@ -110,29 +144,35 @@ def validate_delivery(request: DeliveryRequest, contract_path=CONTRACT_PATH):
         status = decision(report, contract)
         evidence = failure_evidence(target, existing, report) if status == "held" else None
         with target.transaction():
-            return execute(
-                target,
-                "sql/record_decision.sql",
-                {
-                    "delivery_id": existing["delivery_id"],
-                    "status": status,
-                    "report": Jsonb(report.model_dump(mode="json")),
-                    "evidence": Jsonb(evidence) if evidence is not None else None,
-                },
-            ).fetchone()
+            return _delivery_row(
+                execute(
+                    target,
+                    "sql/record_decision.sql",
+                    {
+                        "delivery_id": existing["delivery_id"],
+                        "status": status,
+                        "report": Jsonb(report.model_dump(mode="json")),
+                        "evidence": Jsonb(evidence) if evidence is not None else None,
+                    },
+                ).fetchone()
+            )
 
 
-def publish_delivery(request: DeliveryRequest, contract_path=CONTRACT_PATH):
+def publish_delivery(
+    request: DeliveryRequest, contract_path: Path = CONTRACT_PATH
+) -> PublishedDelivery:
     with connect_target(autocommit=True, row_factory=dict_row) as target:
         _lock(target)
         _, existing = _registered(target, request, contract_path)
         if existing["status"] != "validated":
-            return existing | {"publication_changed": False}
+            return PublishedDelivery(**existing, publication_changed=False)
         identity = existing["delivery_id"]
         with target.transaction():
-            result = execute(
-                target,
-                "sql/publish.sql",
-                {"delivery_id": identity},
-            ).fetchone()
-        return result | {"publication_changed": result["status"] == "published"}
+            result = _delivery_row(
+                execute(
+                    target,
+                    "sql/publish.sql",
+                    {"delivery_id": identity},
+                ).fetchone()
+            )
+        return PublishedDelivery(**result, publication_changed=result["status"] == "published")

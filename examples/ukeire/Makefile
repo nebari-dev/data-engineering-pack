@@ -21,8 +21,9 @@ setup:
 lint:
 	.venv/bin/ruff check src dags scripts/*.py tests
 	.venv/bin/ruff format --check src dags scripts/*.py tests
+	.venv/bin/mypy
 	.venv/bin/sqlfluff lint --config pyproject.toml sql deploy/sql tests/sql
-	bash -n scripts/*.sh
+	.venv/bin/shellcheck scripts/*.sh
 
 format:
 	.venv/bin/ruff check --fix src dags scripts/*.py tests

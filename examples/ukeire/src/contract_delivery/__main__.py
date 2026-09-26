@@ -2,7 +2,9 @@ import argparse
 import json
 import logging
 import sys
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from openlineage.client.event_v2 import RunState
 
@@ -12,7 +14,7 @@ from contract_delivery.delivery import (
     validate_delivery,
 )
 from contract_delivery.lineage import LineageRun
-from contract_delivery.models import DeliveryRequest
+from contract_delivery.models import DeliveryRequest, DeliveryRow
 from contract_delivery.store import provision
 from contract_delivery.validation import load_contract
 
@@ -20,7 +22,9 @@ HELD_EXIT_CODE = 3
 TERMINATION_MESSAGE_PATH = Path("/dev/termination-log")
 
 
-def _try_lineage(action, *args, **kwargs):
+def _try_lineage[ResultT](
+    action: Callable[..., ResultT], *args: Any, **kwargs: Any
+) -> ResultT | None:
     try:
         return action(*args, **kwargs)
     except Exception:
@@ -28,7 +32,7 @@ def _try_lineage(action, *args, **kwargs):
         return None
 
 
-def main():
+def main() -> int:
     logging.basicConfig(
         level=logging.INFO,
         stream=sys.stderr,
@@ -55,14 +59,22 @@ def main():
     lineage = _try_lineage(LineageRun, args.command, request)
     if lineage:
         _try_lineage(lineage.start)
+    effects: dict[str, bool] = {}
+    result: DeliveryRow
     try:
         if args.command == "prepare":
-            result = prepare_delivery(request)
+            prepared = prepare_delivery(request)
+            result = prepared
+            effects = {
+                "delivery_created": prepared["delivery_created"],
+                "source_read": prepared["source_read"],
+            }
+        elif args.command == "publish":
+            published = publish_delivery(request)
+            result = published
+            effects = {"publication_changed": published["publication_changed"]}
         else:
-            result = {
-                "validate": validate_delivery,
-                "publish": publish_delivery,
-            }[args.command](request)
+            result = validate_delivery(request)
     except Exception:
         if lineage:
             _try_lineage(lineage.finish, RunState.FAIL)
@@ -75,11 +87,7 @@ def main():
         "status": result["status"],
         "validator_run_id": (result["report"] or {}).get("runId"),
     }
-    if args.command == "prepare":
-        summary["delivery_created"] = result["delivery_created"]
-        summary["source_read"] = result["source_read"]
-    if args.command == "publish":
-        summary["publication_changed"] = result["publication_changed"]
+    summary.update(effects)
     if result["status"] == "held":
         summary["evidence"] = result["evidence"]
     print(json.dumps(summary))
@@ -94,6 +102,7 @@ def main():
             lineage.finish,
             RunState.COMPLETE if accepted else RunState.FAIL,
             result,
+            effects,
         )
     if not accepted and result["status"] == "held":
         message = (

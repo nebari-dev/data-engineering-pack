@@ -1,3 +1,4 @@
+import re
 from types import SimpleNamespace
 from uuid import UUID
 
@@ -65,17 +66,16 @@ def test_contract_server_requires_one_named_server():
 def test_required_business_rules(tmp_path):
     contract = tmp_path / "orders.yaml"
     contract.write_text(CONTRACT_PATH.read_text().replace("id: order-charge-match", "id: other"))
-    with pytest.raises(ValueError) as error:
+    expected = f"{contract}: Missing required quality IDs: order-charge-match"
+    with pytest.raises(ValueError, match=rf"^{re.escape(expected)}$"):
         load_contract(contract)
-    assert str(error.value) == f"{contract}: Missing required quality IDs: order-charge-match"
 
 
 def test_duplicate_quality_ids(tmp_path):
     contract = tmp_path / "orders.yaml"
     contract.write_text(CONTRACT_PATH.read_text().replace("id: nonempty", "id: order-charge-match"))
-    with pytest.raises(ValueError) as error:
+    with pytest.raises(ValueError, match="Duplicate quality IDs: order-charge-match"):
         load_contract(contract)
-    assert "Duplicate quality IDs: order-charge-match" in str(error.value)
 
 
 def test_sql_rule_requires_delivery_binding(tmp_path):

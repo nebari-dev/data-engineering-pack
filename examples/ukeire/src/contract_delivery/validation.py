@@ -4,16 +4,23 @@ import os
 from collections import Counter
 from hashlib import sha256
 from importlib.metadata import version
+from pathlib import Path
+from typing import Any
+from uuid import UUID
 
 from datacontract.data_contract import DataContract
+from datacontract.model.run import Run
+from open_data_contract_standard.model import OpenDataContractStandard
+from psycopg import Connection
 
+from contract_delivery.models import DeliveryRow, DeliveryStatus
 from contract_delivery.store import ROOT, execute
 
 CONTRACT_PATH = ROOT / "contracts/orders.yaml"
 REQUIRED_RULES = {"nonempty", "order-charge-match"}
 
 
-def quality_ids(contract):
+def quality_ids(contract: OpenDataContractStandard) -> set[str]:
     ids = [quality.id for model in contract.schema_ or [] for quality in model.quality or []]
     counts = Counter(ids)
     problems = []
@@ -27,17 +34,17 @@ def quality_ids(contract):
         problems.append(f"Missing required quality IDs: {', '.join(missing)}")
     if problems:
         raise ValueError(". ".join(problems))
-    return set(counts)
+    return {rule_id for rule_id in counts if rule_id is not None}
 
 
-def contract_server(contract):
+def contract_server(contract: OpenDataContractStandard) -> str:
     servers = contract.servers or []
     if len(servers) != 1 or not servers[0].server:
         raise ValueError("Contract must define exactly one named server")
     return servers[0].server
 
 
-def contract_fingerprint(contract):
+def contract_fingerprint(contract: OpenDataContractStandard) -> str:
     definition = contract.model_dump(
         mode="json", by_alias=True, exclude_none=True, exclude={"name", "description"}
     )
@@ -50,7 +57,7 @@ def contract_fingerprint(contract):
     return sha256(canonical.encode()).hexdigest()
 
 
-def load_contract(contract_path=CONTRACT_PATH):
+def load_contract(contract_path: Path = CONTRACT_PATH) -> tuple[str, OpenDataContractStandard]:
     contract = DataContract(
         data_contract_str=contract_path.read_text(),
         inline_references=False,
@@ -74,7 +81,9 @@ def load_contract(contract_path=CONTRACT_PATH):
     return fingerprint, contract
 
 
-def bind_contract(contract, delivery_id):
+def bind_contract(
+    contract: OpenDataContractStandard, delivery_id: UUID
+) -> OpenDataContractStandard:
     for model in contract.schema_ or []:
         for rule in model.quality or []:
             if rule.query is not None:
@@ -82,7 +91,9 @@ def bind_contract(contract, delivery_id):
     return contract
 
 
-def execution_digest(connection, contract_fingerprint_value):
+def execution_digest(
+    connection: Connection[dict[str, Any]], contract_fingerprint_value: str
+) -> str:
     components = execute(
         connection,
         "sql/execution_components.sql",
@@ -107,7 +118,7 @@ def execution_digest(connection, contract_fingerprint_value):
     return sha256(canonical.encode()).hexdigest()
 
 
-def validate(contract):
+def validate(contract: OpenDataContractStandard) -> Run:
     return DataContract(
         data_contract=contract,
         server=contract_server(contract),
@@ -115,7 +126,7 @@ def validate(contract):
     ).test()
 
 
-def decision(report, contract):
+def decision(report: Run, contract: OpenDataContractStandard) -> DeliveryStatus:
     checks = report.checks or []
     reported_ids = [check.qualityId for check in checks]
     expected_ids = quality_ids(contract)
@@ -138,7 +149,9 @@ def decision(report, contract):
     return "held" if failed else "validated"
 
 
-def failure_evidence(connection, delivery, report):
+def failure_evidence(
+    connection: Connection[Any], delivery: DeliveryRow, report: Run
+) -> dict[str, object]:
     try:
         rows = execute(
             connection,
