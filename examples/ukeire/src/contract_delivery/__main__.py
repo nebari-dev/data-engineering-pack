@@ -67,6 +67,7 @@ def main():
                 target_user=os.environ["TARGET_DB_USER"],
             )
         with connect_target() as connection:
+            execute(connection, "sql/tpch_functions.sql")
             initialize(connection)
         with connect_source_admin() as connection:
             execute(

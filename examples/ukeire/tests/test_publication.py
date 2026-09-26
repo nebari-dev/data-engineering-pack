@@ -51,6 +51,15 @@ def run_delivery(candidate, contract_path=CONTRACT_PATH):
     return publish_candidate(candidate, contract_path)
 
 
+def test_line_item_total_amount_follows_tpch(source_admin_database, database):
+    arguments = (Decimal("10.01"), Decimal("0.01"), Decimal("0.01"))
+    for connection in (source_admin_database, database):
+        result = connection.execute(
+            "SELECT tpch.line_item_total_amount(%s, %s, %s)", arguments
+        ).fetchone()
+        assert result[0] == Decimal("9.99")
+
+
 def test_tpch_snapshot_month_scope(source_database, runtime_database):
     contract_digest, _ = validation.load_active_contract()
     schema = os.environ["TARGET_DB_SCHEMA"]

@@ -52,10 +52,8 @@ schema:
               GROUP BY o.order_key, o.declared_total
               HAVING COUNT(l.line_number) = 0
                  OR o.declared_total IS DISTINCT FROM SUM(
-                     trunc(
-                         trunc(l.extended_price * (1 - l.discount), 2)
-                         * (1 + l.tax),
-                         2
+                     tpch.line_item_total_amount(
+                         l.extended_price, l.discount, l.tax
                      )
                  )
           ) AS inconsistent_orders

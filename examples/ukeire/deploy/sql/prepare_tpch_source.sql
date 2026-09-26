@@ -38,7 +38,7 @@ CREATE VIEW line_totals AS
 SELECT
     order_key,
     count(*) AS line_count,
-    sum(trunc(trunc(extended_price * (1 - discount), 2) * (1 + tax), 2)) AS total_price
+    sum(tpch.line_item_total_amount(extended_price, discount, tax)) AS total_price
 FROM lineitem
 GROUP BY order_key;
 

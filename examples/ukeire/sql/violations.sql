@@ -4,10 +4,7 @@ WITH charges AS (
         o.declared_total,
         COUNT(l.line_number) = 0 AS missing_lines,
         SUM(
-            TRUNC(
-                TRUNC(l.extended_price * (1 - l.discount), 2) * (1 + l.tax),
-                2
-            )
+            tpch.line_item_total_amount(l.extended_price, l.discount, l.tax)
         ) AS calculated_total
     FROM {schema}.staged_order AS o
     LEFT JOIN {schema}.staged_lineitem AS l
