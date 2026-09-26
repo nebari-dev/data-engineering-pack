@@ -82,7 +82,7 @@ check_target_schema() {
         -c postgres -- sh -c '
 PGPASSWORD="$POSTGRES_PASSWORD" PGOPTIONS="-c search_path=$1" \
     exec psql -X -h 127.0.0.1 -U "$POSTGRES_USER" -d "$2" -Atq -v ON_ERROR_STOP=1
-' sh "$TARGET_DB_SCHEMA" "$TARGET_DB_NAME" < sql/check_target_schema.sql); then
+' sh "$TARGET_DB_SCHEMA" "$TARGET_DB_NAME" < deploy/sql/check_target_schema.sql); then
         printf 'Cannot inspect target database %s. Check store availability and initialization.\n' \
             "$TARGET_DB_NAME" >&2
         return 1

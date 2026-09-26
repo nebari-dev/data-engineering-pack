@@ -61,14 +61,18 @@ def prepare_candidate(
             input_digest = source_digest(source, sources, *period)
             existing = execute(target, "sql/get_delivery.sql", {"delivery_id": identity}).fetchone()
             if existing:
-                if (
-                    existing["reporting_month"] != request.month_start
-                    or existing["candidate_revision"] != request.candidate_revision
-                    or existing["source_snapshot_at"] != source_snapshot_at
-                    or existing["input_digest"] != input_digest
-                    or existing["contract_digest"] != contract_digest
-                ):
-                    raise ValueError("Candidate conflicts with timestamp, input, or contract")
+                incoming = {
+                    "reporting_month": request.month_start,
+                    "candidate_revision": request.candidate_revision,
+                    "source_snapshot_at": source_snapshot_at,
+                    "input_digest": input_digest,
+                    "contract_digest": contract_digest,
+                }
+                conflicts = [field for field, value in incoming.items() if existing[field] != value]
+                if conflicts:
+                    raise ValueError(
+                        f"Delivery {identity} differs from stored fields: {', '.join(conflicts)}"
+                    )
                 return existing
             stage(source, target, identity, sources, *period)
             outside = execute(

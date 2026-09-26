@@ -66,8 +66,20 @@ def test_contract_server_requires_one_named_server():
 def test_required_business_rules(tmp_path):
     contract = tmp_path / "orders.yaml"
     contract.write_text(CONTRACT_PATH.read_text().replace("id: order-charge-match", "id: other"))
-    with pytest.raises(ValueError, match="required business rules"):
+    with pytest.raises(ValueError) as error:
         load_active_contract(contract)
+    assert str(error.value) == f"{contract}: Missing required quality IDs: order-charge-match"
+
+
+def test_duplicate_quality_ids(tmp_path):
+    contract = tmp_path / "orders.yaml"
+    contract.write_text(CONTRACT_PATH.read_text().replace("id: nonempty", "id: order-charge-match"))
+    with pytest.raises(ValueError) as error:
+        load_active_contract(contract)
+    assert str(error.value) == (
+        f"{contract}: Duplicate quality IDs: order-charge-match. "
+        "Missing required quality IDs: nonempty"
+    )
 
 
 @pytest.mark.parametrize(
@@ -79,12 +91,8 @@ def test_required_business_rules(tmp_path):
             DataContractException,
         ),
         (CONTRACT_PATH.read_text().replace("status: active", "status: draft"), ValueError),
-        (
-            CONTRACT_PATH.read_text().replace("id: nonempty", "id: order-charge-match"),
-            ValueError,
-        ),
     ],
-    ids=["malformed-yaml", "invalid-odcs", "inactive", "duplicate-rules"],
+    ids=["malformed-yaml", "invalid-odcs", "inactive"],
 )
 def test_contract_loader_rejects_invalid_contracts(tmp_path, contract_text, error):
     contract = tmp_path / "orders.yaml"

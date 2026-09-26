@@ -1,5 +1,6 @@
 import json
 import logging
+from collections import Counter
 from hashlib import sha256
 from pathlib import Path
 
@@ -13,10 +14,19 @@ REQUIRED_RULES = {"nonempty", "order-charge-match"}
 
 def quality_ids(contract):
     ids = [quality.id for model in contract.schema_ or [] for quality in model.quality or []]
-    unique_ids = set(ids)
-    if not all(ids) or len(ids) != len(unique_ids) or not REQUIRED_RULES <= unique_ids:
-        raise ValueError("Contract needs unique quality IDs and required business rules")
-    return unique_ids
+    counts = Counter(ids)
+    problems = []
+    if not all(ids):
+        problems.append("Quality rule ID is empty")
+    duplicates = sorted(rule_id for rule_id, count in counts.items() if rule_id and count > 1)
+    if duplicates:
+        problems.append(f"Duplicate quality IDs: {', '.join(duplicates)}")
+    missing = sorted(REQUIRED_RULES - counts.keys())
+    if missing:
+        problems.append(f"Missing required quality IDs: {', '.join(missing)}")
+    if problems:
+        raise ValueError(". ".join(problems))
+    return set(counts)
 
 
 def contract_server(contract):
@@ -47,7 +57,10 @@ def load_active_contract(contract_path=CONTRACT_PATH, request=None):
     if contract.status != "active":
         raise ValueError("Contract status must be active")
     contract_server(contract)
-    quality_ids(contract)
+    try:
+        quality_ids(contract)
+    except ValueError as error:
+        raise ValueError(f"{contract_path}: {error}") from error
     # Fingerprint definition before binding monthly request values.
     fingerprint = contract_fingerprint(contract)
     if request is not None:

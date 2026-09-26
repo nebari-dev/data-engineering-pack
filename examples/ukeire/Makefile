@@ -20,13 +20,13 @@ setup:
 lint:
 	.venv/bin/ruff check src dags scripts/*.py tests
 	.venv/bin/ruff format --check src dags scripts/*.py tests
-	.venv/bin/sqlfluff lint --config pyproject.toml sql tests/sql
+	.venv/bin/sqlfluff lint --config pyproject.toml sql deploy/sql tests/sql
 	bash -n scripts/*.sh
 
 format:
 	.venv/bin/ruff check --fix src dags scripts/*.py tests
 	.venv/bin/ruff format src dags scripts/*.py tests
-	.venv/bin/sqlfluff format --config pyproject.toml sql tests/sql
+	.venv/bin/sqlfluff format --config pyproject.toml sql deploy/sql tests/sql
 
 test:
 	.venv/bin/pytest -q -m 'not integration'

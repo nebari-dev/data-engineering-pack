@@ -56,7 +56,7 @@ def test_tpch_snapshot_month_scope(source_database, runtime_database):
     schema = os.environ["TARGET_DB_SCHEMA"]
     options = f"{os.environ.get('PGOPTIONS', '')} -c search_path={schema}"
     with connect_target(options=options) as probe:
-        assert execute(probe, "sql/check_target_schema.sql").fetchone() == (schema, True)
+        assert execute(probe, "deploy/sql/check_target_schema.sql").fetchone() == (schema, True)
     for revision in (0, 1, 2):
         candidate = request(revision)
         snapshot = snapshot_for_revision(revision)
@@ -286,13 +286,13 @@ def test_changed_input_and_contract_conflict(runtime_database, source_admin_data
     original = run_delivery(request())
     execute(source_admin_database, "tests/sql/mutate_source.sql", {"delta": 1})
     try:
-        with pytest.raises(ValueError, match="input"):
+        with pytest.raises(ValueError, match="stored fields: input_digest"):
             run_delivery(request())
     finally:
         execute(source_admin_database, "tests/sql/mutate_source.sql", {"delta": -1})
     contract = tmp_path / "orders.yaml"
     contract.write_text(CONTRACT_PATH.read_text().replace("mustBe: 0", "mustBe: 1", 1))
-    with pytest.raises(ValueError, match="contract"):
+    with pytest.raises(ValueError, match="stored fields: contract_digest"):
         run_delivery(request(), contract)
     with pytest.raises(ValueError, match="conflicts with contract"):
         validate_candidate(request(), contract)
@@ -301,7 +301,7 @@ def test_changed_input_and_contract_conflict(runtime_database, source_admin_data
     changed_snapshot = snapshot_for_revision(0)._replace(
         source_snapshot_at=snapshot_for_revision(0).source_snapshot_at + timedelta(seconds=1)
     )
-    with pytest.raises(ValueError, match="timestamp"):
+    with pytest.raises(ValueError, match="stored fields: source_snapshot_at"):
         prepare_candidate(request(), changed_snapshot)
     assert run_delivery(request()) == original
 
