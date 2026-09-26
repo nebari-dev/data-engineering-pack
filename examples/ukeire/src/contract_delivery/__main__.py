@@ -6,12 +6,12 @@ import os
 from openlineage.client.event_v2 import RunState
 
 from contract_delivery.delivery import (
-    DeliveryRequest,
     prepare_candidate,
     publish_candidate,
     validate_candidate,
 )
 from contract_delivery.lineage import LineageRun
+from contract_delivery.models import DeliveryRequest
 from contract_delivery.store import (
     connect_source_admin,
     connect_store_admin,

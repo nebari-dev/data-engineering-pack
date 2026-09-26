@@ -7,8 +7,9 @@ from datacontract.model.exceptions import DataContractException
 from pydantic import ValidationError
 
 from contract_delivery import delivery
-from contract_delivery.delivery import DeliveryRequest, prepare_candidate
+from contract_delivery.delivery import prepare_candidate
 from contract_delivery.fixture import snapshot_for_revision
+from contract_delivery.models import DeliveryRequest, delivery_id
 from contract_delivery.store import (
     connect_source,
     connect_source_admin,
@@ -41,6 +42,12 @@ from contract_delivery.validation import (
 def test_request_rejects_invalid_scope(payload):
     with pytest.raises(ValidationError):
         DeliveryRequest.model_validate(payload)
+
+
+def test_request_identity_stays_out_of_payload():
+    request = DeliveryRequest(reporting_month="1995-09", candidate_revision=2)
+    assert request.delivery_id == delivery_id("1995-09", 2)
+    assert request.model_dump() == {"reporting_month": "1995-09", "candidate_revision": 2}
 
 
 @pytest.mark.parametrize("timestamp", [None, datetime(2026, 9, 14)])

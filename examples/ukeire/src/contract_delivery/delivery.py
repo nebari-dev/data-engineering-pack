@@ -1,14 +1,12 @@
 import os
-import re
-from datetime import UTC, date, datetime
-from uuid import NAMESPACE_URL, uuid5
+from datetime import UTC, datetime
 
 import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
-from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from contract_delivery.fixture import snapshot_for_revision
+from contract_delivery.models import DeliveryRequest
 from contract_delivery.store import connect_source, connect_target, execute, source_digest, stage
 from contract_delivery.validation import (
     CONTRACT_PATH,
@@ -19,43 +17,12 @@ from contract_delivery.validation import (
 )
 
 
-class DeliveryRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
-    reporting_month: str
-    candidate_revision: int = Field(ge=0, le=2**31 - 1, strict=True)
-
-    @model_validator(mode="after")
-    def valid_period(self):
-        if not re.fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])", self.reporting_month):
-            raise ValueError("reporting_month must be YYYY-MM")
-        month = date.fromisoformat(f"{self.reporting_month}-01")
-        if month.year == 9999 and month.month == 12:
-            raise ValueError("reporting_month cannot be final representable month")
-        return self
-
-    @property
-    def month_start(self):
-        return date.fromisoformat(f"{self.reporting_month}-01")
-
-    @property
-    def next_month_start(self):
-        month = self.month_start
-        return date(month.year + (month.month == 12), month.month % 12 + 1, 1)
-
-
-def delivery_id(reporting_month, candidate_revision):
-    return uuid5(
-        NAMESPACE_URL,
-        f"urn:openteams:order-contract:{reporting_month}:{candidate_revision}",
-    )
-
-
 def _lock(target):
     execute(target, "sql/lock.sql", {"lock_scope": os.environ["TARGET_DB_SCHEMA"]})
 
 
 def _registered(target, request, contract_path):
-    identity = delivery_id(request.reporting_month, request.candidate_revision)
+    identity = request.delivery_id
     contract_digest, contract = load_active_contract(contract_path, request)
     result = execute(target, "sql/get_delivery.sql", {"delivery_id": identity}).fetchone()
     if result is None:
@@ -72,7 +39,7 @@ def _registered(target, request, contract_path):
 
 def prepare_candidate(request: DeliveryRequest, contract_path=CONTRACT_PATH):
     contract_digest, _ = load_active_contract(contract_path)
-    identity = delivery_id(request.reporting_month, request.candidate_revision)
+    identity = request.delivery_id
     snapshot = snapshot_for_revision(request.candidate_revision)
     source_snapshot_at = snapshot.source_snapshot_at
     if not isinstance(source_snapshot_at, datetime) or source_snapshot_at.utcoffset() is None:

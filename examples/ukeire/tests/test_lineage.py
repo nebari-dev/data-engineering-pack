@@ -4,7 +4,7 @@ from uuid import uuid4
 from openlineage.client.event_v2 import RunState
 
 from contract_delivery import lineage
-from contract_delivery.delivery import DeliveryRequest
+from contract_delivery.models import DeliveryRequest
 
 
 class RecordingClient:

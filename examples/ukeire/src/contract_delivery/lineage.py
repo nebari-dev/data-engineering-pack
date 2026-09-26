@@ -21,7 +21,6 @@ from openlineage.client.generated.parent_run import ParentRunFacet
 from openlineage.client.generated.parent_run import Run as ParentRun
 from psycopg.rows import dict_row
 
-from contract_delivery.delivery import delivery_id
 from contract_delivery.fixture import sources_for_revision
 from contract_delivery.store import connect_target, execute
 
@@ -99,9 +98,7 @@ class LineageRun:
                         ),
                         ExecutionParameter(
                             key="delivery_id",
-                            value=str(
-                                delivery_id(request.reporting_month, request.candidate_revision)
-                            ),
+                            value=str(request.delivery_id),
                         ),
                     ]
                 ),

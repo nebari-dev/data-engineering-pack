@@ -12,8 +12,6 @@ from psycopg.types.json import Jsonb
 from contract_delivery import delivery, validation
 from contract_delivery.__main__ import main
 from contract_delivery.delivery import (
-    DeliveryRequest,
-    delivery_id,
     prepare_candidate,
     publish_candidate,
     validate_candidate,
@@ -23,6 +21,7 @@ from contract_delivery.fixture import (
     snapshot_for_revision,
     sources_for_revision,
 )
+from contract_delivery.models import DeliveryRequest, delivery_id
 from contract_delivery.store import connect_target, execute, stage
 from contract_delivery.validation import CONTRACT_PATH
 
