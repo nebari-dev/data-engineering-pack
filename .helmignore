@@ -1,6 +1,4 @@
-.git/
 .git
-AGENTS.md
 .github/
 .worktrees/
 ci/
@@ -17,3 +15,5 @@ __pycache__/
 /*.tgz
 .DS_Store
 Thumbs.db
+CLAUDE.md
+AGENTS.md
