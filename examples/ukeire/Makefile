@@ -75,3 +75,6 @@ airflow-order-total-updated:
 
 airflow-order-total-and-items-updated:
 	@$(MAKE) --no-print-directory airflow-run CANDIDATE_REVISION=2
+
+include deploy/cluster.mk
+include deploy/ports.mk
