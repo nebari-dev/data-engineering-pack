@@ -323,7 +323,7 @@ case "$mode" in
             "${kubectl_cmd[@]}" -n "$STORE_NAMESPACE" rollout status statefulset/ukeire-store --timeout=180s
             "${kubectl_cmd[@]}" -n "$STORE_NAMESPACE" create configmap ukeire-source \
                 --from-file=source.dump="$DUMP_FILE" \
-                --from-file=prepare_source.sql="$PREPARE_SQL_FILE" \
+                --from-file=prepare_tpch_source.sql="$PREPARE_SQL_FILE" \
                 --dry-run=client -o yaml | "${kubectl_cmd[@]}" -n "$STORE_NAMESPACE" apply --server-side -f -
             render_images deploy/init-job.yaml \
                 source="$POSTGRES_IMAGE" initialize="$APP_IMAGE" |

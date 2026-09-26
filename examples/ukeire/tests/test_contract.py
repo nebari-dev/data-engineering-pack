@@ -7,7 +7,6 @@ from datacontract.model.exceptions import DataContractException
 from pydantic import ValidationError
 
 from contract_delivery.delivery import prepare_candidate
-from contract_delivery.fixture import snapshot_for_revision
 from contract_delivery.models import DeliveryRequest, delivery_id
 from contract_delivery.store import (
     connect_source,
@@ -15,6 +14,7 @@ from contract_delivery.store import (
     connect_store_admin,
     connect_target,
 )
+from contract_delivery.tpch_snapshots import snapshot_for_revision
 from contract_delivery.validation import (
     CONTRACT_PATH,
     contract_server,

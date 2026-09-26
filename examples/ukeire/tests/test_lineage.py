@@ -105,7 +105,7 @@ def test_failed_prepare_emits_terminal_event_without_datasets(monkeypatch):
         "argv",
         ["contract_delivery", "prepare", request(3).model_dump_json()],
     )
-    with pytest.raises(ValueError, match="Fixture has no candidate revision 3"):
+    with pytest.raises(ValueError, match="TPC H sample has no snapshot for candidate revision 3"):
         main()
 
     assert [event.eventType for event in client.events] == [RunState.START, RunState.FAIL]

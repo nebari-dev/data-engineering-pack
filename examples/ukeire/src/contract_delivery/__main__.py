@@ -10,7 +10,6 @@ from contract_delivery.delivery import (
     publish_candidate,
     validate_candidate,
 )
-from contract_delivery.fixture import snapshot_for_revision
 from contract_delivery.lineage import LineageRun
 from contract_delivery.models import DeliveryRequest
 from contract_delivery.store import (
@@ -20,6 +19,7 @@ from contract_delivery.store import (
     execute,
     initialize,
 )
+from contract_delivery.tpch_snapshots import snapshot_for_revision
 from contract_delivery.validation import load_active_contract
 
 

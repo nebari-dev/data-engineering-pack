@@ -16,13 +16,9 @@ from contract_delivery.delivery import (
     publish_candidate,
     validate_candidate,
 )
-from contract_delivery.fixture import (
-    REVISION_SNAPSHOTS,
-    snapshot_for_revision,
-    sources_for_revision,
-)
 from contract_delivery.models import DeliveryRequest, delivery_id
 from contract_delivery.store import connect_target, execute, source_digest, stage
+from contract_delivery.tpch_snapshots import REVISION_SNAPSHOTS, snapshot_for_revision
 from contract_delivery.validation import CONTRACT_PATH
 
 pytestmark = pytest.mark.integration
@@ -55,7 +51,7 @@ def run_delivery(candidate, contract_path=CONTRACT_PATH):
     return publish_candidate(candidate, contract_path)
 
 
-def test_fixture_month_scope(source_database, runtime_database):
+def test_tpch_snapshot_month_scope(source_database, runtime_database):
     contract_digest, _ = validation.load_active_contract()
     schema = os.environ["TARGET_DB_SCHEMA"]
     options = f"{os.environ.get('PGOPTIONS', '')} -c search_path={schema}"
@@ -63,7 +59,8 @@ def test_fixture_month_scope(source_database, runtime_database):
         assert execute(probe, "sql/check_target_schema.sql").fetchone() == (schema, True)
     for revision in (0, 1, 2):
         candidate = request(revision)
-        sources = sources_for_revision(revision)
+        snapshot = snapshot_for_revision(revision)
+        sources = (snapshot.orders_schema, snapshot.items_schema)
         source_keys = execute(
             source_database,
             "tests/sql/source_month_keys.sql",
@@ -544,12 +541,13 @@ def test_empty_and_missing_lines(runtime_database, monkeypatch):
 def test_database_rejects_duplicate_line(database, source_database):
     candidate = request()
     identity = delivery_id(candidate.reporting_month, candidate.candidate_revision)
+    snapshot = snapshot_for_revision(0)
     with source_database.transaction(), database.transaction():
         stage(
             source_database,
             database,
             identity,
-            sources_for_revision(0),
+            (snapshot.orders_schema, snapshot.items_schema),
             candidate.month_start,
             candidate.next_month_start,
         )

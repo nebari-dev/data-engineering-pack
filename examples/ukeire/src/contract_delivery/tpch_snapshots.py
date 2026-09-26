@@ -23,9 +23,6 @@ def snapshot_for_revision(revision: int) -> Snapshot:
     try:
         return REVISION_SNAPSHOTS[revision]
     except KeyError as error:
-        raise ValueError(f"Fixture has no candidate revision {revision}") from error
-
-
-def sources_for_revision(revision: int) -> tuple[str, str]:
-    snapshot = snapshot_for_revision(revision)
-    return snapshot.orders_schema, snapshot.items_schema
+        raise ValueError(
+            f"TPC H sample has no snapshot for candidate revision {revision}"
+        ) from error
