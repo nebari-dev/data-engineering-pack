@@ -10,7 +10,6 @@ export
 export PYTHONPATH := $(CURDIR)/src
 
 CANDIDATE_REVISION ?= 0
-REPORTING_MONTH ?= 1995-09
 
 .PHONY: setup lint format test prepare-source integration integration-separate contract-check image image-load store-up store-init store-delete dag-bootstrap dag-deploy
 .PHONY: airflow-run airflow-original airflow-order-total-updated airflow-order-total-and-items-updated

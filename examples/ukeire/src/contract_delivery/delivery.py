@@ -98,7 +98,7 @@ def prepare_candidate(request: DeliveryRequest, contract_path=CONTRACT_PATH):
                     or existing["input_digest"] != input_digest
                     or existing["contract_digest"] != contract_digest
                 ):
-                    raise ValueError("Candidate identity conflicts with timestamp, or contract")
+                    raise ValueError("Candidate conflicts with timestamp, input, or contract")
                 return existing
             stage(source, target, identity, sources, *period)
             outside = execute(

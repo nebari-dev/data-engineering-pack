@@ -18,7 +18,11 @@ from contract_delivery.delivery import (
     publish_candidate,
     validate_candidate,
 )
-from contract_delivery.fixture import snapshot_for_revision, sources_for_revision
+from contract_delivery.fixture import (
+    REVISION_SNAPSHOTS,
+    snapshot_for_revision,
+    sources_for_revision,
+)
 from contract_delivery.store import connect_target, execute, stage
 from contract_delivery.validation import CONTRACT_PATH
 
@@ -93,6 +97,7 @@ def test_corrected_publishes_before_delayed_original(runtime_database):
     original = run_delivery(request())
     assert original["status"] == "stale"
     assert publish_candidate(request()) == original
+    assert validate_candidate(request()) == original
     assert state(runtime_database)[0] == corrected["delivery_id"]
 
 
@@ -129,6 +134,13 @@ def test_airflow_commands_gate_publication(runtime_database, monkeypatch, capsys
 
 @pytest.mark.separate_instances
 def test_publication_and_replay(runtime_database, monkeypatch):
+    monkeypatch.setitem(
+        REVISION_SNAPSHOTS,
+        1,
+        snapshot_for_revision(1)._replace(
+            source_snapshot_at=snapshot_for_revision(2).source_snapshot_at + timedelta(days=1)
+        ),
+    )
     baseline = run_delivery(request())
     october = run_delivery(request(month="1995-10"))
     assert october["status"] == "published"
@@ -165,6 +177,11 @@ def test_publication_and_replay(runtime_database, monkeypatch):
         corrected = publish_candidate(candidate)
         assert publish_candidate(candidate) == corrected
     assert corrected["status"] == "published"
+    assert (
+        baseline["source_snapshot_at"]
+        < corrected["source_snapshot_at"]
+        < held["source_snapshot_at"]
+    )
     assert state(runtime_database) == (delivery_id("1995-09", 2), 4, baseline_count)
 
     def unexpected_validation(*args):
@@ -182,18 +199,25 @@ def test_publication_and_replay(runtime_database, monkeypatch):
     )
 
 
-def test_older_valid_snapshot_is_stale(runtime_database):
-    newer = request(2, month="1995-10")
-    older = request(1, month="1995-10")
+def test_newer_timestamp_replaces_higher_revision(runtime_database, monkeypatch):
+    monkeypatch.setitem(
+        REVISION_SNAPSHOTS,
+        1,
+        snapshot_for_revision(1)._replace(
+            source_snapshot_at=snapshot_for_revision(2).source_snapshot_at + timedelta(days=1)
+        ),
+    )
+    newer = request(1, month="1995-10")
+    older = request(2, month="1995-10")
     for candidate in (newer, older):
         prepare_candidate(candidate)
         assert validate_candidate(candidate)["status"] == "validated"
+    previous = publish_candidate(older)
+    assert previous["status"] == "published"
     assert publish_candidate(newer)["status"] == "published"
-    stale = publish_candidate(older)
-    assert stale["status"] == "stale"
-    assert publish_candidate(older) == stale
-    assert validate_candidate(older) == stale
-    assert state(runtime_database, "1995-10")[0] == delivery_id("1995-10", 2)
+    assert publish_candidate(older) == previous
+    assert validate_candidate(older) == previous
+    assert state(runtime_database, "1995-10")[0] == delivery_id("1995-10", 1)
 
 
 @pytest.mark.parametrize("failure", ["incomplete", "native-error", "exception"])
