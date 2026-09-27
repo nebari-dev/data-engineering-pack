@@ -68,12 +68,22 @@ spec:
             - secretRef:
                 name: ukeire-runtime
           env:
-            - name: TARGET_DB_READER_USER
+            - name: TARGET_PUBLISHER_USER
+              valueFrom:
+                secretKeyRef:
+                  name: ukeire-runtime
+                  key: TARGET_DB_USER
+            - name: TARGET_PUBLISHER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ukeire-runtime
+                  key: TARGET_DB_PASSWORD
+            - name: TARGET_READER_USER
               valueFrom:
                 secretKeyRef:
                   name: ukeire-validator
                   key: DATACONTRACT_POSTGRES_USERNAME
-            - name: TARGET_DB_READER_PASSWORD
+            - name: TARGET_READER_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: ukeire-validator

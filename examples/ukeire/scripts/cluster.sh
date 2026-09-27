@@ -235,8 +235,8 @@ case "$mode" in
         check_bundled_store
         : "${STORE_ADMIN_PASSWORD:?Set STORE_ADMIN_PASSWORD}"
         : "${SOURCE_DB_PASSWORD:?Set SOURCE_DB_PASSWORD}"
-        : "${TARGET_DB_PASSWORD:?Set TARGET_DB_PASSWORD}"
-        : "${TARGET_DB_READER_PASSWORD:?Set TARGET_DB_READER_PASSWORD}"
+        : "${TARGET_PUBLISHER_PASSWORD:?Set TARGET_PUBLISHER_PASSWORD}"
+        : "${TARGET_READER_PASSWORD:?Set TARGET_READER_PASSWORD}"
         : "${TARGET_VALIDATOR_PASSWORD:?Set TARGET_VALIDATOR_PASSWORD}"
         if [ -z "${SOURCE_ADMIN_PASSWORD:-}" ]; then
             SOURCE_ADMIN_PASSWORD="$STORE_ADMIN_PASSWORD"
@@ -248,19 +248,33 @@ case "$mode" in
             printf 'Shared PostgreSQL instance requires one administrator login\n' >&2
             exit 1
         fi
-        if [ "$TARGET_VALIDATOR_USER" = "$TARGET_DB_USER" ] ||
-            [ "$TARGET_VALIDATOR_USER" = "$TARGET_DB_READER_USER" ] ||
-            [ "$TARGET_VALIDATOR_USER" = "$STORE_ADMIN_USER" ] ||
-            [ "$TARGET_VALIDATOR_PASSWORD" = "$TARGET_DB_PASSWORD" ] ||
-            [ "$TARGET_VALIDATOR_PASSWORD" = "$TARGET_DB_READER_PASSWORD" ] ||
-            [ "$TARGET_DB_READER_PASSWORD" = "$TARGET_DB_PASSWORD" ] ||
-            [ "$TARGET_VALIDATOR_PASSWORD" = "$STORE_ADMIN_PASSWORD" ] ||
-            [ "$TARGET_DB_READER_PASSWORD" = "$STORE_ADMIN_PASSWORD" ] ||
-            [ "$TARGET_VALIDATOR_PASSWORD" = "$SOURCE_ADMIN_PASSWORD" ] ||
-            [ "$TARGET_DB_READER_PASSWORD" = "$SOURCE_ADMIN_PASSWORD" ]; then
-            printf 'Validator and reader credentials must differ from publisher and administrator credentials\n' >&2
-            exit 1
-        fi
+        role_names=(administrator source_reader publisher reader validator)
+        role_users=(
+            "$STORE_ADMIN_USER" "$SOURCE_DB_USER" "$TARGET_PUBLISHER_USER"
+            "$TARGET_READER_USER" "$TARGET_VALIDATOR_USER"
+        )
+        role_passwords=(
+            "$STORE_ADMIN_PASSWORD" "$SOURCE_DB_PASSWORD" "$TARGET_PUBLISHER_PASSWORD"
+            "$TARGET_READER_PASSWORD" "$TARGET_VALIDATOR_PASSWORD"
+        )
+        for ((left = 0; left < ${#role_names[@]}; left++)); do
+            if [ "$TARGET_DB_OWNER_ROLE" = "${role_users[left]}" ]; then
+                printf 'owner and %s share username\n' "${role_names[left]}" >&2
+                exit 1
+            fi
+            for ((right = left + 1; right < ${#role_names[@]}; right++)); do
+                if [ "${role_users[left]}" = "${role_users[right]}" ]; then
+                    printf '%s and %s share username\n' \
+                        "${role_names[left]}" "${role_names[right]}" >&2
+                    exit 1
+                fi
+                if [ "${role_passwords[left]}" = "${role_passwords[right]}" ]; then
+                    printf '%s and %s share password\n' \
+                        "${role_names[left]}" "${role_names[right]}" >&2
+                    exit 1
+                fi
+            done
+        done
         if ! worker_service_account=$("${kubectl_cmd[@]}" -n "$AIRFLOW_NAMESPACE" \
             get statefulset "$AIRFLOW_RELEASE-worker" \
             -o jsonpath='{.spec.template.spec.serviceAccountName}'); then
@@ -289,6 +303,7 @@ case "$mode" in
             --from-literal=SOURCE_ADMIN_USER="$SOURCE_ADMIN_USER"
             --from-literal=SOURCE_ADMIN_PASSWORD="$SOURCE_ADMIN_PASSWORD"
         )
+        # TARGET_DB_USER names whichever role each task Secret provides.
         runtime_secret_args=(
             --from-literal=SOURCE_DB_HOST="$SOURCE_DB_HOST"
             --from-literal=SOURCE_DB_PORT="$SOURCE_DB_PORT"
@@ -299,8 +314,8 @@ case "$mode" in
             --from-literal=TARGET_DB_HOST="$TARGET_DB_HOST"
             --from-literal=TARGET_DB_PORT="$TARGET_DB_PORT"
             --from-literal=TARGET_DB_NAME="$TARGET_DB_NAME"
-            --from-literal=TARGET_DB_USER="$TARGET_DB_USER"
-            --from-literal=TARGET_DB_PASSWORD="$TARGET_DB_PASSWORD"
+            --from-literal=TARGET_DB_USER="$TARGET_PUBLISHER_USER"
+            --from-literal=TARGET_DB_PASSWORD="$TARGET_PUBLISHER_PASSWORD"
             --from-literal=TARGET_DB_SCHEMA="$TARGET_DB_SCHEMA"
         )
         validator_secret_args=(
@@ -310,8 +325,8 @@ case "$mode" in
             --from-literal=TARGET_DB_USER="$TARGET_VALIDATOR_USER"
             --from-literal=TARGET_DB_PASSWORD="$TARGET_VALIDATOR_PASSWORD"
             --from-literal=TARGET_DB_SCHEMA="$TARGET_DB_SCHEMA"
-            --from-literal=DATACONTRACT_POSTGRES_USERNAME="$TARGET_DB_READER_USER"
-            --from-literal=DATACONTRACT_POSTGRES_PASSWORD="$TARGET_DB_READER_PASSWORD"
+            --from-literal=DATACONTRACT_POSTGRES_USERNAME="$TARGET_READER_USER"
+            --from-literal=DATACONTRACT_POSTGRES_PASSWORD="$TARGET_READER_PASSWORD"
         )
         ensure_secret ukeire-store-admin "${admin_secret_args[@]}"
         ensure_secret ukeire-source-admin "${source_admin_secret_args[@]}"

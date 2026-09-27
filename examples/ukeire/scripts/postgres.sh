@@ -23,11 +23,11 @@ done
 : "${SOURCE_DB_PASSWORD:=local-source-only}"
 : "${STORE_ADMIN_PASSWORD:=local-admin-only}"
 : "${SOURCE_ADMIN_PASSWORD:=$STORE_ADMIN_PASSWORD}"
-: "${TARGET_DB_PASSWORD:=local-target-only}"
-: "${TARGET_DB_READER_PASSWORD:=local-reader-only}"
+: "${TARGET_PUBLISHER_PASSWORD:=local-target-only}"
+: "${TARGET_READER_PASSWORD:=local-reader-only}"
 : "${TARGET_VALIDATOR_PASSWORD:=local-validator-only}"
 export SOURCE_DB_PASSWORD STORE_ADMIN_PASSWORD SOURCE_ADMIN_PASSWORD
-export TARGET_DB_PASSWORD TARGET_DB_READER_PASSWORD TARGET_VALIDATOR_PASSWORD
+export TARGET_PUBLISHER_PASSWORD TARGET_READER_PASSWORD TARGET_VALIDATOR_PASSWORD
 case "${INTEGRATION_INSTANCES:-1}" in
     1) separate=false ;;
     2) separate=true ;;
@@ -102,13 +102,15 @@ docker exec -i "$source_container" psql -X --single-transaction -v ON_ERROR_STOP
     -U "$SOURCE_ADMIN_USER" -d "$SOURCE_DB_NAME" -f - < "$prepare_sql"
 
 if [ "$mode" = integration ]; then
+    export TARGET_DB_USER="$TARGET_PUBLISHER_USER"
+    export TARGET_DB_PASSWORD="$TARGET_PUBLISHER_PASSWORD"
     source_address="$(docker port "$source_container" 5432/tcp)"
     target_address="$(docker port "$target_container" 5432/tcp)"
     export SOURCE_DB_HOST="$POSTGRES_BIND_HOST" SOURCE_DB_PORT="${source_address##*:}"
     export TARGET_DB_HOST="$POSTGRES_BIND_HOST" TARGET_DB_PORT="${target_address##*:}"
     export PGOPTIONS="-c statement_timeout=${DB_STATEMENT_TIMEOUT_MS} -c lock_timeout=${DB_LOCK_TIMEOUT_MS}"
-    export DATACONTRACT_POSTGRES_USERNAME="$TARGET_DB_READER_USER"
-    export DATACONTRACT_POSTGRES_PASSWORD="$TARGET_DB_READER_PASSWORD"
+    export DATACONTRACT_POSTGRES_USERNAME="$TARGET_READER_USER"
+    export DATACONTRACT_POSTGRES_PASSWORD="$TARGET_READER_PASSWORD"
     .venv/bin/python -m contract_delivery init
     .venv/bin/pytest -q -m integration
 fi

@@ -105,10 +105,40 @@ def test_store_up_requires_shared_administrator(tmp_path):
         SOURCE_ADMIN_USER="postgres",
         SOURCE_ADMIN_PASSWORD="different-admin",
         SOURCE_DB_PASSWORD="local-source",
-        TARGET_DB_PASSWORD="local-target",
-        TARGET_DB_READER_PASSWORD="local-reader",
+        TARGET_PUBLISHER_PASSWORD="local-target",
+        TARGET_READER_PASSWORD="local-reader",
         TARGET_VALIDATOR_PASSWORD="local-validator",
     )
     assert result.returncode != 0
     assert "Shared PostgreSQL instance requires one administrator login" in result.stderr
+    assert calls == []
+
+
+@pytest.mark.parametrize(
+    ("collision", "message"),
+    [
+        ({"TARGET_DB_OWNER_ROLE": "publisher"}, "owner and publisher share username"),
+        ({"TARGET_READER_USER": "publisher"}, "publisher and reader share username"),
+        ({"TARGET_PUBLISHER_PASSWORD": "admin"}, "administrator and publisher share password"),
+        ({"SOURCE_DB_PASSWORD": "admin"}, "administrator and source_reader share password"),
+    ],
+)
+def test_store_up_rejects_shared_role_credentials(tmp_path, collision, message):
+    credentials = {
+        "STORE_ADMIN_USER": "postgres",
+        "STORE_ADMIN_PASSWORD": "admin",
+        "SOURCE_ADMIN_USER": "postgres",
+        "SOURCE_ADMIN_PASSWORD": "admin",
+        "SOURCE_DB_USER": "source_reader",
+        "SOURCE_DB_PASSWORD": "source",
+        "TARGET_PUBLISHER_USER": "publisher",
+        "TARGET_PUBLISHER_PASSWORD": "publisher",
+        "TARGET_READER_USER": "reader",
+        "TARGET_READER_PASSWORD": "reader",
+        "TARGET_VALIDATOR_USER": "validator",
+        "TARGET_VALIDATOR_PASSWORD": "validator",
+    }
+    result, calls = run_cluster_mode(tmp_path, "store-up", **(credentials | collision))
+    assert result.returncode != 0
+    assert message in result.stderr
     assert calls == []

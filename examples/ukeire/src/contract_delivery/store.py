@@ -90,8 +90,8 @@ def initialize(connection: Connection[Any]) -> None:
             connection,
             "sql/target_access.sql",
             target_database=os.environ["TARGET_DB_NAME"],
-            target_user=os.environ["TARGET_DB_USER"],
-            target_reader=os.environ["TARGET_DB_READER_USER"],
+            target_publisher=os.environ["TARGET_PUBLISHER_USER"],
+            target_reader=os.environ["TARGET_READER_USER"],
             target_validator=os.environ["TARGET_VALIDATOR_USER"],
         )
 
@@ -103,13 +103,13 @@ def provision() -> None:
             connection,
             "sql/target_roles.sql",
             {
-                "target_password": os.environ["TARGET_DB_PASSWORD"],
-                "target_reader_password": os.environ["TARGET_DB_READER_PASSWORD"],
+                "target_publisher_password": os.environ["TARGET_PUBLISHER_PASSWORD"],
+                "target_reader_password": os.environ["TARGET_READER_PASSWORD"],
                 "target_validator_password": os.environ["TARGET_VALIDATOR_PASSWORD"],
             },
             target_owner=os.environ["TARGET_DB_OWNER_ROLE"],
-            target_user=os.environ["TARGET_DB_USER"],
-            target_reader=os.environ["TARGET_DB_READER_USER"],
+            target_publisher=os.environ["TARGET_PUBLISHER_USER"],
+            target_reader=os.environ["TARGET_READER_USER"],
             target_validator=os.environ["TARGET_VALIDATOR_USER"],
         )
         execute(
