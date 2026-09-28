@@ -2,11 +2,32 @@
 
 ## Held delivery
 
-validate_delivery fails with exit code 3 and the termination message `Contract held for <month>. Delivery <id>. Publication unchanged. See task logs for evidence.` Readers keep the previously published delivery.
+validate_delivery fails with exit code 3. Airflow shows its termination message, for example:
 
-1. Read evidence in task log or query delivery.evidence through Postgres port forward described in [Running](running.md#inspecting-results): failed rules, failed order count and example orders with declared and calculated totals, discrepancy and missing lines flag. If evidence_available is false, inspect delivery.report for rule results.
-2. Fix data upstream. The gate never edits a delivery.
-3. Start a new DAG run. Changed source data stages a new delivery.
+```text
+Contract held for 1995-09: contract=contracts/orders.yaml rules=order-charge-match. 1 of 176 orders violate order-charge-match. Example order 1575. Publication unchanged. Delivery <delivery id>.
+```
+
+Readers keep previously published delivery.
+
+1. Find each rule from `rules=` in named contract file, for example `id: order-charge-match` in contracts/orders.yaml.
+2. Query evidence of delivery named in message through Postgres port forward described in [Running](running.md#inspecting-results):
+
+   ```sql
+   SELECT jsonb_pretty(evidence) FROM delivery WHERE delivery_id = '<delivery id>';
+   ```
+
+   Evidence lists failed rules, checked and failed order counts and example orders with declared and calculated totals, discrepancy and missing lines flag. If evidence_available is false, inspect delivery.report for rule results.
+3. If the contract changed after validation, read rule definitions recorded by Data Contract CLI at validation time:
+
+   ```sql
+   SELECT check_result ->> 'qualityId' AS rule, check_result ->> 'qualityDefinition' AS definition
+   FROM delivery, jsonb_array_elements(report -> 'checks') AS check_result
+   WHERE delivery_id = '<delivery id>' AND check_result ->> 'result' = 'failed';
+   ```
+
+4. Fix data upstream. The gate never edits a delivery.
+5. Start a new DAG run. Changed source data stages a new delivery.
 
 Clearing tasks of the failed run returns the same held delivery. A new run over unchanged source data also returns it. The held delivery is still the latest one for that month.
 

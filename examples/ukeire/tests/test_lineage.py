@@ -140,7 +140,33 @@ def test_failed_prepare_still_emits_terminal_event(monkeypatch):
     assert client.events[-1].outputs == []
 
 
-def test_held_delivery_has_distinct_exit_and_termination_message(monkeypatch, tmp_path, capsys):
+@pytest.mark.parametrize(
+    ("evidence", "expected"),
+    [
+        (
+            {
+                "failed_rules": [{"rule": "order-charge-match"}],
+                "evidence_available": True,
+                "failed_orders": 1,
+                "checked_orders": 176,
+                "evidence_rule": "order-charge-match",
+                "examples": [{"order_key": 1575}],
+            },
+            (
+                "rules=order-charge-match",
+                "1 of 176 orders violate order-charge-match",
+                "Example order 1575",
+            ),
+        ),
+        (
+            {"failed_rules": [{"rule": "nonempty"}], "evidence_available": False},
+            ("rules=nonempty", "Inspect delivery.report"),
+        ),
+    ],
+)
+def test_held_delivery_has_distinct_exit_and_termination_message(
+    monkeypatch, tmp_path, capsys, evidence, expected
+):
     client = setup_lineage(monkeypatch)
     termination_message = tmp_path / "termination-log"
     termination_message.touch()
@@ -150,7 +176,7 @@ def test_held_delivery_has_distinct_exit_and_termination_message(monkeypatch, tm
         status="held",
         reporting_month=date(1995, 9, 1),
         report={"runId": "validator-run"},
-        evidence={"failed_rules": []},
+        evidence=evidence,
     )
     monkeypatch.setattr(cli, "validate_delivery", lambda _: held)
 
@@ -158,5 +184,7 @@ def test_held_delivery_has_distinct_exit_and_termination_message(monkeypatch, tm
     output = capsys.readouterr()
     assert '"status": "held"' in output.out
     assert "Contract held for 1995-09" in output.err
+    assert "contract=contracts/orders.yaml" in output.err
+    assert all(fragment in output.err for fragment in expected)
     assert termination_message.read_text() == output.err
     assert [event.eventType for event in client.events] == [RunState.START, RunState.FAIL]
