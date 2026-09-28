@@ -37,6 +37,6 @@ Integration targets restore data/tpch-slice.dump, prepare source schemas, provis
 
 ## Source data
 
-data/tpch-slice.dump holds a TPC H slice in schema tpch_raw, including table late_correction. [deploy/sql/prepare_tpch_source.sql](../deploy/sql/prepare_tpch_source.sql) builds the live schema tpch_current from it and checks that original totals reconcile. Demo commands change tpch_current only. tpch_raw stays pristine for reset.
+data/tpch-slice.dump holds a TPC H slice in schema tpch_raw, including table late_correction. [deploy/sql/prepare_tpch_source.sql](../deploy/sql/prepare_tpch_source.sql) builds live schema tpch_current and checks correction records. Contract validation checks order totals after staging. Demo commands change tpch_current only. tpch_raw stays pristine for reset.
 
 `make prepare-source` runs the same preparation in a throwaway container to check the dump.

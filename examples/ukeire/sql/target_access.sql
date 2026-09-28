@@ -23,7 +23,3 @@ GRANT EXECUTE ON FUNCTION {schema}.publish_delivery(UUID)
 TO {target_publisher};
 GRANT EXECUTE ON FUNCTION {schema}.record_decision(UUID, TEXT, JSONB, JSONB)
 TO {target_validator};
-
-REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA tpch FROM public;
-GRANT USAGE ON SCHEMA tpch TO {target_reader}, {target_validator};
-GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA tpch TO {target_reader}, {target_validator};

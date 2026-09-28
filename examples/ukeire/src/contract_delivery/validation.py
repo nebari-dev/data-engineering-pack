@@ -14,10 +14,17 @@ from open_data_contract_standard.model import OpenDataContractStandard
 from psycopg import Connection
 
 from contract_delivery.models import DeliveryRow, DeliveryStatus
+from contract_delivery.sql_evidence import (
+    EXAMPLE_LIMIT,
+    RULE_ID,
+    evidence_statement,
+    has_delivery_binding,
+    reconciliation_ctes,
+)
 from contract_delivery.store import ROOT, execute
 
 CONTRACT_PATH = ROOT / "contracts/orders.yaml"
-REQUIRED_RULES = {"nonempty", "order-charge-match"}
+REQUIRED_RULES = {"nonempty", RULE_ID}
 
 
 def quality_ids(contract: OpenDataContractStandard) -> set[str]:
@@ -73,10 +80,15 @@ def load_contract(contract_path: Path = CONTRACT_PATH) -> tuple[str, OpenDataCon
         for rule in model.quality or []:
             if rule.query is not None and rule.type != "sql":
                 raise ValueError(f"{contract_path}: Query rule {rule.id} must have type sql")
-            if rule.type == "sql" and "${DELIVERY_ID}" not in (rule.query or ""):
+            if rule.type == "sql" and not has_delivery_binding(rule.query or ""):
                 raise ValueError(
                     f"{contract_path}: SQL quality rule {rule.id} needs ${{DELIVERY_ID}}"
                 )
+            if rule.id == RULE_ID:
+                try:
+                    reconciliation_ctes(rule.query or "", require_placeholder=True)
+                except ValueError as error:
+                    raise ValueError(f"{contract_path}: {error}") from error
     fingerprint = contract_fingerprint(contract)
     return fingerprint, contract
 
@@ -100,7 +112,7 @@ def execution_digest(
         {"target_schema": os.environ["TARGET_DB_SCHEMA"]},
     ).fetchall()
     if not any(row["component"] == "function" for row in components):
-        raise ValueError("TPC H validation functions are not installed")
+        raise ValueError("Target gate functions are not installed")
     for table in ("staged_order", "staged_lineitem"):
         if not any(
             row["component"] == "column" and row["component_name"].startswith(f"{table}.")
@@ -150,13 +162,39 @@ def decision(report: Run, contract: OpenDataContractStandard) -> DeliveryStatus:
 
 
 def failure_evidence(
-    connection: Connection[Any], delivery: DeliveryRow, report: Run
+    connection: Connection[Any],
+    delivery: DeliveryRow,
+    report: Run,
+    contract: OpenDataContractStandard,
 ) -> dict[str, object]:
+    failed_rules = [
+        {"rule": check.qualityId} for check in report.checks or [] if check.result == "failed"
+    ]
+    unavailable: dict[str, object] = {
+        "checked_orders": None,
+        "failed_orders": None,
+        "failure_rate": None,
+        "failed_rules": failed_rules,
+        "examples": [],
+        "evidence_rule": RULE_ID,
+        "evidence_available": False,
+        "evidence_query_digest": None,
+    }
+    if not any(item["rule"] == RULE_ID for item in failed_rules):
+        return unavailable
     try:
-        rows = execute(
-            connection,
-            "sql/violations.sql",
-            {"delivery_id": delivery["delivery_id"], "example_limit": 10},
+        rule_query = next(
+            rule.query
+            for model in contract.schema_ or []
+            for rule in model.quality or []
+            if rule.id == RULE_ID
+        )
+        if rule_query is None:
+            raise ValueError(f"{RULE_ID} has no SQL query")
+        query = evidence_statement(rule_query, delivery["delivery_id"])
+        rows = connection.execute(
+            query,
+            {"delivery_id": delivery["delivery_id"], "example_limit": EXAMPLE_LIMIT},
         ).fetchall()
         checked = rows[0]["checked_orders"]
         failed = rows[0]["failed_orders"]
@@ -177,27 +215,26 @@ def failure_evidence(
             "checked_orders": checked,
             "failed_orders": failed,
             "failure_rate": failed / checked if checked else None,
-            "failed_rules": [
-                {"rule": check.qualityId}
-                for check in report.checks or []
-                if check.result == "failed"
-            ],
+            "failed_rules": failed_rules,
             "examples": examples,
+            "evidence_rule": RULE_ID,
             "evidence_available": True,
-            "evidence_query_digest": sha256((ROOT / "sql/violations.sql").read_bytes()).hexdigest(),
+            "evidence_query_digest": sha256(
+                json.dumps(
+                    {
+                        "query": query.as_string(connection),
+                        "sqlglot": version("sqlglot"),
+                        "example_limit": EXAMPLE_LIMIT,
+                    },
+                    sort_keys=True,
+                ).encode()
+            ).hexdigest(),
         }
     except Exception as error:
         logging.getLogger(__name__).warning(
-            "Optional failure evidence unavailable for %s (%s)",
+            "Optional failure evidence unavailable for %s, rule %s (%s)",
             delivery["delivery_id"],
+            RULE_ID,
             type(error).__name__,
         )
-        return {
-            "checked_orders": None,
-            "failed_orders": None,
-            "failure_rate": None,
-            "failed_rules": [],
-            "examples": [],
-            "evidence_available": False,
-            "evidence_query_digest": None,
-        }
+        return unavailable

@@ -18,8 +18,8 @@ Prepare and publish share one Secret. The publish pod receives the source reader
 |---|---|---|
 | owner | no | owns every gate table and function, register_delivery, bind_request, record_decision and publish_delivery run with its privileges |
 | publisher | yes | read gate tables, insert staged rows, execute register_delivery, bind_request, publish_delivery |
-| validator | yes | read gate tables, execute record_decision and tpch functions |
-| reader | yes | read gate tables, execute tpch functions, temporary tables for Data Contract CLI |
+| validator | yes | read gate tables, execute record_decision |
+| reader | yes | read gate tables, temporary tables for Data Contract CLI |
 | source reader | yes | read tpch_current.orders and tpch_current.lineitem |
 
 Grants live in [sql/target_access.sql](../sql/target_access.sql) and [sql/source_access.sql](../sql/source_access.sql).
@@ -52,7 +52,7 @@ TARGET_DB_USER always means the login of the pod that reads it: publisher in uke
 - record_decision() accepts only pending, validated or held, only from pending and only with a report. publish_delivery() accepts only a validated delivery with a passed report.
 - The database trusts validator credential to submit a truthful report. record_decision() stores the report without rerunning Data Contract CLI.
 - Target store administrator (STORE_ADMIN_USER) can override the target gate. Source administrator (SOURCE_ADMIN_USER) controls source access. In bundled store both databases share one Postgres instance, and `make store-up` requires one administrator login for both.
-- Reader role is the role validation SQL and `make store-psql` run as. Consumers need their own role.
+- Reader role runs validation SQL and can inspect gate data. Consumers need their own role.
 
 ## Database guards
 

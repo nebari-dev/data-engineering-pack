@@ -4,7 +4,7 @@
 
 validate_delivery fails with exit code 3 and the termination message `Contract held for <month>. Delivery <id>. Publication unchanged. See task logs for evidence.` Readers keep the previously published delivery.
 
-1. Read evidence in the task log or with `make ENV_FILE=local.env store-psql`, column evidence of table delivery: failed rules, failed order count and example orders with declared and calculated totals. If evidence_available is false, inspect delivery.report for rule results.
+1. Read evidence in task log or query delivery.evidence through Postgres port forward described in [Running](running.md#inspecting-results): failed rules, failed order count and example orders with declared and calculated totals, discrepancy and missing lines flag. If evidence_available is false, inspect delivery.report for rule results.
 2. Fix data upstream. The gate never edits a delivery.
 3. Start a new DAG run. Changed source data stages a new delivery.
 

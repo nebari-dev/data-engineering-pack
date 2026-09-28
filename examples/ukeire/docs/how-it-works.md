@@ -11,7 +11,7 @@ line amount = trunc(trunc(extended_price × (1 − discount), 2) × (1 + tax), 2
 order total must equal sum of its line amounts
 ```
 
-extended_price is the total price of the order line before discount and tax. Both truncations follow TPC H 3.0.1, section 3.3.2.1, implemented once in tpch.line_item_total_amount(). A reporting month selects orders by order_date and includes every line of those orders.
+extended_price is the total price of the order line before discount and tax. Both truncations follow TPC H 3.0.1, section 3.3.2.1. Contract SQL holds the reconciliation formula. Source correction supplies its declared total independently. A reporting month selects orders by order_date and includes every line of those orders.
 
 ## Delivery path
 
@@ -45,7 +45,7 @@ airflow_instance_id comes from Airflow Variable ukeire_airflow_instance_id, crea
 
 prepare_delivery binds the request to a delivery.
 
-1. Compute execution digest from contract rules, datacontract-cli version, database functions and staged column types.
+1. Compute execution digest from contract rules, datacontract-cli version, gate functions and staged column types.
 2. If the request is already bound, return its delivery. Refuse when execution digest differs from the one the delivery was registered with.
 3. Otherwise open one repeatable read transaction on the source. Hash the month's contracted rows into input digest.
 4. If the month's latest delivery has the same input and execution digests, bind to it and copy nothing. Latest means the most recently registered delivery for the month, whatever its status.
@@ -58,7 +58,7 @@ validate_delivery evaluates pending deliveries. Recorded pass and hold decisions
 1. A delivery with any status other than pending returns its stored status without running rules.
 2. For a pending delivery, Data Contract CLI runs the contract's quality rules as reader role, scoped to that delivery id.
 3. The report becomes a decision: validated when every rule passed, held when any rule failed, pending when the report is incomplete or does not match the contract.
-4. A held decision retains the validation report and, when available, order diagnostics: checked and failed order counts, failed rules and up to 10 example orders with declared and calculated totals.
+4. A held decision retains the validation report and failed rule ids. When diagnostics are available, it also retains checked and failed order counts and up to 10 example orders with declared and calculated totals, discrepancy and missing lines flag.
 5. Validator role records the decision through record_decision(), which accepts changes only from pending.
 
 Held exits with code 3 and writes a termination message. Pending exits with code 1. An exception from Data Contract CLI fails the task without recording a decision, and the delivery stays pending. The task has no automatic retries.

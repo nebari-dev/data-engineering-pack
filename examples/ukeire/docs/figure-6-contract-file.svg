@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="605" viewBox="0 0 1000 605" role="img" aria-label="Excerpt of contracts/orders.yaml with numbered markers. Business rule elements: scope to staged rows of one delivery, required rule ids, thresholds that decide held, and the shared line charge function. Identity, connection, names and descriptions are grouped as supporting detail.">
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="921" viewBox="0 0 1000 921" role="img" aria-label="Excerpt of contracts/orders.yaml with numbered markers. Business rule elements: delivery scope, required rule ids, thresholds, reconciliation arithmetic and mismatch condition, and the evaluated and violations CTE shape that load_contract enforces and held diagnostics reuse. Identity, connection, names and descriptions are supporting detail.">
 <style>
 svg { color: #17202a; }
 .bg { fill: #ffffff; }
@@ -73,102 +73,167 @@ text { font-family: "Source Sans 3", "Segoe UI", Arial, sans-serif; font-size: 1
 .dot { fill: currentColor; }
 }
 </style>
-<rect class="bg" x="0" y="0" width="1000" height="605"/>
-<rect x="16" y="16" width="506" height="573" rx="6" class="box"/>
+<rect class="bg" x="0" y="0" width="1000" height="921"/>
+<rect x="16" y="16" width="590" height="889" rx="6" class="box"/>
 <text x="30" y="36" class="tm">contracts/orders.yaml · excerpt, line numbers from file</text>
 <text x="52" y="58" text-anchor="end" class="tm mono">3</text>
 <text x="64" y="58" class="mono" xml:space="preserve">id: urn:openteams:order-reconciliation</text>
-<circle cx="506" cy="54" r="9" class="box-dash"/><text x="506" y="58" text-anchor="middle" class="tm" style="font-size:11px">5</text>
-<text x="52" y="82" text-anchor="end" class="tm mono">5</text>
-<text x="64" y="82" class="mono" xml:space="preserve">version: 1.0.0</text>
-<circle cx="506" cy="78" r="9" class="box-dash"/><text x="506" y="82" text-anchor="middle" class="tm" style="font-size:11px">5</text>
-<text x="52" y="99" text-anchor="end" class="tm mono">6</text>
-<text x="64" y="99" class="mono" xml:space="preserve">status: active</text>
-<circle cx="506" cy="95" r="9" class="box-dash"/><text x="506" y="99" text-anchor="middle" class="tm" style="font-size:11px">5</text>
-<text x="52" y="123" text-anchor="end" class="tm mono">13</text>
-<text x="64" y="123" class="mono" xml:space="preserve">servers:</text>
-<text x="52" y="140" text-anchor="end" class="tm mono">14</text>
-<text x="64" y="140" class="mono" xml:space="preserve">  - server: warehouse</text>
-<circle cx="506" cy="136" r="9" class="box-dash"/><text x="506" y="140" text-anchor="middle" class="tm" style="font-size:11px">5</text>
-<text x="52" y="164" text-anchor="end" class="tm mono">16</text>
-<text x="64" y="164" class="mono" xml:space="preserve">    host: ${TARGET_DB_HOST}</text>
-<text x="52" y="188" text-anchor="end" class="tm mono">19</text>
-<text x="64" y="188" class="mono" xml:space="preserve">    schema: ${TARGET_DB_SCHEMA}</text>
-<text x="52" y="205" text-anchor="end" class="tm mono">20</text>
-<text x="64" y="205" class="mono" xml:space="preserve">schema:</text>
-<text x="52" y="222" text-anchor="end" class="tm mono">21</text>
-<text x="64" y="222" class="mono" xml:space="preserve">  - name: staged_order</text>
-<circle cx="506" cy="218" r="9" class="box"/><text x="506" y="222" text-anchor="middle" class="tb" style="font-size:11px">1</text>
-<text x="52" y="246" text-anchor="end" class="tm mono">23</text>
-<text x="64" y="246" class="mono" xml:space="preserve">    quality:</text>
-<text x="52" y="263" text-anchor="end" class="tm mono">24</text>
-<text x="64" y="263" class="mono" xml:space="preserve">      - id: nonempty</text>
-<circle cx="506" cy="259" r="9" class="box"/><text x="506" y="263" text-anchor="middle" class="tb" style="font-size:11px">2</text>
-<text x="52" y="280" text-anchor="end" class="tm mono">25</text>
-<text x="64" y="280" class="mono" xml:space="preserve">        name: Proposed data contains orders</text>
-<circle cx="506" cy="276" r="9" class="box-dash"/><text x="506" y="280" text-anchor="middle" class="tm" style="font-size:11px">6</text>
-<text x="52" y="297" text-anchor="end" class="tm mono">26</text>
-<text x="64" y="297" class="mono" xml:space="preserve">        type: sql</text>
-<text x="52" y="314" text-anchor="end" class="tm mono">27</text>
-<text x="64" y="314" class="mono" xml:space="preserve">        query: |</text>
-<text x="52" y="331" text-anchor="end" class="tm mono">28</text>
-<text x="64" y="331" class="mono" xml:space="preserve">          SELECT COUNT(*)</text>
-<text x="52" y="348" text-anchor="end" class="tm mono">29</text>
-<text x="64" y="348" class="mono" xml:space="preserve">          FROM &quot;${schema}&quot;.staged_order AS o</text>
-<text x="52" y="365" text-anchor="end" class="tm mono">30</text>
-<text x="64" y="365" class="mono" xml:space="preserve">          WHERE o.delivery_id = &#x27;${DELIVERY_ID}&#x27;::uuid</text>
-<circle cx="506" cy="361" r="9" class="box"/><text x="506" y="365" text-anchor="middle" class="tb" style="font-size:11px">1</text>
-<text x="52" y="382" text-anchor="end" class="tm mono">31</text>
-<text x="64" y="382" class="mono" xml:space="preserve">        mustBeGreaterThan: 0</text>
-<circle cx="506" cy="378" r="9" class="box"/><text x="506" y="382" text-anchor="middle" class="tb" style="font-size:11px">3</text>
-<text x="52" y="399" text-anchor="end" class="tm mono">32</text>
-<text x="64" y="399" class="mono" xml:space="preserve">      - id: order-charge-match</text>
-<circle cx="506" cy="395" r="9" class="box"/><text x="506" y="399" text-anchor="middle" class="tb" style="font-size:11px">2</text>
-<text x="52" y="416" text-anchor="end" class="tm mono">33</text>
-<text x="64" y="416" class="mono" xml:space="preserve">        name: Order totals match line charges</text>
-<circle cx="506" cy="412" r="9" class="box-dash"/><text x="506" y="416" text-anchor="middle" class="tm" style="font-size:11px">6</text>
-<text x="52" y="440" text-anchor="end" class="tm mono">39</text>
-<text x="64" y="440" class="mono" xml:space="preserve">        query: |</text>
-<text x="52" y="464" text-anchor="end" class="tm mono">43</text>
-<text x="64" y="464" class="mono" xml:space="preserve">              FROM &quot;${schema}&quot;.staged_order AS o</text>
-<text x="52" y="481" text-anchor="end" class="tm mono">44</text>
-<text x="64" y="481" class="mono" xml:space="preserve">              LEFT JOIN &quot;${schema}&quot;.staged_lineitem AS l</text>
-<text x="52" y="505" text-anchor="end" class="tm mono">47</text>
-<text x="64" y="505" class="mono" xml:space="preserve">              WHERE o.delivery_id = &#x27;${DELIVERY_ID}&#x27;::uuid</text>
-<circle cx="506" cy="501" r="9" class="box"/><text x="506" y="505" text-anchor="middle" class="tb" style="font-size:11px">1</text>
-<text x="52" y="529" text-anchor="end" class="tm mono">50</text>
-<text x="64" y="529" class="mono" xml:space="preserve">                 OR o.declared_total IS DISTINCT FROM SUM(</text>
-<text x="52" y="546" text-anchor="end" class="tm mono">51</text>
-<text x="64" y="546" class="mono" xml:space="preserve">                     tpch.line_item_total_amount(</text>
-<circle cx="506" cy="542" r="9" class="box"/><text x="506" y="546" text-anchor="middle" class="tb" style="font-size:11px">4</text>
-<text x="52" y="570" text-anchor="end" class="tm mono">56</text>
-<text x="64" y="570" class="mono" xml:space="preserve">        mustBe: 0</text>
-<circle cx="506" cy="566" r="9" class="box"/><text x="506" y="570" text-anchor="middle" class="tb" style="font-size:11px">3</text>
-<circle cx="556" cy="40" r="9" class="box"/><text x="556" y="44" text-anchor="middle" class="tb" style="font-size:11px">1</text>
-<text x="574" y="44" class="tb">scope</text>
-<text x="574" y="60" class="tm">rules query staged_order rows of one delivery,</text>
-<text x="574" y="75" class="tm">bind_contract() inserts bound delivery id</text>
-<circle cx="556" cy="102" r="9" class="box"/><text x="556" y="106" text-anchor="middle" class="tb" style="font-size:11px">2</text>
-<text x="574" y="106" class="tb">rule ids</text>
-<text x="574" y="122" class="tm">nonempty and order-charge-match, each once,</text>
-<text x="574" y="137" class="tm">report, decision() and held evidence use them</text>
-<circle cx="556" cy="164" r="9" class="box"/><text x="556" y="168" text-anchor="middle" class="tb" style="font-size:11px">3</text>
-<text x="574" y="168" class="tb">acceptance condition</text>
-<text x="574" y="184" class="tm">mustBeGreaterThan and mustBe thresholds,</text>
-<text x="574" y="199" class="tm">any failed threshold holds delivery</text>
-<circle cx="556" cy="226" r="9" class="box"/><text x="556" y="230" text-anchor="middle" class="tb" style="font-size:11px">4</text>
-<text x="574" y="230" class="tb">shared calculation</text>
-<text x="574" y="246" class="tm">tpch.line_item_total_amount(), definition</text>
-<text x="574" y="261" class="tm">part of execution digest</text>
-<circle cx="556" cy="288" r="9" class="box-dash"/><text x="556" y="292" text-anchor="middle" class="tm" style="font-size:11px">5</text>
-<text x="574" y="292" class="tm">identity and connection</text>
-<text x="574" y="308" class="tm">id, version, status and one server, checked by</text>
-<text x="574" y="323" class="tm">load_contract() and decision()</text>
-<circle cx="556" cy="350" r="9" class="box-dash"/><text x="556" y="354" text-anchor="middle" class="tm" style="font-size:11px">6</text>
-<text x="574" y="354" class="tm">rule names and descriptions</text>
-<text x="574" y="370" class="tm">documentation only, excluded from</text>
-<text x="574" y="385" class="tm">contract fingerprint</text>
-<text x="546" y="420" class="tm">In valid active contract, changing id, query, threshold, version or</text>
-<text x="546" y="435" class="tm">function changes execution digest. Next new request then stages</text>
-<text x="546" y="450" class="tm">and checks new delivery.</text>
+<circle cx="586" cy="54" r="9" class="box-dash"/><text x="586" y="58" text-anchor="middle" class="tm" style="font-size:11px">6</text>
+<text x="52" y="80" text-anchor="end" class="tm mono">5</text>
+<text x="64" y="80" class="mono" xml:space="preserve">version: 1.0.0</text>
+<circle cx="586" cy="76" r="9" class="box-dash"/><text x="586" y="80" text-anchor="middle" class="tm" style="font-size:11px">6</text>
+<text x="52" y="95" text-anchor="end" class="tm mono">6</text>
+<text x="64" y="95" class="mono" xml:space="preserve">status: active</text>
+<circle cx="586" cy="91" r="9" class="box-dash"/><text x="586" y="95" text-anchor="middle" class="tm" style="font-size:11px">6</text>
+<text x="52" y="117" text-anchor="end" class="tm mono">13</text>
+<text x="64" y="117" class="mono" xml:space="preserve">servers:</text>
+<text x="52" y="132" text-anchor="end" class="tm mono">14</text>
+<text x="64" y="132" class="mono" xml:space="preserve">  - server: warehouse</text>
+<circle cx="586" cy="128" r="9" class="box-dash"/><text x="586" y="132" text-anchor="middle" class="tm" style="font-size:11px">6</text>
+<text x="52" y="154" text-anchor="end" class="tm mono">20</text>
+<text x="64" y="154" class="mono" xml:space="preserve">schema:</text>
+<text x="52" y="169" text-anchor="end" class="tm mono">21</text>
+<text x="64" y="169" class="mono" xml:space="preserve">  - name: staged_order</text>
+<circle cx="586" cy="165" r="9" class="box"/><text x="586" y="169" text-anchor="middle" class="tb" style="font-size:11px">1</text>
+<text x="52" y="191" text-anchor="end" class="tm mono">23</text>
+<text x="64" y="191" class="mono" xml:space="preserve">    quality:</text>
+<text x="52" y="206" text-anchor="end" class="tm mono">24</text>
+<text x="64" y="206" class="mono" xml:space="preserve">      - id: nonempty</text>
+<circle cx="586" cy="202" r="9" class="box"/><text x="586" y="206" text-anchor="middle" class="tb" style="font-size:11px">2</text>
+<text x="52" y="221" text-anchor="end" class="tm mono">25</text>
+<text x="64" y="221" class="mono" xml:space="preserve">        name: Proposed data contains orders</text>
+<circle cx="586" cy="217" r="9" class="box-dash"/><text x="586" y="221" text-anchor="middle" class="tm" style="font-size:11px">7</text>
+<text x="52" y="236" text-anchor="end" class="tm mono">26</text>
+<text x="64" y="236" class="mono" xml:space="preserve">        type: sql</text>
+<text x="52" y="251" text-anchor="end" class="tm mono">27</text>
+<text x="64" y="251" class="mono" xml:space="preserve">        query: |</text>
+<text x="52" y="266" text-anchor="end" class="tm mono">28</text>
+<text x="64" y="266" class="mono" xml:space="preserve">          SELECT COUNT(*)</text>
+<text x="52" y="281" text-anchor="end" class="tm mono">29</text>
+<text x="64" y="281" class="mono" xml:space="preserve">          FROM &quot;${schema}&quot;.staged_order AS o</text>
+<text x="52" y="296" text-anchor="end" class="tm mono">30</text>
+<text x="64" y="296" class="mono" xml:space="preserve">          WHERE o.delivery_id = &#x27;${DELIVERY_ID}&#x27;::uuid</text>
+<circle cx="586" cy="292" r="9" class="box"/><text x="586" y="296" text-anchor="middle" class="tb" style="font-size:11px">1</text>
+<text x="52" y="311" text-anchor="end" class="tm mono">31</text>
+<text x="64" y="311" class="mono" xml:space="preserve">        mustBeGreaterThan: 0</text>
+<circle cx="586" cy="307" r="9" class="box"/><text x="586" y="311" text-anchor="middle" class="tb" style="font-size:11px">3</text>
+<text x="52" y="326" text-anchor="end" class="tm mono">32</text>
+<text x="64" y="326" class="mono" xml:space="preserve">      - id: order-charge-match</text>
+<circle cx="586" cy="322" r="9" class="box"/><text x="586" y="326" text-anchor="middle" class="tb" style="font-size:11px">2</text>
+<text x="52" y="341" text-anchor="end" class="tm mono">33</text>
+<text x="64" y="341" class="mono" xml:space="preserve">        name: Order totals match line charges</text>
+<circle cx="586" cy="337" r="9" class="box-dash"/><text x="586" y="341" text-anchor="middle" class="tm" style="font-size:11px">7</text>
+<text x="52" y="356" text-anchor="end" class="tm mono">34</text>
+<text x="64" y="356" class="mono" xml:space="preserve">        type: sql</text>
+<text x="52" y="371" text-anchor="end" class="tm mono">35</text>
+<text x="64" y="371" class="mono" xml:space="preserve">        description: |</text>
+<circle cx="586" cy="367" r="9" class="box-dash"/><text x="586" y="371" text-anchor="middle" class="tm" style="font-size:11px">7</text>
+<text x="52" y="393" text-anchor="end" class="tm mono">39</text>
+<text x="64" y="393" class="mono" xml:space="preserve">        query: |</text>
+<text x="52" y="408" text-anchor="end" class="tm mono">40</text>
+<text x="64" y="408" class="mono" xml:space="preserve">          WITH evaluated AS (</text>
+<circle cx="586" cy="404" r="9" class="box"/><text x="586" y="408" text-anchor="middle" class="tb" style="font-size:11px">5</text>
+<text x="52" y="423" text-anchor="end" class="tm mono">41</text>
+<text x="64" y="423" class="mono" xml:space="preserve">              SELECT</text>
+<text x="52" y="438" text-anchor="end" class="tm mono">42</text>
+<text x="64" y="438" class="mono" xml:space="preserve">                  o.order_key,</text>
+<text x="52" y="453" text-anchor="end" class="tm mono">43</text>
+<text x="64" y="453" class="mono" xml:space="preserve">                  o.declared_total,</text>
+<text x="52" y="468" text-anchor="end" class="tm mono">44</text>
+<text x="64" y="468" class="mono" xml:space="preserve">                  SUM(</text>
+<text x="52" y="483" text-anchor="end" class="tm mono">45</text>
+<text x="64" y="483" class="mono" xml:space="preserve">                      trunc(</text>
+<text x="52" y="498" text-anchor="end" class="tm mono">46</text>
+<text x="64" y="498" class="mono" xml:space="preserve">                          trunc(l.extended_price * (1 - l.discount), 2)</text>
+<circle cx="586" cy="494" r="9" class="box"/><text x="586" y="498" text-anchor="middle" class="tb" style="font-size:11px">4</text>
+<text x="52" y="513" text-anchor="end" class="tm mono">47</text>
+<text x="64" y="513" class="mono" xml:space="preserve">                          * (1 + l.tax),</text>
+<text x="52" y="528" text-anchor="end" class="tm mono">48</text>
+<text x="64" y="528" class="mono" xml:space="preserve">                          2</text>
+<text x="52" y="543" text-anchor="end" class="tm mono">49</text>
+<text x="64" y="543" class="mono" xml:space="preserve">                      )</text>
+<text x="52" y="558" text-anchor="end" class="tm mono">50</text>
+<text x="64" y="558" class="mono" xml:space="preserve">                  ) AS calculated_total,</text>
+<text x="52" y="573" text-anchor="end" class="tm mono">51</text>
+<text x="64" y="573" class="mono" xml:space="preserve">                  COUNT(l.line_number) = 0 AS missing_lines</text>
+<circle cx="586" cy="569" r="9" class="box"/><text x="586" y="573" text-anchor="middle" class="tb" style="font-size:11px">4</text>
+<text x="52" y="588" text-anchor="end" class="tm mono">52</text>
+<text x="64" y="588" class="mono" xml:space="preserve">              FROM &quot;${schema}&quot;.staged_order AS o</text>
+<text x="52" y="603" text-anchor="end" class="tm mono">53</text>
+<text x="64" y="603" class="mono" xml:space="preserve">              LEFT JOIN &quot;${schema}&quot;.staged_lineitem AS l</text>
+<text x="52" y="618" text-anchor="end" class="tm mono">54</text>
+<text x="64" y="618" class="mono" xml:space="preserve">                ON l.delivery_id = o.delivery_id</text>
+<text x="52" y="633" text-anchor="end" class="tm mono">55</text>
+<text x="64" y="633" class="mono" xml:space="preserve">               AND l.order_key = o.order_key</text>
+<text x="52" y="648" text-anchor="end" class="tm mono">56</text>
+<text x="64" y="648" class="mono" xml:space="preserve">              WHERE o.delivery_id = &#x27;${DELIVERY_ID}&#x27;::uuid</text>
+<circle cx="586" cy="644" r="9" class="box"/><text x="586" y="648" text-anchor="middle" class="tb" style="font-size:11px">1</text>
+<text x="52" y="663" text-anchor="end" class="tm mono">57</text>
+<text x="64" y="663" class="mono" xml:space="preserve">              GROUP BY o.order_key, o.declared_total</text>
+<text x="52" y="678" text-anchor="end" class="tm mono">58</text>
+<text x="64" y="678" class="mono" xml:space="preserve">          ),</text>
+<text x="52" y="693" text-anchor="end" class="tm mono">59</text>
+<text x="64" y="693" class="mono" xml:space="preserve">          violations AS (</text>
+<circle cx="586" cy="689" r="9" class="box"/><text x="586" y="693" text-anchor="middle" class="tb" style="font-size:11px">5</text>
+<text x="52" y="708" text-anchor="end" class="tm mono">60</text>
+<text x="64" y="708" class="mono" xml:space="preserve">              SELECT</text>
+<text x="52" y="723" text-anchor="end" class="tm mono">61</text>
+<text x="64" y="723" class="mono" xml:space="preserve">                  order_key,</text>
+<text x="52" y="738" text-anchor="end" class="tm mono">62</text>
+<text x="64" y="738" class="mono" xml:space="preserve">                  declared_total,</text>
+<text x="52" y="753" text-anchor="end" class="tm mono">63</text>
+<text x="64" y="753" class="mono" xml:space="preserve">                  calculated_total,</text>
+<text x="52" y="768" text-anchor="end" class="tm mono">64</text>
+<text x="64" y="768" class="mono" xml:space="preserve">                  missing_lines,</text>
+<text x="52" y="783" text-anchor="end" class="tm mono">65</text>
+<text x="64" y="783" class="mono" xml:space="preserve">                  declared_total - calculated_total AS discrepancy</text>
+<text x="52" y="798" text-anchor="end" class="tm mono">66</text>
+<text x="64" y="798" class="mono" xml:space="preserve">              FROM evaluated</text>
+<text x="52" y="813" text-anchor="end" class="tm mono">67</text>
+<text x="64" y="813" class="mono" xml:space="preserve">              WHERE missing_lines</text>
+<text x="52" y="828" text-anchor="end" class="tm mono">68</text>
+<text x="64" y="828" class="mono" xml:space="preserve">                 OR declared_total IS DISTINCT FROM calculated_total</text>
+<circle cx="586" cy="824" r="9" class="box"/><text x="586" y="828" text-anchor="middle" class="tb" style="font-size:11px">4</text>
+<text x="52" y="843" text-anchor="end" class="tm mono">69</text>
+<text x="64" y="843" class="mono" xml:space="preserve">          )</text>
+<text x="52" y="858" text-anchor="end" class="tm mono">70</text>
+<text x="64" y="858" class="mono" xml:space="preserve">          SELECT COUNT(*)</text>
+<circle cx="586" cy="854" r="9" class="box"/><text x="586" y="858" text-anchor="middle" class="tb" style="font-size:11px">5</text>
+<text x="52" y="873" text-anchor="end" class="tm mono">71</text>
+<text x="64" y="873" class="mono" xml:space="preserve">          FROM violations</text>
+<text x="52" y="888" text-anchor="end" class="tm mono">72</text>
+<text x="64" y="888" class="mono" xml:space="preserve">        mustBe: 0</text>
+<circle cx="586" cy="884" r="9" class="box"/><text x="586" y="888" text-anchor="middle" class="tb" style="font-size:11px">3</text>
+<circle cx="636" cy="40" r="9" class="box"/><text x="636" y="44" text-anchor="middle" class="tb" style="font-size:11px">1</text>
+<text x="654" y="44" class="tb">scope</text>
+<text x="654" y="60" class="tm">rules query staged_order rows of one delivery,</text>
+<text x="654" y="75" class="tm">bind_contract() inserts bound delivery id</text>
+<circle cx="636" cy="102" r="9" class="box"/><text x="636" y="106" text-anchor="middle" class="tb" style="font-size:11px">2</text>
+<text x="654" y="106" class="tb">rule ids</text>
+<text x="654" y="122" class="tm">nonempty and order-charge-match, each once,</text>
+<text x="654" y="137" class="tm">report, decision() and held evidence use them</text>
+<circle cx="636" cy="164" r="9" class="box"/><text x="636" y="168" text-anchor="middle" class="tb" style="font-size:11px">3</text>
+<text x="654" y="168" class="tb">acceptance condition</text>
+<text x="654" y="184" class="tm">COUNT(*) against mustBeGreaterThan or mustBe,</text>
+<text x="654" y="199" class="tm">any failed threshold holds delivery</text>
+<circle cx="636" cy="226" r="9" class="box"/><text x="636" y="230" text-anchor="middle" class="tb" style="font-size:11px">4</text>
+<text x="654" y="230" class="tb">reconciliation</text>
+<text x="654" y="246" class="tm">each line truncated twice to cents, order fails</text>
+<text x="654" y="261" class="tm">when totals differ or lines are missing</text>
+<circle cx="636" cy="288" r="9" class="box"/><text x="636" y="292" text-anchor="middle" class="tb" style="font-size:11px">5</text>
+<text x="654" y="292" class="tb">diagnostic shape</text>
+<text x="654" y="308" class="tm">evaluated and violations CTEs, then COUNT(*),</text>
+<text x="654" y="323" class="tm">load_contract() rejects other shapes,</text>
+<text x="654" y="338" class="tm">held diagnostics reuse both CTEs</text>
+<circle cx="636" cy="365" r="9" class="box-dash"/><text x="636" y="369" text-anchor="middle" class="tm" style="font-size:11px">6</text>
+<text x="654" y="369" class="tm">identity and connection</text>
+<text x="654" y="385" class="tm">id, version, status and one server, checked by</text>
+<text x="654" y="400" class="tm">load_contract() and decision()</text>
+<circle cx="636" cy="427" r="9" class="box-dash"/><text x="636" y="431" text-anchor="middle" class="tm" style="font-size:11px">7</text>
+<text x="654" y="431" class="tm">rule names and descriptions</text>
+<text x="654" y="447" class="tm">documentation only, excluded from</text>
+<text x="654" y="462" class="tm">contract fingerprint</text>
+<text x="626" y="497" class="tm">In valid active contract, changing id, query, threshold,</text>
+<text x="626" y="512" class="tm">version or gate function changes execution digest.</text>
+<text x="626" y="527" class="tm">Next new request stages and checks new delivery.</text>
 </svg>

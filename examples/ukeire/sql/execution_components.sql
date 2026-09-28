@@ -4,7 +4,7 @@ SELECT
     pg_get_functiondef(p.oid) AS definition
 FROM pg_proc AS p
 INNER JOIN pg_namespace AS n ON p.pronamespace = n.oid
-WHERE n.nspname IN ('tpch', {target_schema})
+WHERE n.nspname = {target_schema}
 
 UNION ALL
 

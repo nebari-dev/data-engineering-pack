@@ -2,7 +2,7 @@
 name = "nebari-ukeire"
 version = "0.0.0"
 requires-python = ">=3.13"
-dependencies = ["datacontract-cli[postgres]==1.2.0", "openlineage-python==1.46.0", "psycopg[binary]>=3.3,<4", "pydantic>=2,<3"]
+dependencies = ["datacontract-cli[postgres]==1.2.0", "openlineage-python==1.46.0", "psycopg[binary]>=3.3,<4", "pydantic>=2,<3", "sqlglot==30.17.0"]
 
 [dependency-groups]
 dev = [ "jinja2>=3,<4", "mypy>=1.18,<2", "pyyaml>=6,<7", "pytest>=8,<10", "ruff>=0.12", "shellcheck-py==0.11.0.1", "sqlfluff>=3.0"]
@@ -45,6 +45,7 @@ delivery_id = "1"
 order_key = "1"
 order_date = "'1995-01-01'"
 declared_total = "1"
+declared_per_line = "0.04"
 line_number = "1"
 extended_price = "1"
 discount = "0"
@@ -67,6 +68,8 @@ request_key = "'run'"
 month_start = "DATE '1995-09-01'"
 next_month_start = "DATE '1995-10-01'"
 example_limit = "10"
+evaluated = "evaluated AS (SELECT 1 AS order_key, 1 AS declared_total, 1 AS calculated_total, FALSE AS missing_lines)"
+violations = "violations AS (SELECT order_key, declared_total, calculated_total, missing_lines, 0 AS discrepancy FROM evaluated WHERE FALSE)"
 evidence = "NULL"
 input_digest = "NULL"
 execution_digest = "NULL"

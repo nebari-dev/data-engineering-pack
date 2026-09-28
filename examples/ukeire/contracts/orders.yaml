@@ -37,20 +37,36 @@ schema:
           Discounted and taxed amounts are truncated to cents. Orders without lines fail.
           Formula reference: TPC H 3.0.1, section 3.3.2.1.
         query: |
-          SELECT COUNT(*)
-          FROM (
-              SELECT o.order_key
+          WITH evaluated AS (
+              SELECT
+                  o.order_key,
+                  o.declared_total,
+                  SUM(
+                      trunc(
+                          trunc(l.extended_price * (1 - l.discount), 2)
+                          * (1 + l.tax),
+                          2
+                      )
+                  ) AS calculated_total,
+                  COUNT(l.line_number) = 0 AS missing_lines
               FROM "${schema}".staged_order AS o
               LEFT JOIN "${schema}".staged_lineitem AS l
                 ON l.delivery_id = o.delivery_id
                AND l.order_key = o.order_key
               WHERE o.delivery_id = '${DELIVERY_ID}'::uuid
               GROUP BY o.order_key, o.declared_total
-              HAVING COUNT(l.line_number) = 0
-                 OR o.declared_total IS DISTINCT FROM SUM(
-                     tpch.line_item_total_amount(
-                         l.extended_price, l.discount, l.tax
-                     )
-                 )
-          ) AS inconsistent_orders
+          ),
+          violations AS (
+              SELECT
+                  order_key,
+                  declared_total,
+                  calculated_total,
+                  missing_lines,
+                  declared_total - calculated_total AS discrepancy
+              FROM evaluated
+              WHERE missing_lines
+                 OR declared_total IS DISTINCT FROM calculated_total
+          )
+          SELECT COUNT(*)
+          FROM violations
         mustBe: 0

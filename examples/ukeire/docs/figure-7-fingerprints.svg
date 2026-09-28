@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="940" height="320" viewBox="0 0 940 320" role="img" aria-label="Source rows produce the input digest. The contract without wording produces the contract fingerprint, which together with datacontract-cli version, database functions and staged column types produces the execution digest. Prepare compares both digests with the month's latest delivery to reuse it or stage a new one. Every bound request must match the current execution digest.">
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="320" viewBox="0 0 940 320" role="img" aria-label="Source rows produce input digest. Contract without wording produces contract fingerprint. Fingerprint, Data Contract CLI version, gate functions and staged column types produce execution digest. Prepare compares digests with latest delivery. Bound requests must match current execution digest.">
 <style>
 svg { color: #17202a; }
 .bg { fill: #ffffff; }
@@ -88,7 +88,7 @@ text { font-family: "Source Sans 3", "Segoe UI", Arial, sans-serif; font-size: 1
           <rect x="20" y="212" width="250" height="90" rx="6" class="box"/>
           <text x="34" y="234" class="th">Covered runtime</text>
 <text x="34" y="254" class="tm">datacontract-cli version</text>
-<text x="34" y="272" class="tm">functions in tpch and target schema</text>
+<text x="34" y="272" class="tm">functions in gate schema</text>
 <text x="34" y="290" class="tm">staged column types</text>
 
           <rect x="330" y="36" width="180" height="46" rx="6" class="box"/>

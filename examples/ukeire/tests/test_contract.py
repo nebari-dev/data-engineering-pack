@@ -89,6 +89,47 @@ def test_sql_rule_requires_delivery_binding(tmp_path):
         load_contract(contract)
 
 
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda text: text.replace(
+            "FROM violations\n        mustBe:", "FROM violations; SELECT 1\n        mustBe:"
+        ),
+        lambda text: text.replace(
+            "SELECT COUNT(*)\n          FROM violations",
+            "SELECT order_key\n          FROM violations",
+        ),
+        lambda text: text.replace(
+            "FROM evaluated\n              WHERE",
+            "FROM evaluated\n              LIMIT 1\n              WHERE",
+        ),
+        lambda text: text.replace(
+            'FROM "${schema}".staged_order AS o',
+            'FROM "${schema}".staged_order AS o TABLESAMPLE SYSTEM (50)',
+        ),
+        lambda text: text.replace(
+            "WHERE o.delivery_id = '${DELIVERY_ID}'::uuid\n              GROUP BY",
+            "WHERE o.delivery_id IS NOT NULL -- ${DELIVERY_ID}\n              GROUP BY",
+        ),
+    ],
+)
+def test_reconciliation_rejects_unsupported_scope_or_shape(tmp_path, change):
+    contract = tmp_path / "orders.yaml"
+    contract.write_text(change(CONTRACT_PATH.read_text()))
+    with pytest.raises(ValueError, match=r"order-charge-match|SQL quality rule"):
+        load_contract(contract)
+
+
+def test_reconciliation_accepts_harmless_sql_whitespace(tmp_path):
+    contract = tmp_path / "orders.yaml"
+    contract.write_text(
+        CONTRACT_PATH.read_text().replace(
+            "WITH evaluated AS (", "WITH\n              evaluated AS ("
+        )
+    )
+    load_contract(contract)
+
+
 def test_query_rule_requires_sql_type(tmp_path):
     contract = tmp_path / "orders.yaml"
     contract.write_text(CONTRACT_PATH.read_text().replace("type: sql", "type: text", 1))

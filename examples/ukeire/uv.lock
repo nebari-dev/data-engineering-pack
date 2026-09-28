@@ -779,6 +779,7 @@ dependencies = [
     { name = "openlineage-python" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pydantic" },
+    { name = "sqlglot" },
 ]
 
 [package.dev-dependencies]
@@ -798,6 +799,7 @@ requires-dist = [
     { name = "openlineage-python", specifier = "==1.46.0" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3,<4" },
     { name = "pydantic", specifier = ">=2,<3" },
+    { name = "sqlglot", specifier = "==30.17.0" },
 ]
 
 [package.metadata.requires-dev]

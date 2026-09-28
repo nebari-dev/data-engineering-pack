@@ -12,11 +12,16 @@ import pytest
 from psycopg import sql
 from psycopg.rows import dict_row
 
-from contract_delivery import delivery
+from contract_delivery import delivery, validation
 from contract_delivery.delivery import prepare_delivery, publish_delivery, validate_delivery
 from contract_delivery.models import DeliveryRequest
 from contract_delivery.store import connect_store_admin, connect_target, execute
-from contract_delivery.validation import CONTRACT_PATH, failure_evidence
+from contract_delivery.validation import (
+    CONTRACT_PATH,
+    bind_contract,
+    failure_evidence,
+    load_contract,
+)
 
 pytestmark = pytest.mark.integration
 AIRFLOW_INSTANCE = UUID("2aa2e12b-8194-4d32-9fe5-bbf1ba6e3ef9")
@@ -80,18 +85,39 @@ def source_state(source_admin_database):
     execute(source_admin_database, "deploy/sql/reset_source.sql")
 
 
-def test_line_item_total_amount_follows_tpch(source_admin_database):
-    arguments = (Decimal("10.01"), Decimal("0.01"), Decimal("0.01"))
-    with connect_store_admin(dbname=os.environ["TARGET_DB_NAME"]) as target_admin:
-        connections = (source_admin_database, target_admin)
-        for connection in connections:
-            result = connection.execute(
-                "SELECT tpch.line_item_total_amount(%s, %s, %s)", arguments
-            ).fetchone()
-            assert result[0] == Decimal("9.99")
+def test_contract_truncates_each_line_twice(runtime_database, source_state):
+    execute(source_state, "tests/sql/rounding_source.sql", {"declared_per_line": Decimal("0.04")})
+    assert run_delivery(request("rounded"))["status"] == "published"
+
+    execute(source_state, "tests/sql/rounding_source.sql", {"declared_per_line": Decimal("0.05")})
+    held = run_delivery(request("rounded-once"))
+    assert held["status"] == "held"
+    assert held["evidence"]["failed_orders"] == 1
+    assert held["evidence"]["examples"][0]["order_key"] == 1575
 
 
-def test_source_observation_hold_correction_and_reversion(runtime_database, source_state):
+def test_missing_lines_and_bounded_failure_examples(runtime_database, source_state):
+    source_state.execute("DELETE FROM tpch_current.lineitem WHERE order_key = %s", (1575,))
+    held = run_delivery(request("missing-lines"))
+    example = held["evidence"]["examples"][0]
+    assert held["status"] == "held"
+    assert example["order_key"] == 1575
+    assert example["missing_lines"] is True
+    assert example["calculated_total"] is None
+    assert example["discrepancy"] is None
+
+    execute(source_state, "deploy/sql/reset_source.sql")
+    execute(source_state, "tests/sql/failure_samples.sql")
+    many = run_delivery(request("many-failures"))
+    assert many["evidence"]["failed_orders"] == 12
+    assert len(many["evidence"]["examples"]) == 10
+    keys = [row["order_key"] for row in many["evidence"]["examples"]]
+    assert keys == sorted(keys)
+
+
+def test_source_observation_hold_correction_and_reversion(
+    runtime_database, source_state, monkeypatch
+):
     schema = os.environ["TARGET_DB_SCHEMA"]
     options = f"{os.environ.get('PGOPTIONS', '')} -c search_path={schema}"
     with connect_target(options=options) as probe:
@@ -121,7 +147,10 @@ def test_source_observation_hold_correction_and_reversion(runtime_database, sour
     assert held["observation_sequence"] > original["observation_sequence"]
     assert held["evidence"]["failed_orders"] == 1
     assert held["evidence"]["examples"][0]["order_key"] == 1575
+    assert held["evidence"]["examples"][0]["declared_total"] == "237999.69"
+    assert held["evidence"]["examples"][0]["calculated_total"] == "238537.34"
     assert held["evidence"]["examples"][0]["discrepancy"] == "-537.65"
+    assert held["evidence"]["evidence_rule"] == "order-charge-match"
     assert held["evidence"]["evidence_query_digest"]
     assert state(runtime_database)[0] == original["delivery_id"]
     assert prepare_delivery(request("same-fault"))["delivery_id"] == held["delivery_id"]
@@ -131,6 +160,16 @@ def test_source_observation_hold_correction_and_reversion(runtime_database, sour
     assert corrected["status"] == "published"
     assert corrected["observation_sequence"] > held["observation_sequence"]
     assert state(runtime_database)[0] == corrected["delivery_id"]
+
+    def unexpected_evidence(*_):
+        raise AssertionError("Decided delivery must retain original evidence")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(validation, "evidence_statement", unexpected_evidence)
+        replayed_hold = validate_as_validator(held_request)
+    assert replayed_hold["status"] == "held"
+    assert replayed_hold["evidence"] == held["evidence"]
+
     assert prepare_delivery(first)["delivery_id"] == original["delivery_id"]
     assert publish_delivery(first)["publication_changed"] is False
     assert state(runtime_database)[0] == corrected["delivery_id"]
@@ -322,21 +361,100 @@ def test_unregistered_staging_cannot_commit(runtime_database):
     assert state(runtime_database) == (None, 0, 0)
 
 
-def test_failure_evidence_counts_clean_delivery_without_diagnostics(runtime_database):
-    prepared = prepare_delivery(request())
-    report = SimpleNamespace(checks=[SimpleNamespace(qualityId="future-rule", result="failed")])
+def test_reconciliation_evidence_is_scoped_and_not_used_for_other_rules(
+    runtime_database, source_state
+):
+    first = prepare_delivery(request())
+    execute(source_state, "deploy/sql/apply_total_change.sql")
+    second = prepare_delivery(request("faulty"))
+    empty = prepare_delivery(request("empty", "2100-01"))
+    empty_decision = validate_as_validator(request("empty", "2100-01"))
+    assert empty_decision["status"] == "held"
+    assert empty_decision["evidence"]["failed_rules"] == [{"rule": "nonempty"}]
+    assert empty_decision["evidence"]["checked_orders"] is None
+    _, contract = load_contract()
+    bind_contract(contract, first["delivery_id"])
+    failed_reconciliation = SimpleNamespace(
+        checks=[SimpleNamespace(qualityId="order-charge-match", result="failed")]
+    )
+    failed_other = SimpleNamespace(
+        checks=[SimpleNamespace(qualityId="future-rule", result="failed")]
+    )
     with connect_target(
         autocommit=True,
         row_factory=dict_row,
         user=os.environ["TARGET_VALIDATOR_USER"],
         password=os.environ["TARGET_VALIDATOR_PASSWORD"],
     ) as target:
-        evidence = failure_evidence(target, prepared, report)
-    assert evidence["checked_orders"] > 0
+        clean = failure_evidence(target, first, failed_reconciliation, contract)
+        unrelated = failure_evidence(target, second, failed_other, contract)
+        _, empty_contract = load_contract()
+        bind_contract(empty_contract, empty["delivery_id"])
+        no_orders = failure_evidence(target, empty, failed_reconciliation, empty_contract)
+    assert clean["checked_orders"] == 176
+    assert clean["failed_orders"] == 0
+    assert clean["failure_rate"] == 0
+    assert clean["examples"] == []
+    assert clean["evidence_available"] is True
+    assert unrelated["checked_orders"] is None
+    assert unrelated["failed_orders"] is None
+    assert unrelated["failed_rules"] == [{"rule": "future-rule"}]
+    assert unrelated["evidence_available"] is False
+    assert no_orders["checked_orders"] == 0
+    assert no_orders["failed_orders"] == 0
+    assert no_orders["failure_rate"] is None
+    assert no_orders["examples"] == []
+
+
+def test_changed_contract_predicate_changes_check_and_evidence(
+    runtime_database, source_state, tmp_path
+):
+    execute(source_state, "deploy/sql/apply_total_change.sql")
+    contract_path = tmp_path / "orders.yaml"
+    contract_path.write_text(
+        CONTRACT_PATH.read_text().replace(
+            "WHERE missing_lines\n                 OR declared_total "
+            "IS DISTINCT FROM calculated_total",
+            "WHERE missing_lines AND order_key % 1 = 0",
+        )
+    )
+    incoming = request()
+    prepared = prepare_delivery(incoming, contract_path=contract_path)
+    assert validate_as_validator(incoming, contract_path)["status"] == "validated"
+    _, contract = load_contract(contract_path)
+    bind_contract(contract, prepared["delivery_id"])
+    report = SimpleNamespace(
+        checks=[SimpleNamespace(qualityId="order-charge-match", result="failed")]
+    )
+    with connect_target(
+        autocommit=True,
+        row_factory=dict_row,
+        user=os.environ["TARGET_VALIDATOR_USER"],
+        password=os.environ["TARGET_VALIDATOR_PASSWORD"],
+    ) as target:
+        evidence = failure_evidence(target, prepared, report, contract)
+    assert evidence["checked_orders"] == 176
     assert evidence["failed_orders"] == 0
-    assert evidence["examples"] == []
-    assert evidence["failed_rules"] == [{"rule": "future-rule"}]
-    assert evidence["evidence_available"] is True
+
+
+def test_evidence_sql_failure_preserves_held_rule_ids(
+    runtime_database, source_state, monkeypatch, caplog
+):
+    execute(source_state, "deploy/sql/apply_total_change.sql")
+
+    def broken_evidence(*_):
+        return sql.SQL(
+            "SELECT 1 / 0 WHERE %(delivery_id)s::uuid IS NOT NULL AND %(example_limit)s > 0"
+        )
+
+    monkeypatch.setattr(validation, "evidence_statement", broken_evidence)
+    held = run_delivery(request())
+    assert held["status"] == "held"
+    assert held["evidence"]["failed_rules"] == [{"rule": "order-charge-match"}]
+    assert held["evidence"]["checked_orders"] is None
+    assert held["evidence"]["evidence_available"] is False
+    assert "rule order-charge-match (DivisionByZero)" in caplog.text
+    assert state(runtime_database)[0] is None
 
 
 def test_public_cannot_connect_to_target_database(runtime_database):

@@ -12,8 +12,7 @@ esac
 
 dump_file=data/tpch-slice.dump
 prepare_sql=deploy/sql/prepare_tpch_source.sql
-functions_sql=sql/tpch_functions.sql
-for input in "$dump_file" "$prepare_sql" "$functions_sql"; do
+for input in "$dump_file" "$prepare_sql"; do
     test -f "$input" && test -r "$input" || {
         printf 'Cannot read input: %s\n' "$input" >&2
         exit 1
@@ -96,8 +95,6 @@ docker exec "$target_container" createdb -U "$STORE_ADMIN_USER" "$TARGET_DB_NAME
 docker exec "$source_container" createdb -U "$SOURCE_ADMIN_USER" "$SOURCE_DB_NAME"
 docker exec -i "$source_container" pg_restore --exit-on-error --no-owner --no-acl \
     -U "$SOURCE_ADMIN_USER" -d "$SOURCE_DB_NAME" < "$dump_file"
-docker exec -i "$source_container" psql -X --single-transaction -v ON_ERROR_STOP=1 \
-    -U "$SOURCE_ADMIN_USER" -d "$SOURCE_DB_NAME" -f - < "$functions_sql"
 docker exec -i "$source_container" psql -X --single-transaction -v ON_ERROR_STOP=1 \
     -U "$SOURCE_ADMIN_USER" -d "$SOURCE_DB_NAME" -f - < "$prepare_sql"
 

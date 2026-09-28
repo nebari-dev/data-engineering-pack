@@ -37,8 +37,6 @@ spec:
               }
               source_cmd createdb "$SOURCE_DB_NAME"
               source_cmd pg_restore --exit-on-error --no-owner --no-acl -d "$SOURCE_DB_NAME" /source/source.dump
-              source_cmd psql -X --single-transaction -v ON_ERROR_STOP=1 \
-                -d "$SOURCE_DB_NAME" -f /source/tpch_functions.sql
               source_cmd psql -X --single-transaction -v ON_ERROR_STOP=1 -d "$SOURCE_DB_NAME" -f /source/prepare_tpch_source.sql
           envFrom:
             - configMapRef:

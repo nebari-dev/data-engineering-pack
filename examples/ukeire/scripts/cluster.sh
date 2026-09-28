@@ -352,7 +352,6 @@ case "$mode" in
         check_bundled_store
         dump_file=data/tpch-slice.dump
         prepare_sql=deploy/sql/prepare_tpch_source.sql
-        functions_sql=sql/tpch_functions.sql
         if ! existing_job=$("${kubectl_cmd[@]}" -n "$STORE_NAMESPACE" get job ukeire-init \
             -o name --ignore-not-found); then
             printf 'Cannot inspect initialization Job.\n' >&2
@@ -374,7 +373,7 @@ case "$mode" in
                     ;;
             esac
         else
-            for input in "$dump_file" "$prepare_sql" "$functions_sql" deploy/init-job.yaml; do
+            for input in "$dump_file" "$prepare_sql" deploy/init-job.yaml; do
                 if [ ! -f "$input" ]; then
                     printf 'Missing initialization input: %s\n' "$input" >&2
                     exit 1
@@ -383,7 +382,6 @@ case "$mode" in
             "${kubectl_cmd[@]}" -n "$STORE_NAMESPACE" rollout status statefulset/ukeire-store --timeout=180s
             "${kubectl_cmd[@]}" -n "$STORE_NAMESPACE" create configmap ukeire-source \
                 --from-file=source.dump="$dump_file" \
-                --from-file=tpch_functions.sql="$functions_sql" \
                 --from-file=prepare_tpch_source.sql="$prepare_sql" \
                 --dry-run=client -o yaml | "${kubectl_cmd[@]}" -n "$STORE_NAMESPACE" apply --server-side -f -
             render_images deploy/init-job.yaml \

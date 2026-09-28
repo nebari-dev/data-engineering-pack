@@ -11,8 +11,7 @@ The gate separates dataset specific parts from mechanics designed to stay the sa
 | Contract with SQL rules scoped by ${DELIVERY_ID} | contracts/orders.yaml |
 | Staged tables and accepted views | sql/staging.sql, sql/publication.sql |
 | Source read, copy and row hashing | sql/select_orders.sql, sql/select_lineitems.sql, sql/insert_order.sql, sql/insert_lineitem.sql, sql/source_digest.sql |
-| Shared business functions | sql/tpch_functions.sql |
-| Held diagnostics | sql/violations.sql |
+| Held diagnostics | src/contract_delivery/sql_evidence.py, sql/reconciliation_evidence.sql |
 | Source grants | sql/source_access.sql |
 | Reporting period parameter | dags/ukeire_orders.py |
 | Contract path and required rule ids | CONTRACT_PATH, REQUIRED_RULES in src/contract_delivery/validation.py |
@@ -31,7 +30,7 @@ Row hashing must cover every column the delivery copies. A column outside the ha
 
 ## Replacing Data Contract CLI
 
-Replace validate() and the report checks in decision() in [src/contract_delivery/validation.py](../src/contract_delivery/validation.py). decision() must still map a complete report to validated or held and anything else to pending. Execution digest records datacontract-cli version, together with staged column types and database functions, and changes when any of them change.
+Replace validate() and the report checks in decision() in [src/contract_delivery/validation.py](../src/contract_delivery/validation.py). decision() must still map a complete report to validated or held and anything else to pending. Reconciliation diagnostics also depend on supported SQL shape in sql_evidence.py. Execution digest records Data Contract CLI version, staged column types and gate functions.
 
 ## Production differences
 

@@ -84,10 +84,9 @@ make ENV_FILE=local.env port-forwards
 
 Port settings live in deploy/ports.mk.
 
-`make store-psql` runs SQL from standard input inside store pod with reader role privileges and gate schema on the search path. It needs no local psql and no port forward:
+With Postgres port forward active, connect using `TARGET_READER_USER`, `TARGET_READER_PASSWORD` and `TARGET_DB_NAME` from selected environment file. Set search path to `TARGET_DB_SCHEMA`, then run:
 
-```bash
-make ENV_FILE=local.env store-psql <<'SQL'
+```sql
 SELECT observation_sequence, delivery_id, to_char(reporting_month, 'YYYY-MM') AS month, status
 FROM delivery
 ORDER BY observation_sequence;
@@ -100,7 +99,6 @@ SELECT jsonb_pretty(evidence) FROM delivery WHERE status = 'held';
 SELECT order_key, declared_total
 FROM accepted_order
 WHERE order_key = 1575;
-SQL
 ```
 
 Readers query views accepted_order and accepted_lineitem in gate schema. Both views return rows of the published delivery only. Order 1575 keeps its original total during held run and changes after corrected run publishes.

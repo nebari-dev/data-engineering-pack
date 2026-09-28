@@ -37,20 +37,6 @@ BEGIN
         RAISE EXCEPTION 'Source contains no orders';
     END IF;
 
-    IF EXISTS (
-        SELECT 1
-        FROM tpch_raw.orders AS o
-        LEFT JOIN (
-            SELECT order_key,
-                SUM(tpch.line_item_total_amount(extended_price, discount, tax)) AS total_price
-            FROM tpch_raw.lineitem
-            GROUP BY order_key
-        ) AS totals ON totals.order_key = o.order_key
-        WHERE o.total_price IS DISTINCT FROM totals.total_price
-    ) THEN
-        RAISE EXCEPTION 'Original order totals do not reconcile';
-    END IF;
-
     IF NOT EXISTS (SELECT 1 FROM tpch_raw.late_correction)
         OR EXISTS (
             SELECT 1 FROM tpch_raw.late_correction

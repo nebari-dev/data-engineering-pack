@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="392" viewBox="0 0 1000 392" role="img" aria-label="Three layers. Rules written per dataset feed gate code. load_contract validates the contract, bind_contract binds one delivery id, the rule engine runs the rules as the reader role, decision turns its report into validated, held or pending, and record_decision, called by the validator role, accepts updates only while pending. Application code runs violations.sql for held deliveries and passes the evidence payload.">
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="392" viewBox="0 0 1000 392" role="img" aria-label="Contract SQL feeds native quality checks and held diagnostics. Gate code validates shape, binds delivery identity, interprets report and records decision. Diagnostics reuse reconciliation CTEs from contract.">
 <style>
 svg { color: #17202a; }
 .bg { fill: #ffffff; }
@@ -92,8 +92,8 @@ text { font-family: "Source Sans 3", "Segoe UI", Arial, sans-serif; font-size: 1
 <text x="172" y="52" class="mono tb">contracts/orders.yaml</text>
 <text x="172" y="70" class="">SQL rules and thresholds</text>
 <rect x="740" y="32" width="240" height="58" rx="6" class="box"/>
-<text x="752" y="52" class="mono tb">violations.sql</text>
-<text x="752" y="70" class="tm">failed orders with both totals</text>
+<text x="752" y="52" class="mono tb">reconciliation_evidence.sql</text>
+<text x="752" y="70" class="tm">counts and bounded examples</text>
 <rect x="160" y="140" width="190" height="102" rx="6" class="box"/>
 <text x="172" y="160" class="mono tb">load_contract()</text>
 <text x="172" y="178" class="">rejects malformed contract</text>

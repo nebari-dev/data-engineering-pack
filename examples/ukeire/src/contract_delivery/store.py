@@ -14,6 +14,13 @@ ROOT = Path(__file__).resolve().parents[2]
 READ_BATCH_SIZE = 512
 
 
+def target_schema() -> str:
+    schema = os.environ["TARGET_DB_SCHEMA"]
+    if not re.fullmatch(r"[a-z_][a-z0-9_]{0,62}", schema):
+        raise ValueError("Staging schema must be simple PostgreSQL identifier")
+    return schema
+
+
 def _connect(location: str, role: str, **options: Any) -> Connection[Any]:
     database = f"{location}_DB"
     return psycopg.connect(
@@ -55,11 +62,8 @@ def connect_source_admin(**options: Any) -> Connection[Any]:
 def statement(
     filename: str, parameters: dict[str, Any] | None = None, **identifiers: str
 ) -> sql.Composed:
-    schema = os.environ["TARGET_DB_SCHEMA"]
-    if not re.fullmatch(r"[a-z_][a-z0-9_]{0,62}", schema):
-        raise ValueError("Staging schema must be simple PostgreSQL identifier")
     return sql.SQL((ROOT / filename).read_text()).format(
-        schema=sql.Identifier(schema),
+        schema=sql.Identifier(target_schema()),
         **{key: sql.Placeholder(key) for key in (parameters or {})},
         **{key: sql.Identifier(value) for key, value in identifiers.items()},
     )
@@ -81,7 +85,6 @@ def initialize(connection: Connection[Any]) -> None:
             "sql/owner_role.sql",
             target_owner=os.environ["TARGET_DB_OWNER_ROLE"],
         )
-        execute(connection, "sql/tpch_functions.sql")
         execute(connection, "sql/staging.sql")
         execute(connection, "sql/publication.sql")
         execute(connection, "sql/delivery_functions.sql")
