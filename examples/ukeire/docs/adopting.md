@@ -9,10 +9,10 @@ The gate separates dataset specific parts from mechanics designed to stay the sa
 | Part | Files |
 |---|---|
 | Contract with SQL rules scoped by ${DELIVERY_ID} | contracts/orders.yaml |
-| Staged tables and accepted views | sql/staging.sql, sql/publication.sql |
-| Source read, copy and row hashing | sql/select_orders.sql, sql/select_lineitems.sql, sql/insert_order.sql, sql/insert_lineitem.sql, sql/source_digest.sql |
-| Held diagnostics | src/contract_delivery/sql_evidence.py, sql/reconciliation_evidence.sql |
-| Source grants | sql/source_access.sql |
+| Staged tables and accepted views | sql/setup/staging.sql, sql/setup/publication.sql |
+| Source read, copy and row hashing | sql/orders/select_orders.sql, sql/orders/select_lineitems.sql, sql/orders/insert_order.sql, sql/orders/insert_lineitem.sql, sql/orders/source_digest.sql |
+| Held diagnostics | src/contract_delivery/sql_evidence.py, sql/orders/reconciliation_evidence.sql |
+| Source grants | sql/setup/source_access.sql |
 | Reporting period parameter | dags/ukeire_orders.py |
 | Contract path and required rule ids | CONTRACT_PATH, REQUIRED_RULES in src/contract_delivery/validation.py |
 | Staged table names | store.py, validation.py, lineage.py in src/contract_delivery/ |

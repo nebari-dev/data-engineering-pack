@@ -994,14 +994,14 @@ order total must equal sum of its line amounts</pre>
       <table class="guards">
         <thead><tr><th>Guard</th><th>Defined in</th><th>Enforces</th></tr></thead>
         <tbody>
-          <tr><td>owner role, <code>TARGET_DB_OWNER_ROLE</code></td><td><code>sql/target_roles.sql</code></td><td>created <code>NOLOGIN</code>, no session can authenticate as it</td></tr>
-          <tr><td>object ownership</td><td><code>sql/owner_role.sql</code>, <code>sql/target_ownership.sql</code></td><td>initialization runs <code>SET LOCAL ROLE {target_owner}</code> inside its transaction, making owner role owner of gate schema, tables, views, triggers and functions, <code>ALTER DATABASE {target_database} OWNER TO {target_owner}</code> makes it database owner</td></tr>
-          <tr><td>database connection</td><td><code>sql/target_access.sql</code>, <code>sql/source_access.sql</code></td><td><code>REVOKE ALL ON DATABASE … FROM public</code> on target and source databases. Runtime roles below receive explicit CONNECT grants</td></tr>
-          <tr><td>publisher role</td><td><code>sql/target_access.sql</code></td><td>CONNECT, USAGE on gate schema, SELECT on every gate table and view, INSERT on <code>staged_order</code> and <code>staged_lineitem</code> only, EXECUTE on <code>register_delivery</code>, <code>bind_request</code>, <code>publish_delivery</code></td></tr>
-          <tr><td>validator role</td><td><code>sql/target_access.sql</code></td><td>CONNECT, USAGE on gate schema, SELECT on every gate table and view, EXECUTE on <code>record_decision</code></td></tr>
-          <tr><td>reader role</td><td><code>sql/target_access.sql</code></td><td>CONNECT and TEMPORARY, USAGE on gate schema, SELECT on every gate table and view</td></tr>
-          <tr><td>source reader role</td><td><code>sql/source_access.sql</code></td><td>CONNECT, USAGE on <code>tpch_current</code>, SELECT on <code>tpch_current.orders</code> and <code>tpch_current.lineitem</code> only. No access to <code>tpch_raw</code></td></tr>
-          <tr><td>function EXECUTE</td><td><code>sql/target_access.sql</code></td><td><code>REVOKE EXECUTE ON ALL FUNCTIONS</code> from PUBLIC in gate schema</td></tr>
+          <tr><td>owner role, <code>TARGET_DB_OWNER_ROLE</code></td><td><code>sql/setup/target_roles.sql</code></td><td>created <code>NOLOGIN</code>, no session can authenticate as it</td></tr>
+          <tr><td>object ownership</td><td><code>sql/setup/owner_role.sql</code>, <code>sql/setup/target_ownership.sql</code></td><td>initialization runs <code>SET LOCAL ROLE {target_owner}</code> inside its transaction, making owner role owner of gate schema, tables, views, triggers and functions, <code>ALTER DATABASE {target_database} OWNER TO {target_owner}</code> makes it database owner</td></tr>
+          <tr><td>database connection</td><td><code>sql/setup/target_access.sql</code>, <code>sql/setup/source_access.sql</code></td><td><code>REVOKE ALL ON DATABASE … FROM public</code> on target and source databases. Runtime roles below receive explicit CONNECT grants</td></tr>
+          <tr><td>publisher role</td><td><code>sql/setup/target_access.sql</code></td><td>CONNECT, USAGE on gate schema, SELECT on every gate table and view, INSERT on <code>staged_order</code> and <code>staged_lineitem</code> only, EXECUTE on <code>register_delivery</code>, <code>bind_request</code>, <code>publish_delivery</code></td></tr>
+          <tr><td>validator role</td><td><code>sql/setup/target_access.sql</code></td><td>CONNECT, USAGE on gate schema, SELECT on every gate table and view, EXECUTE on <code>record_decision</code></td></tr>
+          <tr><td>reader role</td><td><code>sql/setup/target_access.sql</code></td><td>CONNECT and TEMPORARY, USAGE on gate schema, SELECT on every gate table and view</td></tr>
+          <tr><td>source reader role</td><td><code>sql/setup/source_access.sql</code></td><td>CONNECT, USAGE on <code>tpch_current</code>, SELECT on <code>tpch_current.orders</code> and <code>tpch_current.lineitem</code> only. No access to <code>tpch_raw</code></td></tr>
+          <tr><td>function EXECUTE</td><td><code>sql/setup/target_access.sql</code></td><td><code>REVOKE EXECUTE ON ALL FUNCTIONS</code> from PUBLIC in gate schema</td></tr>
           <tr><td>UPDATE, DELETE, TRUNCATE</td><td>absence of grants</td><td>no runtime login role holds UPDATE, DELETE or TRUNCATE on any gate table, TRUNCATE is blocked by privileges only, row triggers do not fire on TRUNCATE</td></tr>
         </tbody>
       </table>
@@ -1011,11 +1011,11 @@ order total must equal sum of its line amounts</pre>
       <table class="guards">
         <thead><tr><th>Guard</th><th>Defined in</th><th>Enforces</th></tr></thead>
         <tbody>
-          <tr><td><code>sealed_order</code>, <code>sealed_lineitem</code> triggers</td><td><code>sql/publication.sql</code></td><td><code>BEFORE INSERT OR UPDATE OR DELETE … FOR EACH ROW</code> calls <code>seal_delivery()</code>, which raises <em>Registered delivery cannot change</em> when old or new <code>delivery_id</code> exists in <code>delivery</code></td></tr>
-          <tr><td><code>staged_order_delivery_fkey</code></td><td><code>sql/publication.sql</code></td><td><code>DEFERRABLE INITIALLY DEFERRED</code> foreign key from <code>staged_order.delivery_id</code> to <code>delivery</code>. Commit fails when staged orders have no registered delivery</td></tr>
-          <tr><td><code>staged_lineitem</code> foreign key</td><td><code>sql/staging.sql</code></td><td><code>(delivery_id, order_key)</code> must exist in <code>staged_order</code>, line item needs its order in same delivery</td></tr>
-          <tr><td>primary keys</td><td><code>sql/staging.sql</code></td><td><code>(delivery_id, order_key)</code> on orders, <code>(delivery_id, order_key, line_number)</code> on line items</td></tr>
-          <tr><td>value checks</td><td><code>sql/staging.sql</code></td><td>every column <code>NOT NULL</code>, <code>declared_total &gt;= 0</code>, <code>line_number &gt; 0</code>, <code>extended_price &gt;= 0</code>, <code>discount</code> and <code>tax</code> between 0 and 1</td></tr>
+          <tr><td><code>sealed_order</code>, <code>sealed_lineitem</code> triggers</td><td><code>sql/setup/publication.sql</code></td><td><code>BEFORE INSERT OR UPDATE OR DELETE … FOR EACH ROW</code> calls <code>seal_delivery()</code>, which raises <em>Registered delivery cannot change</em> when old or new <code>delivery_id</code> exists in <code>delivery</code></td></tr>
+          <tr><td><code>staged_order_delivery_fkey</code></td><td><code>sql/setup/publication.sql</code></td><td><code>DEFERRABLE INITIALLY DEFERRED</code> foreign key from <code>staged_order.delivery_id</code> to <code>delivery</code>. Commit fails when staged orders have no registered delivery</td></tr>
+          <tr><td><code>staged_lineitem</code> foreign key</td><td><code>sql/setup/staging.sql</code></td><td><code>(delivery_id, order_key)</code> must exist in <code>staged_order</code>, line item needs its order in same delivery</td></tr>
+          <tr><td>primary keys</td><td><code>sql/setup/staging.sql</code></td><td><code>(delivery_id, order_key)</code> on orders, <code>(delivery_id, order_key, line_number)</code> on line items</td></tr>
+          <tr><td>value checks</td><td><code>sql/setup/staging.sql</code></td><td>every column <code>NOT NULL</code>, <code>declared_total &gt;= 0</code>, <code>line_number &gt; 0</code>, <code>extended_price &gt;= 0</code>, <code>discount</code> and <code>tax</code> between 0 and 1</td></tr>
         </tbody>
       </table>
     </div>
@@ -1024,11 +1024,11 @@ order total must equal sum of its line amounts</pre>
       <table class="guards">
         <thead><tr><th>Guard</th><th>Defined in</th><th>Enforces</th></tr></thead>
         <tbody>
-          <tr><td><code>delivery</code> checks</td><td><code>sql/publication.sql</code></td><td><code>reporting_month</code> is first day of month, <code>status</code> is one of five values, <code>report</code> required unless status is <code>pending</code></td></tr>
-          <tr><td><code>observation_sequence</code></td><td><code>sql/publication.sql</code></td><td><code>GENERATED ALWAYS AS IDENTITY UNIQUE</code>, assigned by database at registration, callers cannot supply it</td></tr>
-          <tr><td><code>delivery_request</code> key</td><td><code>sql/publication.sql</code></td><td>primary key <code>(airflow_instance_id, request_key, reporting_month)</code> allows one binding per request, <code>request_key</code> 1 to 1024 bytes, foreign key to <code>delivery</code></td></tr>
-          <tr><td><code>publication</code> key</td><td><code>sql/publication.sql</code></td><td>primary key <code>reporting_month</code> allows one pointer per month, foreign key to <code>delivery</code></td></tr>
-          <tr><td><code>accepted_order</code>, <code>accepted_lineitem</code></td><td><code>sql/publication.sql</code></td><td>views join staged rows to <code>publication</code>, only rows of pointed delivery are visible</td></tr>
+          <tr><td><code>delivery</code> checks</td><td><code>sql/setup/publication.sql</code></td><td><code>reporting_month</code> is first day of month, <code>status</code> is one of five values, <code>report</code> required unless status is <code>pending</code></td></tr>
+          <tr><td><code>observation_sequence</code></td><td><code>sql/setup/publication.sql</code></td><td><code>GENERATED ALWAYS AS IDENTITY UNIQUE</code>, assigned by database at registration, callers cannot supply it</td></tr>
+          <tr><td><code>delivery_request</code> key</td><td><code>sql/setup/publication.sql</code></td><td>primary key <code>(airflow_instance_id, request_key, reporting_month)</code> allows one binding per request, <code>request_key</code> 1 to 1024 bytes, foreign key to <code>delivery</code></td></tr>
+          <tr><td><code>publication</code> key</td><td><code>sql/setup/publication.sql</code></td><td>primary key <code>reporting_month</code> allows one pointer per month, foreign key to <code>delivery</code></td></tr>
+          <tr><td><code>accepted_order</code>, <code>accepted_lineitem</code></td><td><code>sql/setup/publication.sql</code></td><td>views join staged rows to <code>publication</code>, only rows of pointed delivery are visible</td></tr>
         </tbody>
       </table>
     </div>
@@ -1037,10 +1037,10 @@ order total must equal sum of its line amounts</pre>
       <table class="guards">
         <thead><tr><th>Guard</th><th>Defined in</th><th>Enforces</th></tr></thead>
         <tbody>
-          <tr><td><code>register_delivery</code></td><td><code>sql/delivery_functions.sql</code></td><td>raises <em>Staged order falls outside delivery month</em> when any staged order of delivery lies outside month, then inserts delivery</td></tr>
-          <tr><td><code>bind_request</code></td><td><code>sql/delivery_functions.sql</code></td><td>raises <em>Request month does not match registered delivery</em> when delivery is missing or belongs to another month, second binding of same request fails on primary key</td></tr>
-          <tr><td><code>record_decision</code></td><td><code>sql/decision_function.sql</code></td><td>updates status, report and evidence only when current status is <code>pending</code>, new status is <code>pending</code>, <code>validated</code> or <code>held</code>, and report is not null, otherwise it updates no row and task fails</td></tr>
-          <tr><td><code>publish_delivery</code></td><td><code>sql/delivery_functions.sql</code></td><td>locks delivery row <code>FOR UPDATE</code>, raises unless status is <code>validated</code> and <code>report -&gt;&gt; 'result'</code> is <code>passed</code>, moves pointer only when <code>observation_sequence</code> is greater than published one, then sets <code>published</code> or <code>stale</code> in same transaction</td></tr>
+          <tr><td><code>register_delivery</code></td><td><code>sql/setup/delivery_functions.sql</code></td><td>raises <em>Staged order falls outside delivery month</em> when any staged order of delivery lies outside month, then inserts delivery</td></tr>
+          <tr><td><code>bind_request</code></td><td><code>sql/setup/delivery_functions.sql</code></td><td>raises <em>Request month does not match registered delivery</em> when delivery is missing or belongs to another month, second binding of same request fails on primary key</td></tr>
+          <tr><td><code>record_decision</code></td><td><code>sql/setup/decision_function.sql</code></td><td>updates status, report and evidence only when current status is <code>pending</code>, new status is <code>pending</code>, <code>validated</code> or <code>held</code>, and report is not null, otherwise it updates no row and task fails</td></tr>
+          <tr><td><code>publish_delivery</code></td><td><code>sql/setup/delivery_functions.sql</code></td><td>locks delivery row <code>FOR UPDATE</code>, raises unless status is <code>validated</code> and <code>report -&gt;&gt; 'result'</code> is <code>passed</code>, moves pointer only when <code>observation_sequence</code> is greater than published one, then sets <code>published</code> or <code>stale</code> in same transaction</td></tr>
           <tr><td>pinned search path</td><td>all four functions above</td><td><code>SECURITY DEFINER</code> with <code>SET search_path = pg_catalog, pg_temp</code>. Objects in caller's search path cannot be substituted while function runs with owner privileges</td></tr>
         </tbody>
       </table>

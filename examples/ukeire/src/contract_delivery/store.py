@@ -82,16 +82,16 @@ def initialize(connection: Connection[Any]) -> None:
     with connection.transaction():
         execute(
             connection,
-            "sql/owner_role.sql",
+            "sql/setup/owner_role.sql",
             target_owner=os.environ["TARGET_DB_OWNER_ROLE"],
         )
-        execute(connection, "sql/staging.sql")
-        execute(connection, "sql/publication.sql")
-        execute(connection, "sql/delivery_functions.sql")
-        execute(connection, "sql/decision_function.sql")
+        execute(connection, "sql/setup/staging.sql")
+        execute(connection, "sql/setup/publication.sql")
+        execute(connection, "sql/setup/delivery_functions.sql")
+        execute(connection, "sql/setup/decision_function.sql")
         execute(
             connection,
-            "sql/target_access.sql",
+            "sql/setup/target_access.sql",
             target_database=os.environ["TARGET_DB_NAME"],
             target_publisher=os.environ["TARGET_PUBLISHER_USER"],
             target_reader=os.environ["TARGET_READER_USER"],
@@ -104,7 +104,7 @@ def provision() -> None:
     with connect_store_admin() as connection:
         execute(
             connection,
-            "sql/target_roles.sql",
+            "sql/setup/target_roles.sql",
             {
                 "target_publisher_password": os.environ["TARGET_PUBLISHER_PASSWORD"],
                 "target_reader_password": os.environ["TARGET_READER_PASSWORD"],
@@ -117,7 +117,7 @@ def provision() -> None:
         )
         execute(
             connection,
-            "sql/target_ownership.sql",
+            "sql/setup/target_ownership.sql",
             target_database=os.environ["TARGET_DB_NAME"],
             target_owner=os.environ["TARGET_DB_OWNER_ROLE"],
         )
@@ -126,13 +126,13 @@ def provision() -> None:
     with connect_source_admin() as connection:
         execute(
             connection,
-            "sql/source_role.sql",
+            "sql/setup/source_role.sql",
             {"source_password": os.environ["SOURCE_DB_PASSWORD"]},
             source_user=os.environ["SOURCE_DB_USER"],
         )
         execute(
             connection,
-            "sql/source_access.sql",
+            "sql/setup/source_access.sql",
             source_database=os.environ["SOURCE_DB_NAME"],
             source_schema=os.environ["SOURCE_DB_SCHEMA"],
             source_user=os.environ["SOURCE_DB_USER"],
@@ -150,7 +150,7 @@ def source_digest(
     with source_connection.cursor("ukeire_digest") as cursor:
         cursor.execute(
             statement(
-                "sql/source_digest.sql",
+                "sql/orders/source_digest.sql",
                 period,
                 source_schema=source_schema,
             ),
@@ -173,8 +173,8 @@ def stage(
 ) -> None:
     period = {"month_start": month_start, "next_month_start": next_month_start}
     for select_file, insert_file in (
-        ("sql/select_orders.sql", "sql/insert_order.sql"),
-        ("sql/select_lineitems.sql", "sql/insert_lineitem.sql"),
+        ("sql/orders/select_orders.sql", "sql/orders/insert_order.sql"),
+        ("sql/orders/select_lineitems.sql", "sql/orders/insert_lineitem.sql"),
     ):
         with (
             source_connection.cursor("ukeire_stage") as reader,

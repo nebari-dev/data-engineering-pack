@@ -22,7 +22,7 @@ Prepare and publish share one Secret. The publish pod receives the source reader
 | reader | yes | read gate tables, temporary tables for Data Contract CLI |
 | source reader | yes | read tpch_current.orders and tpch_current.lineitem |
 
-Grants live in [sql/target_access.sql](../sql/target_access.sql) and [sql/source_access.sql](../sql/source_access.sql).
+Grants live in [sql/setup/target_access.sql](../sql/setup/target_access.sql) and [sql/setup/source_access.sql](../sql/setup/source_access.sql).
 
 ## Names in code
 
@@ -30,7 +30,7 @@ Each role name is a setting in the environment file passed with ENV_FILE. The va
 
 1. TARGET_VALIDATOR_USER holds the name.
 2. `make store-up` writes it into Secret ukeire-validator under key TARGET_DB_USER.
-3. `make store-init` reads it back and creates the role through placeholder {target_validator} in sql/target_roles.sql and sql/target_access.sql.
+3. `make store-init` reads it back and creates the role through placeholder {target_validator} in sql/setup/target_roles.sql and sql/setup/target_access.sql.
 4. validate_delivery receives that Secret and connects as TARGET_DB_USER.
 
 TARGET_DB_USER always means the login of the pod that reads it: publisher in ukeire-runtime, validator in ukeire-validator.
@@ -60,11 +60,11 @@ Beyond grants and functions listed above, these guards apply. Store administrato
 
 | Guard | Defined in | Enforces |
 |---|---|---|
-| absent UPDATE, DELETE, TRUNCATE grants | sql/target_access.sql | runtime logins have no direct UPDATE, DELETE or TRUNCATE privileges on gate tables, TRUNCATE is blocked by privileges only, row triggers do not fire on it |
-| staged keys and value checks | sql/staging.sql | one row per delivery and order or line, line items need their order in same delivery, prices non negative, discount and tax between 0 and 1 |
-| observation_sequence | sql/publication.sql | identity assigned by database at registration, callers cannot supply it |
-| delivery_request and publication keys | sql/publication.sql | one binding per request, one pointer per month |
-| pinned search path | sql/delivery_functions.sql, sql/decision_function.sql | owner functions run with `search_path = pg_catalog, pg_temp`, caller objects cannot be substituted |
+| absent UPDATE, DELETE, TRUNCATE grants | sql/setup/target_access.sql | runtime logins have no direct UPDATE, DELETE or TRUNCATE privileges on gate tables, TRUNCATE is blocked by privileges only, row triggers do not fire on it |
+| staged keys and value checks | sql/setup/staging.sql | one row per delivery and order or line, line items need their order in same delivery, prices non negative, discount and tax between 0 and 1 |
+| observation_sequence | sql/setup/publication.sql | identity assigned by database at registration, callers cannot supply it |
+| delivery_request and publication keys | sql/setup/publication.sql | one binding per request, one pointer per month |
+| pinned search path | sql/setup/delivery_functions.sql, sql/setup/decision_function.sql | owner functions run with `search_path = pg_catalog, pg_temp`, caller objects cannot be substituted |
 | session time limits | ukeire-settings ConfigMap | PGOPTIONS sets statement_timeout and lock_timeout from DB_STATEMENT_TIMEOUT_MS and DB_LOCK_TIMEOUT_MS |
 
 ## Consumer access

@@ -137,7 +137,7 @@ def evidence_statement(query: str, delivery_id: UUID) -> sql.Composed:
         .replace(DELIVERY_BIND_MARKER, "%(delivery_id)s")
         for cte in copied
     ]
-    return sql.SQL((ROOT / "sql/reconciliation_evidence.sql").read_text()).format(
+    return sql.SQL((ROOT / "sql/orders/reconciliation_evidence.sql").read_text()).format(
         evaluated=sql.SQL(rendered[0]),
         violations=sql.SQL(rendered[1]),
         example_limit=sql.Placeholder("example_limit"),
