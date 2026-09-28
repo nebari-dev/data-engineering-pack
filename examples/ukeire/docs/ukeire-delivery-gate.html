@@ -905,7 +905,7 @@ order total must equal sum of its line amounts</pre>
         <thead><tr><th>Task</th><th>Secret</th><th>Credentials present</th><th>Permitted action</th><th>Cannot do alone</th></tr></thead>
         <tbody>
           <tr><td><code>prepare_delivery</code></td><td><code>ukeire-runtime</code></td><td>source reader<br>publisher</td><td>read source rows, stage rows, register and bind delivery</td><td>record decision</td></tr>
-          <tr><td><code>validate_delivery</code></td><td><code>ukeire-validator</code></td><td>reader<br>validator</td><td>run contract checks as reader, record decision</td><td>stage rows or publish</td></tr>
+          <tr><td><code>validate_delivery</code></td><td><code>ukeire-validator</code></td><td>reader<br>validator</td><td>run checks and diagnostics as reader, record decision as validator</td><td>stage rows or publish</td></tr>
           <tr><td><code>publish_delivery</code></td><td><code>ukeire-runtime</code></td><td>source reader<br>publisher</td><td>move pointer through guarded function</td><td>record passing decision</td></tr>
         </tbody>
       </table>

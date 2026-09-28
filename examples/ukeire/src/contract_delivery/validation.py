@@ -12,6 +12,7 @@ from datacontract.data_contract import DataContract
 from datacontract.model.run import Run
 from open_data_contract_standard.model import OpenDataContractStandard
 from psycopg import Connection
+from psycopg.rows import dict_row
 
 from contract_delivery.models import DeliveryRow, DeliveryStatus
 from contract_delivery.sql_evidence import (
@@ -21,7 +22,7 @@ from contract_delivery.sql_evidence import (
     has_delivery_binding,
     reconciliation_ctes,
 )
-from contract_delivery.store import ROOT, execute
+from contract_delivery.store import ROOT, connect_target, execute
 
 CONTRACT_PATH = ROOT / "contracts/orders.yaml"
 REQUIRED_RULES = {"nonempty", RULE_ID}
@@ -162,7 +163,6 @@ def decision(report: Run, contract: OpenDataContractStandard) -> DeliveryStatus:
 
 
 def failure_evidence(
-    connection: Connection[Any],
     delivery: DeliveryRow,
     report: Run,
     contract: OpenDataContractStandard,
@@ -192,10 +192,17 @@ def failure_evidence(
         if rule_query is None:
             raise ValueError(f"{RULE_ID} has no SQL query")
         query = evidence_statement(rule_query, delivery["delivery_id"])
-        rows = connection.execute(
-            query,
-            {"delivery_id": delivery["delivery_id"], "example_limit": EXAMPLE_LIMIT},
-        ).fetchall()
+        with connect_target(
+            user=os.environ["DATACONTRACT_POSTGRES_USERNAME"],
+            password=os.environ["DATACONTRACT_POSTGRES_PASSWORD"],
+            row_factory=dict_row,
+        ) as reader:
+            reader.read_only = True
+            rows = reader.execute(
+                query,
+                {"delivery_id": delivery["delivery_id"], "example_limit": EXAMPLE_LIMIT},
+            ).fetchall()
+            query_text = query.as_string(reader)
         checked = rows[0]["checked_orders"]
         failed = rows[0]["failed_orders"]
         examples = [
@@ -222,7 +229,7 @@ def failure_evidence(
             "evidence_query_digest": sha256(
                 json.dumps(
                     {
-                        "query": query.as_string(connection),
+                        "query": query_text,
                         "sqlglot": version("sqlglot"),
                         "example_limit": EXAMPLE_LIMIT,
                     },

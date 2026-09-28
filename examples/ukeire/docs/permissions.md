@@ -7,7 +7,7 @@ Four login roles take part. The critical separation is between validator role, w
 | Task | Secret | Credentials present | Permitted action | Cannot do alone |
 |---|---|---|---|---|
 | prepare_delivery | ukeire-runtime | source reader, publisher | read source rows, stage rows, register and bind delivery | record decision |
-| validate_delivery | ukeire-validator | reader, validator | run contract checks as reader, record decision | stage rows or publish |
+| validate_delivery | ukeire-validator | reader, validator | run checks and diagnostics as reader, record decision as validator | stage rows or publish |
 | publish_delivery | ukeire-runtime | source reader, publisher | move pointer through guarded function | record passing decision |
 
 Prepare and publish share one Secret. The publish pod receives the source reader credential without using it. Splitting that Secret would give each task only the credentials it uses.

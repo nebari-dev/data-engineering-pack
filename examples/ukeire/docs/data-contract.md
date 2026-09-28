@@ -23,7 +23,7 @@ Orders without line items fail order-charge-match. [Contract SQL](../contracts/o
 
 ## Held diagnostics
 
-For held order-charge-match failures, [sql_evidence.py](../src/contract_delivery/sql_evidence.py) reuses the contract's evaluated and violations CTEs with [reconciliation_evidence.sql](../sql/orders/reconciliation_evidence.sql). One diagnostic statement returns checked and failed counts plus at most 10 ordered examples. Other failed rules retain their ids without reconciliation counts. Evidence query digest covers generated SQL, sqlglot version and example limit. Evidence failure does not change held decision.
+For held order-charge-match failures, [sql_evidence.py](../src/contract_delivery/sql_evidence.py) reuses the contract's evaluated and violations CTEs with [reconciliation_evidence.sql](../sql/orders/reconciliation_evidence.sql). One diagnostic statement runs as reader in a read only transaction and returns checked and failed counts plus at most 10 ordered examples. Other failed rules retain their ids without reconciliation counts. Evidence query digest covers generated SQL, sqlglot version and example limit. Evidence failure does not change held decision.
 
 ## Rule requirements
 

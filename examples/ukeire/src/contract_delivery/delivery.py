@@ -142,9 +142,7 @@ def validate_delivery(request: DeliveryRequest, contract_path: Path = CONTRACT_P
         bind_contract(contract, existing["delivery_id"])
         report = validate(contract)
         status = decision(report, contract)
-        evidence = (
-            failure_evidence(target, existing, report, contract) if status == "held" else None
-        )
+        evidence = failure_evidence(existing, report, contract) if status == "held" else None
         with target.transaction():
             return _delivery_row(
                 execute(

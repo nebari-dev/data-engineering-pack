@@ -10,7 +10,6 @@ from uuid import UUID, uuid4
 import psycopg
 import pytest
 from psycopg import sql
-from psycopg.rows import dict_row
 
 from contract_delivery import delivery, validation
 from contract_delivery.delivery import prepare_delivery, publish_delivery, validate_delivery
@@ -380,17 +379,11 @@ def test_reconciliation_evidence_is_scoped_and_not_used_for_other_rules(
     failed_other = SimpleNamespace(
         checks=[SimpleNamespace(qualityId="future-rule", result="failed")]
     )
-    with connect_target(
-        autocommit=True,
-        row_factory=dict_row,
-        user=os.environ["TARGET_VALIDATOR_USER"],
-        password=os.environ["TARGET_VALIDATOR_PASSWORD"],
-    ) as target:
-        clean = failure_evidence(target, first, failed_reconciliation, contract)
-        unrelated = failure_evidence(target, second, failed_other, contract)
-        _, empty_contract = load_contract()
-        bind_contract(empty_contract, empty["delivery_id"])
-        no_orders = failure_evidence(target, empty, failed_reconciliation, empty_contract)
+    clean = failure_evidence(first, failed_reconciliation, contract)
+    unrelated = failure_evidence(second, failed_other, contract)
+    _, empty_contract = load_contract()
+    bind_contract(empty_contract, empty["delivery_id"])
+    no_orders = failure_evidence(empty, failed_reconciliation, empty_contract)
     assert clean["checked_orders"] == 176
     assert clean["failed_orders"] == 0
     assert clean["failure_rate"] == 0
@@ -426,23 +419,24 @@ def test_changed_contract_predicate_changes_check_and_evidence(
     report = SimpleNamespace(
         checks=[SimpleNamespace(qualityId="order-charge-match", result="failed")]
     )
-    with connect_target(
-        autocommit=True,
-        row_factory=dict_row,
-        user=os.environ["TARGET_VALIDATOR_USER"],
-        password=os.environ["TARGET_VALIDATOR_PASSWORD"],
-    ) as target:
-        evidence = failure_evidence(target, prepared, report, contract)
+    evidence = failure_evidence(prepared, report, contract)
     assert evidence["checked_orders"] == 176
     assert evidence["failed_orders"] == 0
 
 
+@pytest.mark.parametrize("failure", ["DivisionByZero", "InsufficientPrivilege"])
 def test_evidence_sql_failure_preserves_held_rule_ids(
-    runtime_database, source_state, monkeypatch, caplog
+    runtime_database, source_state, monkeypatch, caplog, failure
 ):
     execute(source_state, "deploy/sql/apply_total_change.sql")
 
     def broken_evidence(*_):
+        if failure == "InsufficientPrivilege":
+            return sql.SQL(
+                "SELECT * FROM {}.record_decision("
+                "%(delivery_id)s, 'validated', jsonb_build_object('result', 'passed'), NULL) "
+                "WHERE %(example_limit)s > 0"
+            ).format(sql.Identifier(os.environ["TARGET_DB_SCHEMA"]))
         return sql.SQL(
             "SELECT 1 / 0 WHERE %(delivery_id)s::uuid IS NOT NULL AND %(example_limit)s > 0"
         )
@@ -453,7 +447,7 @@ def test_evidence_sql_failure_preserves_held_rule_ids(
     assert held["evidence"]["failed_rules"] == [{"rule": "order-charge-match"}]
     assert held["evidence"]["checked_orders"] is None
     assert held["evidence"]["evidence_available"] is False
-    assert "rule order-charge-match (DivisionByZero)" in caplog.text
+    assert f"rule order-charge-match ({failure})" in caplog.text
     assert state(runtime_database)[0] is None
 
 
