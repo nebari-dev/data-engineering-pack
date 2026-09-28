@@ -47,7 +47,7 @@ The contract declares exactly one server. Its connection values come from TARGET
 
 | Digest | Built from | Decides |
 |---|---|---|
-| Input digest | SHA 256 over sorted per row hashes of month's contracted source columns | whether source data changed since month's latest delivery |
+| Input digest | SHA 256 over sorted per row hashes of selected source order and line item values | whether source data changed since month's latest delivery |
 | Contract fingerprint | parsed contract configuration without contract and rule names and contract, model and rule descriptions | part of execution digest |
 | Execution digest | contract fingerprint, Data Contract CLI version, gate schema functions, staged column types | whether covered validation inputs changed |
 

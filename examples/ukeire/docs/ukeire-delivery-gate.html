@@ -801,7 +801,7 @@ order total must equal sum of its line amounts</pre>
     </div>
     <figure>
       <div class="scroll">
-        <svg viewBox="0 0 940 320" role="img" aria-label="Source rows produce input digest. Contract without wording produces contract fingerprint. Fingerprint, Data Contract CLI version, gate functions and staged column types produce execution digest. Prepare compares digests with latest delivery. Bound requests must match current execution digest.">
+        <svg viewBox="0 0 940 320" role="img" aria-label="Source rows produce input digest. Contract excluding display names and descriptions produces contract fingerprint. Fingerprint, Data Contract CLI version, gate functions and staged column types produce execution digest. Prepare compares digests with latest delivery. Bound requests must match current execution digest.">
           <defs>
             <marker id="fp-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="mk"/></marker>
           </defs>
@@ -821,13 +821,13 @@ order total must equal sum of its line amounts</pre>
 
           <rect x="330" y="36" width="180" height="46" rx="6" class="box"/>
           <text x="344" y="56" class="tb">input digest</text>
-          <text x="344" y="73" class="mono tm">sha256-rows-v1</text>
+          <text x="344" y="73" class="tm">source rows in fixed order</text>
           <rect x="330" y="130" width="180" height="46" rx="6" class="box"/>
           <text x="344" y="150" class="tb">contract fingerprint</text>
-          <text x="344" y="167" class="tm">sha256 of what remains</text>
+          <text x="344" y="167" class="tm">display text omitted</text>
           <rect x="330" y="232" width="180" height="52" rx="6" class="box"/>
           <text x="344" y="254" class="tb">execution digest</text>
-          <text x="344" y="272" class="tm">fingerprint + covered runtime</text>
+          <text x="344" y="272" class="tm">contract + covered runtime</text>
 
           <line x1="272" y1="59" x2="328" y2="59" class="arr" marker-end="url(#fp-arrow)"/>
           <line x1="272" y1="153" x2="328" y2="153" class="arr" marker-end="url(#fp-arrow)"/>
