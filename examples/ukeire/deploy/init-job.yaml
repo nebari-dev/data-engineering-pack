@@ -19,7 +19,7 @@ spec:
               if [ "$SOURCE_DB_HOST:$SOURCE_DB_PORT" != "$expected_store" ] ||
                  [ "$TARGET_DB_HOST:$TARGET_DB_PORT" != "$expected_store" ] ||
                  [ "$PGHOST:$PGPORT" != "$expected_store" ]; then
-                echo 'Bundled TPC H setup requires source and target in Ukeire store' >&2
+                echo 'Bundled source setup requires source and target in Ukeire store' >&2
                 exit 1
               fi
               if [ "$SOURCE_DB_NAME" = "$TARGET_DB_NAME" ]; then
@@ -36,11 +36,9 @@ spec:
                   PGUSER="$SOURCE_ADMIN_USER" PGPASSWORD="$SOURCE_ADMIN_PASSWORD" "$@"
               }
               source_cmd createdb "$SOURCE_DB_NAME"
-              source_cmd pg_restore --exit-on-error --no-owner --no-acl -d "$SOURCE_DB_NAME" /source/source.dump
+              source_cmd psql -X --single-transaction -v ON_ERROR_STOP=1 -d "$SOURCE_DB_NAME" -f /source/generate_tpch_source.sql
               source_cmd psql -X --single-transaction -v ON_ERROR_STOP=1 -d "$SOURCE_DB_NAME" -f /source/prepare_tpch_source.sql
           envFrom:
-            - configMapRef:
-                name: ukeire-settings
             - secretRef:
                 name: ukeire-store-admin
             - secretRef:

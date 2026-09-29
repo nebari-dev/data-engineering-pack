@@ -26,12 +26,7 @@ Grants live in [sql/setup/target_access.sql](../sql/setup/target_access.sql) and
 
 ## Names in code
 
-Each role name is a setting in the environment file passed with ENV_FILE. The validator shows how one name travels:
-
-1. TARGET_VALIDATOR_USER holds the name.
-2. `make store-up` writes it into Secret ukeire-validator under key TARGET_DB_USER.
-3. `make store-init` reads it back and creates the role through placeholder {target_validator} in sql/setup/target_roles.sql and sql/setup/target_access.sql.
-4. validate_delivery receives that Secret and connects as TARGET_DB_USER.
+Each role name is a setting in the environment file passed with ENV_FILE.
 
 TARGET_DB_USER always means the login of the pod that reads it: publisher in ukeire-runtime, validator in ukeire-validator.
 
@@ -47,23 +42,25 @@ TARGET_DB_USER always means the login of the pod that reads it: publisher in uke
 
 ## Boundaries
 
-- PUBLIC cannot connect to the source or target database.
-- A trigger rejects changes to staged rows of a registered delivery. A deferred foreign key rejects staged rows whose delivery is not registered by commit.
-- record_decision() accepts only pending, validated or held, only from pending and only with a report. publish_delivery() accepts only a validated delivery with a passed report.
 - The database trusts validator credential to submit a truthful report. record_decision() stores the report without rerunning Data Contract CLI.
 - Target store administrator (STORE_ADMIN_USER) can override the target gate. Source administrator (SOURCE_ADMIN_USER) controls source access. In bundled store both databases share one Postgres instance, and `make store-up` requires one administrator login for both.
 - Reader role runs validation SQL and can inspect gate data. Consumers need their own role.
 
 ## Database guards
 
-Beyond grants and functions listed above, these guards apply. Store administrator can bypass all of them.
+These guards apply beyond role grants. Store administrator can bypass all of them.
 
 | Guard | Defined in | Enforces |
 |---|---|---|
+| database connection | sql/setup/target_access.sql, sql/setup/source_access.sql | PUBLIC cannot connect to source or target database |
 | absent UPDATE, DELETE, TRUNCATE grants | sql/setup/target_access.sql | runtime logins have no direct UPDATE, DELETE or TRUNCATE privileges on gate tables, TRUNCATE is blocked by privileges only, row triggers do not fire on it |
+| sealed staged rows | sql/setup/publication.sql | trigger rejects changes to staged rows of registered delivery |
+| deferred foreign key | sql/setup/publication.sql | staged orders need registered delivery by commit |
 | staged keys and value checks | sql/setup/staging.sql | one row per delivery and order or line, line items need their order in same delivery, prices non negative, discount and tax between 0 and 1 |
+| registration month | sql/setup/delivery_functions.sql | register_delivery() rejects staged orders outside reporting month |
 | observation_sequence | sql/setup/publication.sql | identity assigned by database at registration, callers cannot supply it |
 | delivery_request and publication keys | sql/setup/publication.sql | one binding per request, one pointer per month |
+| decision and publication functions | sql/setup/decision_function.sql, sql/setup/delivery_functions.sql | record_decision() accepts only pending, validated or held, only from pending and only with report. publish_delivery() accepts only validated delivery with passed report |
 | pinned search path | sql/setup/delivery_functions.sql, sql/setup/decision_function.sql | owner functions run with `search_path = pg_catalog, pg_temp`, caller objects cannot be substituted |
 | session time limits | ukeire-settings ConfigMap | PGOPTIONS sets statement_timeout and lock_timeout from DB_STATEMENT_TIMEOUT_MS and DB_LOCK_TIMEOUT_MS |
 

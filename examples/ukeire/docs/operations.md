@@ -17,7 +17,7 @@ Readers keep previously published delivery.
    SELECT jsonb_pretty(evidence) FROM delivery WHERE delivery_id = '<delivery id>';
    ```
 
-   Evidence lists failed rules, checked and failed order counts and example orders with declared and calculated totals, discrepancy and missing lines flag. If evidence_available is false, inspect delivery.report for rule results.
+   Evidence fields are described in [Held diagnostics](data-contract.md#held-diagnostics). If evidence_available is false, inspect delivery.report for rule results.
 3. If the contract changed after validation, read rule definitions recorded by Data Contract CLI at validation time:
 
    ```sql
@@ -29,7 +29,7 @@ Readers keep previously published delivery.
 4. Fix data upstream. The gate never edits a delivery.
 5. Start a new DAG run. Changed source data stages a new delivery.
 
-Clearing tasks of the failed run returns the same held delivery. A new run over unchanged source data also returns it. The held delivery is still the latest one for that month.
+Clearing tasks of the failed run, or a new run over unchanged source data, returns the same held delivery.
 
 ## Pending delivery
 
@@ -57,8 +57,7 @@ Rotation replaces Airflow Variable ukeire_airflow_instance_id with a new UUID an
 
 `make store-init` runs once per store. `make store-up` refuses Secrets that differ from current settings. Changed passwords, role names, database names or initialization SQL need a disposable store reset.
 
-If initialization SQL under sql/ changed, run `make ENV_FILE=local.env image image-load` before resetting. Target initialization reads these files from the application image.
-
+Changes to deploy/sql/generate_tpch_source.sql or deploy/sql/prepare_tpch_source.sql also require reset. Completed initialization Job does not rerun them. If target initialization SQL under sql/setup/ changed, run `make ENV_FILE=local.env image image-load` before resetting. Target initialization reads those files from the application image.
 
 ```bash
 make ENV_FILE=local.env store-delete CONFIRM_STORE_DELETE=kind-ukeire:ukeire

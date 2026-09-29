@@ -180,7 +180,7 @@ def test_initialization_rejects_external_or_shared_database_before_creation(tmp_
         if container["name"] == "source"
     )
     calls = tmp_path / "calls"
-    for name in ("createdb", "pg_restore", "psql"):
+    for name in ("createdb", "psql"):
         executable = tmp_path / name
         executable.write_text('#!/bin/sh\nprintf "%s\\n" "$0" >> "$COMMAND_CALLS"\n')
         executable.chmod(0o755)

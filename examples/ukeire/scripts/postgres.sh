@@ -10,9 +10,9 @@ case "$mode" in
     *) printf 'Unknown mode: %s\n' "$mode" >&2; exit 1 ;;
 esac
 
-dump_file=data/tpch-slice.dump
+generate_sql=deploy/sql/generate_tpch_source.sql
 prepare_sql=deploy/sql/prepare_tpch_source.sql
-for input in "$dump_file" "$prepare_sql"; do
+for input in "$generate_sql" "$prepare_sql"; do
     test -f "$input" && test -r "$input" || {
         printf 'Cannot read input: %s\n' "$input" >&2
         exit 1
@@ -68,7 +68,7 @@ if [ "$mode" = integration ]; then
 fi
 start_container() {
     local name="$1" admin_user="$2" admin_password="$3" ready=0
-    docker run --rm -d --name "$name" "${port_args[@]}" \
+    docker run --rm -d --name "$name" ${port_args[@]+"${port_args[@]}"} \
         -e "POSTGRES_USER=$admin_user" \
         -e "POSTGRES_DB=postgres" \
         -e "POSTGRES_PASSWORD=$admin_password" "$POSTGRES_IMAGE" >/dev/null
@@ -93,8 +93,8 @@ if [ "$separate" = true ]; then
 fi
 docker exec "$target_container" createdb -U "$STORE_ADMIN_USER" "$TARGET_DB_NAME"
 docker exec "$source_container" createdb -U "$SOURCE_ADMIN_USER" "$SOURCE_DB_NAME"
-docker exec -i "$source_container" pg_restore --exit-on-error --no-owner --no-acl \
-    -U "$SOURCE_ADMIN_USER" -d "$SOURCE_DB_NAME" < "$dump_file"
+docker exec -i "$source_container" psql -X --single-transaction -v ON_ERROR_STOP=1 \
+    -U "$SOURCE_ADMIN_USER" -d "$SOURCE_DB_NAME" -f - < "$generate_sql"
 docker exec -i "$source_container" psql -X --single-transaction -v ON_ERROR_STOP=1 \
     -U "$SOURCE_ADMIN_USER" -d "$SOURCE_DB_NAME" -f - < "$prepare_sql"
 

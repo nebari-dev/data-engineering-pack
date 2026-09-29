@@ -30,8 +30,8 @@ Row hashing must cover every column the delivery copies. A column outside the ha
 
 ## Replacing Data Contract CLI
 
-Replace validate() and the report checks in decision() in [src/contract_delivery/validation.py](../src/contract_delivery/validation.py). decision() must still map a complete report to validated or held and anything else to pending. Reconciliation diagnostics also depend on supported SQL shape in sql_evidence.py. Execution digest records Data Contract CLI version, staged column types and gate functions.
+Replacing Data Contract CLI affects load_contract(), validate(), decision(), failure_evidence() and execution_digest() in [src/contract_delivery/validation.py](../src/contract_delivery/validation.py). The replacement must supply a parsed contract and complete rule results, preserve pending for incomplete reports, and contribute its version to execution digest. Reconciliation diagnostics also depend on supported SQL shape in sql_evidence.py.
 
 ## Production differences
 
-The demo keeps source and target in one Postgres instance with one superuser, bakes the contract into the image and changes source data with demo commands. Store targets in scripts/cluster.sh accept only bundled ukeire-store. A production deployment provisions its own databases, points SOURCE_DB_\* at the real source, uses separate administrators, adds a consumer role for accepted views and defines database retention and teardown independently from the pack release.
+The demo keeps source and target in one Postgres instance with one superuser, bakes the contract into the image and changes source data with demo commands. Store targets in scripts/cluster.sh accept only the bundled store. Connecting another source requires adapting PostgreSQL source queries, row hashing, grants and deployment. Changing SOURCE_DB_\* settings alone is insufficient. A production deployment provides its own database administration, consumer access, retention and teardown independently from the pack release.

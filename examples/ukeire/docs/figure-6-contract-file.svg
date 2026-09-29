@@ -128,80 +128,80 @@ text { font-family: "Source Sans 3", "Segoe UI", Arial, sans-serif; font-size: 1
 <text x="52" y="371" text-anchor="end" class="tm mono">35</text>
 <text x="64" y="371" class="mono" xml:space="preserve">        description: |</text>
 <circle cx="586" cy="367" r="9" class="box-dash"/><text x="586" y="371" text-anchor="middle" class="tm" style="font-size:11px">7</text>
-<text x="52" y="393" text-anchor="end" class="tm mono">39</text>
+<text x="52" y="393" text-anchor="end" class="tm mono">40</text>
 <text x="64" y="393" class="mono" xml:space="preserve">        query: |</text>
-<text x="52" y="408" text-anchor="end" class="tm mono">40</text>
+<text x="52" y="408" text-anchor="end" class="tm mono">41</text>
 <text x="64" y="408" class="mono" xml:space="preserve">          WITH evaluated AS (</text>
 <circle cx="586" cy="404" r="9" class="box"/><text x="586" y="408" text-anchor="middle" class="tb" style="font-size:11px">5</text>
-<text x="52" y="423" text-anchor="end" class="tm mono">41</text>
+<text x="52" y="423" text-anchor="end" class="tm mono">42</text>
 <text x="64" y="423" class="mono" xml:space="preserve">              SELECT</text>
-<text x="52" y="438" text-anchor="end" class="tm mono">42</text>
+<text x="52" y="438" text-anchor="end" class="tm mono">43</text>
 <text x="64" y="438" class="mono" xml:space="preserve">                  o.order_key,</text>
-<text x="52" y="453" text-anchor="end" class="tm mono">43</text>
+<text x="52" y="453" text-anchor="end" class="tm mono">44</text>
 <text x="64" y="453" class="mono" xml:space="preserve">                  o.declared_total,</text>
-<text x="52" y="468" text-anchor="end" class="tm mono">44</text>
+<text x="52" y="468" text-anchor="end" class="tm mono">45</text>
 <text x="64" y="468" class="mono" xml:space="preserve">                  SUM(</text>
-<text x="52" y="483" text-anchor="end" class="tm mono">45</text>
+<text x="52" y="483" text-anchor="end" class="tm mono">46</text>
 <text x="64" y="483" class="mono" xml:space="preserve">                      trunc(</text>
-<text x="52" y="498" text-anchor="end" class="tm mono">46</text>
+<text x="52" y="498" text-anchor="end" class="tm mono">47</text>
 <text x="64" y="498" class="mono" xml:space="preserve">                          trunc(l.extended_price * (1 - l.discount), 2)</text>
 <circle cx="586" cy="494" r="9" class="box"/><text x="586" y="498" text-anchor="middle" class="tb" style="font-size:11px">4</text>
-<text x="52" y="513" text-anchor="end" class="tm mono">47</text>
+<text x="52" y="513" text-anchor="end" class="tm mono">48</text>
 <text x="64" y="513" class="mono" xml:space="preserve">                          * (1 + l.tax),</text>
-<text x="52" y="528" text-anchor="end" class="tm mono">48</text>
+<text x="52" y="528" text-anchor="end" class="tm mono">49</text>
 <text x="64" y="528" class="mono" xml:space="preserve">                          2</text>
-<text x="52" y="543" text-anchor="end" class="tm mono">49</text>
+<text x="52" y="543" text-anchor="end" class="tm mono">50</text>
 <text x="64" y="543" class="mono" xml:space="preserve">                      )</text>
-<text x="52" y="558" text-anchor="end" class="tm mono">50</text>
+<text x="52" y="558" text-anchor="end" class="tm mono">51</text>
 <text x="64" y="558" class="mono" xml:space="preserve">                  ) AS calculated_total,</text>
-<text x="52" y="573" text-anchor="end" class="tm mono">51</text>
+<text x="52" y="573" text-anchor="end" class="tm mono">52</text>
 <text x="64" y="573" class="mono" xml:space="preserve">                  COUNT(l.line_number) = 0 AS missing_lines</text>
 <circle cx="586" cy="569" r="9" class="box"/><text x="586" y="573" text-anchor="middle" class="tb" style="font-size:11px">4</text>
-<text x="52" y="588" text-anchor="end" class="tm mono">52</text>
+<text x="52" y="588" text-anchor="end" class="tm mono">53</text>
 <text x="64" y="588" class="mono" xml:space="preserve">              FROM &quot;${schema}&quot;.staged_order AS o</text>
-<text x="52" y="603" text-anchor="end" class="tm mono">53</text>
+<text x="52" y="603" text-anchor="end" class="tm mono">54</text>
 <text x="64" y="603" class="mono" xml:space="preserve">              LEFT JOIN &quot;${schema}&quot;.staged_lineitem AS l</text>
-<text x="52" y="618" text-anchor="end" class="tm mono">54</text>
+<text x="52" y="618" text-anchor="end" class="tm mono">55</text>
 <text x="64" y="618" class="mono" xml:space="preserve">                ON l.delivery_id = o.delivery_id</text>
-<text x="52" y="633" text-anchor="end" class="tm mono">55</text>
+<text x="52" y="633" text-anchor="end" class="tm mono">56</text>
 <text x="64" y="633" class="mono" xml:space="preserve">               AND l.order_key = o.order_key</text>
-<text x="52" y="648" text-anchor="end" class="tm mono">56</text>
+<text x="52" y="648" text-anchor="end" class="tm mono">57</text>
 <text x="64" y="648" class="mono" xml:space="preserve">              WHERE o.delivery_id = &#x27;${DELIVERY_ID}&#x27;::uuid</text>
 <circle cx="586" cy="644" r="9" class="box"/><text x="586" y="648" text-anchor="middle" class="tb" style="font-size:11px">1</text>
-<text x="52" y="663" text-anchor="end" class="tm mono">57</text>
+<text x="52" y="663" text-anchor="end" class="tm mono">58</text>
 <text x="64" y="663" class="mono" xml:space="preserve">              GROUP BY o.order_key, o.declared_total</text>
-<text x="52" y="678" text-anchor="end" class="tm mono">58</text>
+<text x="52" y="678" text-anchor="end" class="tm mono">59</text>
 <text x="64" y="678" class="mono" xml:space="preserve">          ),</text>
-<text x="52" y="693" text-anchor="end" class="tm mono">59</text>
+<text x="52" y="693" text-anchor="end" class="tm mono">60</text>
 <text x="64" y="693" class="mono" xml:space="preserve">          violations AS (</text>
 <circle cx="586" cy="689" r="9" class="box"/><text x="586" y="693" text-anchor="middle" class="tb" style="font-size:11px">5</text>
-<text x="52" y="708" text-anchor="end" class="tm mono">60</text>
+<text x="52" y="708" text-anchor="end" class="tm mono">61</text>
 <text x="64" y="708" class="mono" xml:space="preserve">              SELECT</text>
-<text x="52" y="723" text-anchor="end" class="tm mono">61</text>
+<text x="52" y="723" text-anchor="end" class="tm mono">62</text>
 <text x="64" y="723" class="mono" xml:space="preserve">                  order_key,</text>
-<text x="52" y="738" text-anchor="end" class="tm mono">62</text>
+<text x="52" y="738" text-anchor="end" class="tm mono">63</text>
 <text x="64" y="738" class="mono" xml:space="preserve">                  declared_total,</text>
-<text x="52" y="753" text-anchor="end" class="tm mono">63</text>
+<text x="52" y="753" text-anchor="end" class="tm mono">64</text>
 <text x="64" y="753" class="mono" xml:space="preserve">                  calculated_total,</text>
-<text x="52" y="768" text-anchor="end" class="tm mono">64</text>
+<text x="52" y="768" text-anchor="end" class="tm mono">65</text>
 <text x="64" y="768" class="mono" xml:space="preserve">                  missing_lines,</text>
-<text x="52" y="783" text-anchor="end" class="tm mono">65</text>
+<text x="52" y="783" text-anchor="end" class="tm mono">66</text>
 <text x="64" y="783" class="mono" xml:space="preserve">                  declared_total - calculated_total AS discrepancy</text>
-<text x="52" y="798" text-anchor="end" class="tm mono">66</text>
+<text x="52" y="798" text-anchor="end" class="tm mono">67</text>
 <text x="64" y="798" class="mono" xml:space="preserve">              FROM evaluated</text>
-<text x="52" y="813" text-anchor="end" class="tm mono">67</text>
+<text x="52" y="813" text-anchor="end" class="tm mono">68</text>
 <text x="64" y="813" class="mono" xml:space="preserve">              WHERE missing_lines</text>
-<text x="52" y="828" text-anchor="end" class="tm mono">68</text>
+<text x="52" y="828" text-anchor="end" class="tm mono">69</text>
 <text x="64" y="828" class="mono" xml:space="preserve">                 OR declared_total IS DISTINCT FROM calculated_total</text>
 <circle cx="586" cy="824" r="9" class="box"/><text x="586" y="828" text-anchor="middle" class="tb" style="font-size:11px">4</text>
-<text x="52" y="843" text-anchor="end" class="tm mono">69</text>
+<text x="52" y="843" text-anchor="end" class="tm mono">70</text>
 <text x="64" y="843" class="mono" xml:space="preserve">          )</text>
-<text x="52" y="858" text-anchor="end" class="tm mono">70</text>
+<text x="52" y="858" text-anchor="end" class="tm mono">71</text>
 <text x="64" y="858" class="mono" xml:space="preserve">          SELECT COUNT(*)</text>
 <circle cx="586" cy="854" r="9" class="box"/><text x="586" y="858" text-anchor="middle" class="tb" style="font-size:11px">5</text>
-<text x="52" y="873" text-anchor="end" class="tm mono">71</text>
+<text x="52" y="873" text-anchor="end" class="tm mono">72</text>
 <text x="64" y="873" class="mono" xml:space="preserve">          FROM violations</text>
-<text x="52" y="888" text-anchor="end" class="tm mono">72</text>
+<text x="52" y="888" text-anchor="end" class="tm mono">73</text>
 <text x="64" y="888" class="mono" xml:space="preserve">        mustBe: 0</text>
 <circle cx="586" cy="884" r="9" class="box"/><text x="586" y="888" text-anchor="middle" class="tb" style="font-size:11px">3</text>
 <circle cx="636" cy="40" r="9" class="box"/><text x="636" y="44" text-anchor="middle" class="tb" style="font-size:11px">1</text>

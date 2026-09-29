@@ -189,7 +189,7 @@ check_bundled_store() {
         exit 1
     fi
     if [ "$SOURCE_DB_SCHEMA" != tpch_current ]; then
-        printf 'Bundled TPC H source uses tpch_current. Changing source requires separate setup.\n' >&2
+        printf 'Bundled source uses tpch_current. Changing source requires separate setup.\n' >&2
         exit 1
     fi
 }
@@ -350,7 +350,7 @@ case "$mode" in
         ;;
     store-init)
         check_bundled_store
-        dump_file=data/tpch-slice.dump
+        generate_sql=deploy/sql/generate_tpch_source.sql
         prepare_sql=deploy/sql/prepare_tpch_source.sql
         if ! existing_job=$("${kubectl_cmd[@]}" -n "$STORE_NAMESPACE" get job ukeire-init \
             -o name --ignore-not-found); then
@@ -373,7 +373,7 @@ case "$mode" in
                     ;;
             esac
         else
-            for input in "$dump_file" "$prepare_sql" deploy/init-job.yaml; do
+            for input in "$generate_sql" "$prepare_sql" deploy/init-job.yaml; do
                 if [ ! -f "$input" ]; then
                     printf 'Missing initialization input: %s\n' "$input" >&2
                     exit 1
@@ -381,7 +381,7 @@ case "$mode" in
             done
             "${kubectl_cmd[@]}" -n "$STORE_NAMESPACE" rollout status statefulset/ukeire-store --timeout=180s
             "${kubectl_cmd[@]}" -n "$STORE_NAMESPACE" create configmap ukeire-source \
-                --from-file=source.dump="$dump_file" \
+                --from-file=generate_tpch_source.sql="$generate_sql" \
                 --from-file=prepare_tpch_source.sql="$prepare_sql" \
                 --dry-run=client -o yaml | "${kubectl_cmd[@]}" -n "$STORE_NAMESPACE" apply --server-side -f -
             render_images deploy/init-job.yaml \
@@ -443,7 +443,9 @@ case "$mode" in
             printf 'DAG_DEPLOY_TIMEOUT must be positive integer seconds.\n' >&2
             exit 1
         fi
-        dag_checksum=$(shasum -a 256 dags/ukeire_orders.py | cut -c1-64)
+        dag_checksum=$(python3 -c \
+            'import hashlib, sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest())' \
+            < dags/ukeire_orders.py)
         check_airflow_mounts
         check_target_schema
         "${kubectl_cmd[@]}" -n "$AIRFLOW_NAMESPACE" create configmap "$dag_configmap_name" \

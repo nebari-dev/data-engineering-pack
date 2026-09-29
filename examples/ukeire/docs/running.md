@@ -29,7 +29,7 @@ Main groups:
 | SOURCE_DB_\*, TARGET_DB_\* | source and target connection, database names and schemas |
 | TARGET_DB_OWNER_ROLE, TARGET_PUBLISHER_\*, TARGET_VALIDATOR_\*, TARGET_READER_\* | gate role names and passwords, see [Permissions](permissions.md) |
 | STORE_ADMIN_\*, SOURCE_ADMIN_USER | store superuser, source administrator defaults to same login |
-| AIRFLOW_LOCAL_PORT, MARQUEZ_LOCAL_PORT, STORE_LOCAL_PORT | local ports for port-forwards, defined in deploy/ports.mk |
+| AIRFLOW_LOCAL_PORT, MARQUEZ_LOCAL_PORT, MARQUEZ_API_LOCAL_PORT, STORE_LOCAL_PORT | local ports for port-forwards, defined in deploy/ports.mk |
 | APP_IMAGE, PYTHON_VERSION, UV_VERSION, POSTGRES_IMAGE | image and tool versions |
 | DB_STATEMENT_TIMEOUT_MS, DB_LOCK_TIMEOUT_MS, PGCONNECT_TIMEOUT | database time limits for task pods |
 | STORE_NAMESPACE, AIRFLOW_NAMESPACE, AIRFLOW_RELEASE | Kubernetes placement. Bundled store targets require STORE_NAMESPACE to be ukeire |
@@ -57,7 +57,7 @@ Stages rerun independently. `make example-up` redeploys the example on an existi
 
 ![Four runs of one reporting month](figure-1-readers.svg)
 
-The source holds TPC H orders. Reporting month 1995-09 has 176 orders. A prepared late correction changes line discounts on order 1575. The scenario applies that correction in two halves and runs DAG after each change. The partial step is a controlled simulation of an inconsistent upstream update.
+The source holds generated orders. Reporting month 1995-09 has 176 orders. A prepared late correction changes line discounts on order 1575. The scenario applies that correction in two halves and runs DAG after each change. The partial step is a controlled simulation of an inconsistent upstream update.
 
 Wait for each run to finish before the next command. DAG allows one active run, and a queued run observes whatever source state exists when it starts.
 
@@ -68,7 +68,7 @@ Wait for each run to finish before the next command. DAG allows one active run, 
 | 3 Full correction | `make ENV_FILE=local.env source-apply-line-change` then `make ENV_FILE=local.env airflow-run` | lines match totals again, delivery 3 published and replaces delivery 1 |
 | 4 Same data | `make ENV_FILE=local.env airflow-run` | delivery 3 reused, nothing copied, publication unchanged |
 
-`make ENV_FILE=local.env airflow-run REPORTING_MONTH=1995-10` runs another month. `make ENV_FILE=local.env source-reset` restores original source rows. Existing deliveries and publication history remain. Reset store to repeat scenario with fresh history.
+`make ENV_FILE=local.env airflow-run REPORTING_MONTH=1995-10` runs another month. `make ENV_FILE=local.env source-reset` restores original source rows. Existing deliveries and publication pointers remain. Reset store to repeat scenario with fresh history.
 
 ## Inspecting results
 
@@ -80,6 +80,7 @@ make ENV_FILE=local.env port-forwards
 |---|---|
 | Airflow UI | `http://127.0.0.1:<AIRFLOW_LOCAL_PORT>` |
 | Marquez UI | `http://127.0.0.1:<MARQUEZ_LOCAL_PORT>` |
+| Marquez API | `http://127.0.0.1:<MARQUEZ_API_LOCAL_PORT>` |
 | Postgres | `127.0.0.1:<STORE_LOCAL_PORT>` |
 
 Port settings live in deploy/ports.mk.
