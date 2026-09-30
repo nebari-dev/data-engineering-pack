@@ -16,6 +16,7 @@ from psycopg.rows import dict_row
 
 from contract_delivery.models import DeliveryRow, DeliveryStatus
 from contract_delivery.sql_evidence import (
+    DELIVERY_TOKEN,
     EXAMPLE_LIMIT,
     RULE_ID,
     evidence_statement,
@@ -83,7 +84,7 @@ def load_contract(contract_path: Path = CONTRACT_PATH) -> tuple[str, OpenDataCon
                 raise ValueError(f"{contract_path}: Query rule {rule.id} must have type sql")
             if rule.type == "sql" and not has_delivery_binding(rule.query or ""):
                 raise ValueError(
-                    f"{contract_path}: SQL quality rule {rule.id} needs ${{DELIVERY_ID}}"
+                    f"{contract_path}: SQL quality rule {rule.id} needs {DELIVERY_TOKEN}"
                 )
             if rule.id == RULE_ID:
                 try:
@@ -100,7 +101,7 @@ def bind_contract(
     for model in contract.schema_ or []:
         for rule in model.quality or []:
             if rule.query is not None:
-                rule.query = rule.query.replace("${DELIVERY_ID}", str(delivery_id))
+                rule.query = rule.query.replace(DELIVERY_TOKEN, str(delivery_id))
     return contract
 
 

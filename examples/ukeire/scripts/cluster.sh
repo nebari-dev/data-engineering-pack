@@ -346,7 +346,7 @@ case "$mode" in
             --role=ukeire-launcher \
             --serviceaccount="$AIRFLOW_NAMESPACE:$worker_service_account" \
             --dry-run=client -o yaml | "${kubectl_cmd[@]}" -n "$STORE_NAMESPACE" apply -f -
-        "${kubectl_cmd[@]}" -n "$STORE_NAMESPACE" rollout status statefulset/ukeire-store --timeout=180s
+        "${kubectl_cmd[@]}" -n "$STORE_NAMESPACE" rollout status statefulset/ukeire-store --timeout="$STORE_OPERATION_TIMEOUT"
         ;;
     store-init)
         check_bundled_store
@@ -379,7 +379,7 @@ case "$mode" in
                     exit 1
                 fi
             done
-            "${kubectl_cmd[@]}" -n "$STORE_NAMESPACE" rollout status statefulset/ukeire-store --timeout=180s
+            "${kubectl_cmd[@]}" -n "$STORE_NAMESPACE" rollout status statefulset/ukeire-store --timeout="$STORE_OPERATION_TIMEOUT"
             "${kubectl_cmd[@]}" -n "$STORE_NAMESPACE" create configmap ukeire-source \
                 --from-file=generate_tpch_source.sql="$generate_sql" \
                 --from-file=prepare_tpch_source.sql="$prepare_sql" \
@@ -417,11 +417,11 @@ case "$mode" in
             exit 1
         fi
         "${kubectl_cmd[@]}" -n "$STORE_NAMESPACE" delete job/ukeire-init \
-            --ignore-not-found --cascade=foreground --wait=true --timeout=180s
+            --ignore-not-found --cascade=foreground --wait=true --timeout="$STORE_OPERATION_TIMEOUT"
         "${kubectl_cmd[@]}" -n "$STORE_NAMESPACE" delete statefulset/ukeire-store \
-            --ignore-not-found --cascade=foreground --wait=true --timeout=180s
+            --ignore-not-found --cascade=foreground --wait=true --timeout="$STORE_OPERATION_TIMEOUT"
         "${kubectl_cmd[@]}" -n "$STORE_NAMESPACE" delete pvc/data-ukeire-store-0 \
-            --ignore-not-found --wait=true --timeout=180s
+            --ignore-not-found --wait=true --timeout="$STORE_OPERATION_TIMEOUT"
         "${kubectl_cmd[@]}" -n "$STORE_NAMESPACE" delete \
             service/ukeire-store \
             configmap/ukeire-settings configmap/ukeire-source \

@@ -4,15 +4,19 @@ All commands run from examples/ukeire.
 
 ## Prerequisites
 
+- Bash and GNU Make
 - docker, kind, kubectl, helm, uv and python3 on PATH
+- Docker daemon accessible through selected Docker context
 - kind cluster named ukeire with context kind-ukeire
 - Nebari operator deployed in that cluster
+
+Deployment environments follow nebari-operator and DE Pack requirements. Local cluster bootstrap uses [nebari-operator development setup](https://github.com/nebari-dev/nebari-operator/tree/main/dev). Host networking and rootless Docker requirements follow that setup and kind. Ukeire additionally needs uv, host python3 and locked Python dependencies compatible with host OS and architecture. Selected container images must support cluster architecture.
 
 ```bash
 cp example.env local.env   # then edit values to override
 ```
 
-`make rebuild` creates kind cluster ukeire, deploys Nebari operator, then runs `make up`. It needs a nebari-operator checkout and deletes an existing ukeire cluster only with explicit confirmation:
+`make rebuild` creates the local kind cluster, deploys Nebari operator, then runs `make up`. It requires NEBARI_OPERATOR_DIR pointing at a nebari-operator checkout, Go compatible with that checkout's go.mod, and realpath. Command availability, Docker access and locked Python dependency installation are checked before deleting an existing cluster. Deletion requires explicit confirmation:
 
 ```bash
 make ENV_FILE=local.env rebuild NEBARI_OPERATOR_DIR=/path/to/nebari-operator CONFIRM_CLUSTER_REBUILD=kind-ukeire
@@ -32,6 +36,7 @@ Main groups:
 | AIRFLOW_LOCAL_PORT, MARQUEZ_LOCAL_PORT, MARQUEZ_API_LOCAL_PORT, STORE_LOCAL_PORT | local ports for port-forwards, defined in deploy/ports.mk |
 | APP_IMAGE, PYTHON_VERSION, UV_VERSION, POSTGRES_IMAGE | image and tool versions |
 | DB_STATEMENT_TIMEOUT_MS, DB_LOCK_TIMEOUT_MS, PGCONNECT_TIMEOUT | database time limits for task pods |
+| DAG_DEPLOY_TIMEOUT, STORE_OPERATION_TIMEOUT | DAG verification timeout in seconds, store rollout and deletion timeout as kubectl duration |
 | STORE_NAMESPACE, AIRFLOW_NAMESPACE, AIRFLOW_RELEASE | Kubernetes placement. Bundled store targets require STORE_NAMESPACE to be ukeire |
 
 Bundled store is the single Postgres instance ukeire-store that `make store-up` deploys in ukeire namespace. It requires source and target at ukeire-store:5432, separate database names and source schema tpch_current.

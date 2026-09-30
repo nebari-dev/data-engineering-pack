@@ -28,7 +28,7 @@ def operate(mode, expected=None):
     if mode == "verify":
         if expected is None:
             raise ValueError("Expected Airflow identity is required")
-        if "AIRFLOW_VAR_UKEIRE_AIRFLOW_INSTANCE_ID" in os.environ:
+        if f"AIRFLOW_VAR_{KEY.upper()}" in os.environ:
             raise ValueError("Worker environment overrides Ukeire Airflow identity")
         try:
             resolved = str(UUID(Variable.get(KEY)))

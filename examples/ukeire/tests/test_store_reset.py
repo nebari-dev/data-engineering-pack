@@ -18,6 +18,7 @@ def run_cluster_mode(tmp_path, mode="store-delete", **overrides):
         KUBE_CALLS=str(calls),
         KUBE_CONTEXT="kind-ukeire-test",
         STORE_NAMESPACE="ukeire",
+        STORE_OPERATION_TIMEOUT="17s",
         AIRFLOW_NAMESPACE="data-engineering",
         SOURCE_DB_HOST="ukeire-store",
         SOURCE_DB_PORT="5432",

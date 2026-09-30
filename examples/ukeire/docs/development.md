@@ -1,6 +1,6 @@
 # Development
 
-All commands run from examples/ukeire. Local work needs uv and Docker, no cluster.
+All commands run from examples/ukeire. Local work requires Bash, GNU Make and uv. Image builds, source preparation and integration checks also require access to Docker daemon. Unit checks need no cluster or database.
 
 ## Setup
 
@@ -10,6 +10,8 @@ make ENV_FILE=local.env setup
 ```
 
 Creates .venv from uv.lock with Python PYTHON_VERSION. Tool and image versions are Make parameters in example.env.
+
+uv manages Python PYTHON_VERSION. Locked Python dependencies must support host OS and architecture. Application containers use the configured Debian based Python image independently of host distribution.
 
 ## Checks
 
