@@ -1,0 +1,2 @@
+# Skip Kubernetes ConfigMap internals during Airflow DAG discovery.
+..*/

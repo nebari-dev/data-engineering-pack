@@ -1,0 +1,1031 @@
+<title>Ukeire Delivery Gate</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  --paper: #eef1f4;
+  --surface: #ffffff;
+  --ink: #17202a;
+  --muted: #5b6674;
+  --line: #c3ccd6;
+  --band: #e8ecf0;
+  --accent: #1d5ea6;
+  --accent-bg: #e1ebf6;
+  --ok: #2b7a4c;
+  --ok-bg: #e0f0e6;
+  --held: #b0521c;
+  --held-bg: #f7e5d9;
+  --stale: #7b8693;
+  --display: "Instrument Sans", "Helvetica Neue", Arial, sans-serif;
+  --body: "Source Sans 3", "Segoe UI", Arial, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #0f141a;
+    --surface: #161d25;
+    --ink: #e4e9ef;
+    --muted: #97a3b0;
+    --line: #34404d;
+    --band: #1c242e;
+    --accent: #72aaea;
+    --accent-bg: #172a41;
+    --ok: #62c08b;
+    --ok-bg: #16311f;
+    --held: #e7955f;
+    --held-bg: #3a2416;
+    --stale: #8c97a4;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #0f141a;
+  --surface: #161d25;
+  --ink: #e4e9ef;
+  --muted: #97a3b0;
+  --line: #34404d;
+  --band: #1c242e;
+  --accent: #72aaea;
+  --accent-bg: #172a41;
+  --ok: #62c08b;
+  --ok-bg: #16311f;
+  --held: #e7955f;
+  --held-bg: #3a2416;
+  --stale: #8c97a4;
+}
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 16px;
+  line-height: 1.55;
+}
+.page {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding-inline: 20px;
+  padding-block: 40px 72px;
+  display: grid;
+  gap: 48px;
+}
+header { display: grid; gap: 14px; }
+.eyebrow {
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+h1, h2 {
+  font-family: var(--display);
+  text-wrap: balance;
+  margin: 0;
+  line-height: 1.15;
+}
+h1 { font-size: clamp(30px, 5vw, 44px); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 24px; font-weight: 600; }
+h3 { font-family: var(--display); font-size: 18px; font-weight: 600; margin: 8px 0 0; }
+p { margin: 0; }
+.lede { font-size: 18px; color: var(--ink); }
+section { display: grid; gap: 16px; }
+.section-head { display: grid; gap: 6px; }
+.for {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+figure {
+  margin: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  display: grid;
+  gap: 0;
+}
+.scroll { overflow-x: auto; padding: 18px 18px 8px; }
+figure svg { display: block; width: 100%; height: auto; min-width: 760px; color: var(--ink); }
+figcaption {
+  padding: 12px 18px 16px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 15px;
+}
+figcaption b { color: var(--ink); font-weight: 600; }
+
+/* SVG vocabulary, styled by page tokens */
+svg text { font-family: var(--body); font-size: 12.5px; fill: currentColor; }
+svg .tb { font-weight: 600; }
+svg .th { font-family: var(--display); font-weight: 600; font-size: 13px; }
+svg .tm { fill: var(--muted); font-size: 11.5px; }
+svg .mono { font-family: var(--mono); font-size: 11.5px; }
+svg .cmd { font-family: var(--mono); font-size: 10px; fill: var(--muted); }
+svg .lbl { font-size: 11.5px; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+svg .lbl-accent { fill: var(--accent); }
+svg .lbl-held { fill: var(--held); }
+svg .t-ok { fill: var(--ok); }
+svg .t-held { fill: var(--held); }
+svg .t-accent { fill: var(--accent); }
+svg .t-stale { fill: var(--stale); }
+svg .box { fill: var(--surface); stroke: var(--line); stroke-width: 1.2; }
+svg .box-dash { fill: var(--surface); stroke: var(--line); stroke-width: 1.2; stroke-dasharray: 4 3; }
+svg .band { fill: var(--band); }
+svg .band-accent { fill: var(--accent-bg); }
+svg .ok-box { fill: var(--ok-bg); stroke: var(--ok); stroke-width: 1.3; }
+svg .ok-line { fill: var(--surface); stroke: var(--ok); stroke-width: 1.3; }
+svg .held-box { fill: var(--held-bg); stroke: var(--held); stroke-width: 1.3; }
+svg .accent-box { fill: var(--accent-bg); stroke: var(--accent); stroke-width: 1.3; }
+svg .stale-box { fill: var(--surface); stroke: var(--stale); stroke-width: 1.2; stroke-dasharray: 4 3; }
+svg .arr { stroke: currentColor; stroke-width: 1.3; fill: none; }
+svg .arr-accent { stroke: var(--accent); stroke-width: 1.5; fill: none; }
+svg .arr-muted { stroke: var(--muted); stroke-width: 1.2; fill: none; stroke-dasharray: 5 4; }
+svg .arr-held { stroke: var(--held); stroke-width: 2; fill: none; }
+svg .life { stroke: var(--line); stroke-width: 1.2; stroke-dasharray: 3 4; }
+svg .rail-ok { stroke: var(--ok); stroke-width: 4; opacity: 0.35; }
+svg .rule { stroke: var(--line); stroke-width: 1; stroke-dasharray: 4 4; }
+svg .mk { fill: currentColor; }
+svg .mk-accent { fill: var(--accent); }
+svg .mk-muted { fill: var(--muted); }
+svg .dot { fill: currentColor; }
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+  font-size: 15px;
+}
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--display); font-weight: 600; font-size: 13px; color: var(--muted); letter-spacing: 0.02em; background: var(--band); }
+tr:last-child td { border-bottom: 0; }
+td code, p code { font-family: var(--mono); font-size: 13px; }
+td:first-child { white-space: nowrap; }
+.tasks td:nth-child(-n+3) { white-space: nowrap; }
+.callouts { display: grid; grid-template-columns: 2.2fr 1.4fr 1fr; gap: 12px; }
+@media (max-width: 760px) { .callouts { grid-template-columns: 1fr; } }
+.callout { display: grid; gap: 6px; padding: 12px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; font-size: 15px; }
+.callout h3 { margin: 0; font-size: 15px; }
+em { padding-right: 0.15em; }
+.formula { margin: 0; padding: 12px 16px; font-family: var(--mono); font-size: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; overflow-x: auto; }
+.guards td:nth-child(2) { white-space: nowrap; }
+.reveal { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 18px 12px; }
+.reveal button { font: 600 13px var(--display); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 4px 10px; cursor: pointer; }
+.reveal button:hover { background: var(--band); }
+.reveal output { font-family: var(--mono); font-size: 11.5px; color: var(--muted); margin-left: 4px; }
+</style>
+
+<main class="page">
+  <header>
+    <div class="eyebrow">data-engineering-pack · examples/ukeire</div>
+    <h1>Ukeire delivery gate</h1>
+    <p class="lede">Ukeire uses generated monthly orders and order lines. A delivery is a frozen copy of one reporting month's data. Readers see its rows only after contract checks pass and the delivery is published.</p>
+  </header>
+
+  <section id="readers">
+    <div class="section-head">
+      <div class="for">For everyone</div>
+      <h2>What readers see</h2>
+      <p>When a correction arrives half done, the last published delivery remains visible. Step 2 deliberately simulates this inconsistent upstream update.</p>
+    </div>
+    <figure>
+      <div class="scroll">
+        <svg viewBox="0 0 820 292" role="img" aria-label="Four steps of one reporting month. Original data passes and goes live. A partial correction is held and readers keep the original. A full correction passes and replaces it. Unchanged data and contract reuse the previous result.">
+<defs><marker id="f1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="mk"/></marker></defs>
+<text x="20" y="56" class="cmd">make targets</text>
+<text x="20" y="109" class="th">Upstream data</text>
+<text x="20" y="183" class="th">Contract check</text>
+<text x="20" y="257" class="th">Readers see</text>
+
+<g data-step="1">
+<text x="226" y="26" class="tb" text-anchor="middle">1 · Original month</text>
+<text x="226" y="48" text-anchor="middle" class="cmd">airflow-run</text>
+<rect x="150" y="80" width="152" height="50" rx="5" class="box"/>
+<text x="226" y="101" text-anchor="middle">Totals match lines</text>
+<text x="226" y="119" text-anchor="middle" class="tm">176 orders in 1995-09</text>
+<line x1="226" y1="132" x2="226" y2="152" class="arr" marker-end="url(#f1-arrow)"/>
+<rect x="150" y="154" width="152" height="50" rx="5" class="box"/>
+<text x="226" y="175" text-anchor="middle" class="tb">Passed</text>
+<text x="226" y="193" text-anchor="middle" class="tm">delivery 1</text>
+<line x1="226" y1="206" x2="226" y2="226" class="arr" marker-end="url(#f1-arrow)"/>
+<rect x="150" y="228" width="152" height="50" rx="5" class="ok-box"/>
+<text x="226" y="257" text-anchor="middle" class="tb">Delivery 1 live</text>
+</g>
+<g data-step="2">
+<text x="388" y="26" class="tb" text-anchor="middle">2 · Partial correction</text>
+<text x="388" y="48" text-anchor="middle" class="cmd">source-apply-total-change</text>
+<text x="388" y="64" text-anchor="middle" class="cmd">airflow-run</text>
+<rect x="312" y="80" width="152" height="50" rx="5" class="box"/>
+<text x="388" y="101" text-anchor="middle">Order 1575 total updated</text>
+<text x="388" y="119" text-anchor="middle" class="tm">line discounts still old</text>
+<line x1="388" y1="132" x2="388" y2="152" class="arr" marker-end="url(#f1-arrow)"/>
+<rect x="312" y="154" width="152" height="50" rx="5" class="held-box"/>
+<text x="388" y="175" text-anchor="middle" class="tb t-held">Held · delivery 2</text>
+<text x="388" y="193" text-anchor="middle" class="tm">order 1575 off by $537.65</text>
+<line x1="388" y1="206" x2="388" y2="218" class="arr-held"/>
+<line x1="379" y1="219" x2="397" y2="219" class="arr-held"/>
+<text x="402" y="223" class="lbl lbl-held">blocked</text>
+<rect x="312" y="228" width="152" height="50" rx="5" class="ok-line"/>
+<text x="388" y="249" text-anchor="middle" class="tb">Delivery 1 still live</text>
+<text x="388" y="267" text-anchor="middle" class="tm">held data never shown</text>
+</g>
+<g data-step="3">
+<text x="550" y="26" class="tb" text-anchor="middle">3 · Full correction</text>
+<text x="550" y="48" text-anchor="middle" class="cmd">source-apply-line-change</text>
+<text x="550" y="64" text-anchor="middle" class="cmd">airflow-run</text>
+<rect x="474" y="80" width="152" height="50" rx="5" class="box"/>
+<text x="550" y="101" text-anchor="middle">Line correction arrives</text>
+<text x="550" y="119" text-anchor="middle" class="tm">totals match again</text>
+<line x1="550" y1="132" x2="550" y2="152" class="arr" marker-end="url(#f1-arrow)"/>
+<rect x="474" y="154" width="152" height="50" rx="5" class="box"/>
+<text x="550" y="175" text-anchor="middle" class="tb">Passed</text>
+<text x="550" y="193" text-anchor="middle" class="tm">delivery 3</text>
+<line x1="550" y1="206" x2="550" y2="226" class="arr" marker-end="url(#f1-arrow)"/>
+<rect x="474" y="228" width="152" height="50" rx="5" class="ok-box"/>
+<text x="550" y="249" text-anchor="middle" class="tb">Delivery 3 live</text>
+<text x="550" y="267" text-anchor="middle" class="tm">replaces delivery 1</text>
+</g>
+<g data-step="4">
+<text x="712" y="26" class="tb" text-anchor="middle">4 · Same data again</text>
+<text x="712" y="48" text-anchor="middle" class="cmd">airflow-run</text>
+<rect x="636" y="80" width="152" height="50" rx="5" class="box"/>
+<text x="712" y="109" text-anchor="middle">No change</text>
+<line x1="712" y1="132" x2="712" y2="152" class="arr" marker-end="url(#f1-arrow)"/>
+<rect x="636" y="154" width="152" height="50" rx="5" class="box-dash"/>
+<text x="712" y="175" text-anchor="middle" class="tb t-stale">Reused prior result</text>
+<text x="712" y="193" text-anchor="middle" class="tm">same rows and contract</text>
+<line x1="712" y1="206" x2="712" y2="226" class="arr" marker-end="url(#f1-arrow)"/>
+<rect x="636" y="228" width="152" height="50" rx="5" class="ok-line"/>
+<text x="712" y="249" text-anchor="middle" class="tb">Delivery 3 still live</text>
+<text x="712" y="267" text-anchor="middle" class="tm">no change for readers</text>
+</g>
+</svg>
+      </div>
+      <div class="reveal" data-reveal>
+        <button type="button" data-action="start">Start</button>
+        <button type="button" data-action="back">Back</button>
+        <button type="button" data-action="next">Next</button>
+        <button type="button" data-action="all">Show all</button>
+        <output>All steps</output>
+      </div>
+      <figcaption><b>Figure 1.</b> One reporting month across four runs and three source states.</figcaption>
+    </figure>
+  </section>
+
+  <section id="source">
+    <div class="section-head">
+      <div class="for">For everyone</div>
+      <h2>Source data</h2>
+      <p>The source system holds customer orders. An order is one customer purchase, and an order line is one item entry within that order.</p>
+    </div>
+    <figure>
+      <div class="scroll">
+        <svg viewBox="0 0 760 196" role="img" aria-label="Source tables. orders holds one customer order per row with order_key as primary key, order_date and total_price. lineitem holds item entries with order_key referencing orders, line_number, extended_price, discount and tax, keyed by order_key and line_number. One order has many lines.">
+<rect x="40" y="20" width="250" height="116" rx="6" class="box"/>
+<rect x="40" y="20" width="250" height="40" rx="6" class="band"/>
+<text x="54" y="38" class="mono tb">orders</text>
+<text x="54" y="53" class="tm">customer order, one row per order</text>
+<text x="54" y="80" class="mono">order_key</text>
+<text x="276" y="80" text-anchor="end" class="tm mono">PK</text>
+<text x="54" y="100" class="mono">order_date</text>
+<text x="54" y="120" class="mono">total_price</text>
+<text x="276" y="120" text-anchor="end" class="tm mono">declared total</text>
+<rect x="470" y="20" width="250" height="172" rx="6" class="box"/>
+<rect x="470" y="20" width="250" height="40" rx="6" class="band"/>
+<text x="484" y="38" class="mono tb">lineitem</text>
+<text x="484" y="53" class="tm">item entry within order</text>
+<text x="484" y="80" class="mono">order_key</text>
+<text x="706" y="80" text-anchor="end" class="tm mono">FK</text>
+<text x="484" y="100" class="mono">line_number</text>
+<text x="484" y="120" class="mono">extended_price</text>
+<text x="484" y="140" class="mono">discount</text>
+<text x="484" y="160" class="mono">tax</text>
+<text x="484" y="182" class="tm">primary key: order_key + line_number</text>
+<line x1="292" y1="76" x2="468" y2="76" class="arr"/>
+<line x1="300" y1="69" x2="300" y2="83" class="arr"/>
+<line x1="456" y1="76" x2="468" y2="69" class="arr"/>
+<line x1="456" y1="76" x2="468" y2="83" class="arr"/>
+<text x="380" y="68" text-anchor="middle" class="lbl">one order, many lines</text>
+<text x="40" y="158" class="tm">reporting month selects orders by order_date,</text>
+<text x="40" y="174" class="tm">lines follow through order_key</text>
+</svg>
+      </div>
+      <figcaption><b>Figure 2.</b> Source tables read by the gate.</figcaption>
+    </figure>
+    <p>The database enforces keys, the reference from each line to its order, required values and allowed ranges for price, discount and tax. None of those constraints checks that an order's stored total agrees with its lines. That agreement is the business rule the contract checks, rule <code>order-charge-match</code> in <code>contracts/orders.yaml</code> (figure 6):</p>
+    <pre class="formula">line amount = trunc(trunc(extended_price × (1 − discount), 2) × (1 + tax), 2)
+order total must equal sum of its line amounts</pre>
+    <p><code>extended_price</code> is total price of order line before discount and tax. Both truncations to cents follow <a href="https://www.tpc.org/tpc_documents_current_versions/pdf/tpc-h_v3.0.1.pdf">TPC H 3.0.1, section 3.3.2.1</a>. Contract SQL owns reconciliation formula. Source correction supplies declared total independently. An order without lines fails rule.</p>
+  </section>
+
+  <section id="data">
+    <div class="section-head">
+      <div class="for">For everyone</div>
+      <h2>Where data sits</h2>
+      <p>New source data becomes a new, frozen delivery. Readers see only the delivery that monthly pointer names.</p>
+    </div>
+    <figure>
+      <div class="scroll">
+        <svg viewBox="0 0 716 222" role="img" aria-label="Source tables feed per delivery staged copies. The contract check validates staged rows of each pending delivery, and a separate publish step moves the monthly pointer to a validated delivery. Reader views join staged rows to that pointer.">
+<defs>
+<marker id="f2-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="mk"/></marker>
+</defs>
+<g transform="translate(-70 0)">
+<rect x="90" y="48" width="130" height="84" rx="6" class="box"/>
+<text x="104" y="70" class="th">Source system</text>
+<text x="104" y="96">orders</text>
+<text x="104" y="116">order lines</text>
+
+<line x1="222" y1="90" x2="294" y2="90" class="arr" marker-end="url(#f2-arrow)"/>
+<text x="258" y="82" text-anchor="middle" class="lbl">prepare</text>
+<text x="258" y="106" text-anchor="middle" class="lbl tm">one month</text>
+
+<rect x="296" y="16" width="250" height="130" rx="6" class="box"/>
+<text x="310" y="36" class="th">Deliveries</text>
+<rect x="310" y="46" width="222" height="26" rx="4" class="box"/>
+<text x="320" y="64" class="mono">delivery 1</text>
+<text x="522" y="64" text-anchor="end" class="tm">published, replaced</text>
+<rect x="310" y="78" width="222" height="26" rx="4" class="held-box"/>
+<text x="320" y="96" class="mono">delivery 2</text>
+<text x="522" y="96" text-anchor="end" class="t-held">held</text>
+<rect x="310" y="110" width="222" height="26" rx="4" class="ok-box"/>
+<text x="320" y="128" class="mono">delivery 3</text>
+<text x="522" y="128" text-anchor="end" class="t-ok">published, live</text>
+
+<rect x="90" y="166" width="112" height="44" rx="5" class="box"/>
+<text x="146" y="184" text-anchor="middle" class="tb">contract check</text>
+<text x="146" y="201" text-anchor="middle" class="tm">pending delivery</text>
+<line x1="298" y1="140" x2="176" y2="164" class="arr" marker-end="url(#f2-arrow)"/>
+<text x="232" y="146" text-anchor="middle" class="lbl">staged rows</text>
+<line x1="204" y1="188" x2="232" y2="188" class="arr" marker-end="url(#f2-arrow)"/>
+<rect x="234" y="166" width="190" height="44" rx="5" class="box"/>
+<text x="329" y="184" text-anchor="middle" class="tb">publish validated delivery</text>
+<text x="329" y="201" text-anchor="middle" class="tm">separate step, if newer</text>
+<line x1="426" y1="188" x2="466" y2="188" class="arr" marker-end="url(#f2-arrow)"/>
+<rect x="468" y="166" width="132" height="44" rx="5" class="box"/>
+<text x="534" y="184" text-anchor="middle" class="tb">monthly pointer</text>
+<text x="534" y="201" text-anchor="middle" class="tm">one per month</text>
+<line x1="520" y1="164" x2="520" y2="138" class="arr" marker-end="url(#f2-arrow)"/>
+
+<rect x="620" y="48" width="146" height="84" rx="6" class="box"/>
+<text x="634" y="70" class="th">Readers</text>
+<text x="634" y="96">accepted orders</text>
+<text x="634" y="116">accepted order lines</text>
+
+<line x1="534" y1="123" x2="618" y2="100" class="arr" marker-end="url(#f2-arrow)"/>
+<text x="578" y="104" text-anchor="middle" class="lbl">exposed</text>
+</g>
+</svg>
+      </div>
+      <figcaption><b>Figure 3.</b> Data path from source to readers. A delivery's rows are never edited or deleted. Every held or replaced version stays available as evidence.</figcaption>
+    </figure>
+  </section>
+
+  <section id="why">
+    <div class="section-head">
+      <div class="for">For everyone</div>
+      <h2>Why Ukeire</h2>
+    </div>
+    <p>When data runs through a small home grown team or an outsourced vendor, people come and go. Knowledge of why a number is computed a certain way can end up buried in old tickets, go stale, or never be written down.</p>
+    <p>A bad month that slips through can reach data scientists, commercial and sales teams, and downstream systems, sometimes at other companies. A later fix corrects the numbers. It does not restore the trust already lost.</p>
+    <p>The name comes from 受入検査, <em>ukeire kensa</em>, receiving inspection in manufacturing, where incoming parts are checked against a specification before they reach the production line, as each delivery is checked here before it reaches readers.</p>
+    <p>The contract also keeps that knowledge in one reviewed place. Rules change through the same review and approval as code, and every decision retains the full validation report. Held deliveries also include order counts and examples with declared and calculated totals when diagnostics are available. That is maintainable context for people and agents alike.</p>
+    <p><strong>Future direction.</strong> A follow up can publish contracts and decisions to DataHub and extend the demo with an agent that turns a held delivery into a draft pull request with its evidence attached.</p>
+  </section>
+
+  <section id="run">
+    <div class="section-head">
+      <div class="for">For engineers</div>
+      <h2>One request for one reporting month</h2>
+      <p>Each trigger is a request for one reporting month, and several requests can process the same month. Every request goes through three phases and binds to exactly one delivery.</p>
+    </div>
+    <figure>
+      <div class="scroll">
+        <svg viewBox="0 0 1140 706" role="img" aria-label="One request for one reporting month, in three phases. Observe and bind: a bound request keeps its delivery unless the executable contract changed; otherwise the month is fingerprinted and either the latest delivery with the same source rows and validation execution is reused or the complete month is staged; every path binds one delivery. Check and decide: a pending delivery runs Data Contract CLI with reader credentials to check order totals against line charges and the validator records validated, held or pending; a decided delivery keeps its status, and an already published or stale delivery leaves the view unchanged. Publish or retain: a validated delivery newer than the current publication moves the pointer, otherwise the published view stays unchanged.">
+<defs><marker id="f3-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="mk"/></marker></defs>
+<text x="10" y="20" class="th">How monthly orders reach readers</text>
+<g transform="translate(0 28)">
+<rect x="0" y="56" width="1140" height="250" class="band"/>
+<rect x="0" y="314" width="1140" height="208" class="band"/>
+<rect x="0" y="530" width="1140" height="112" class="band"/>
+<text x="10" y="72" class="tm mono">OBSERVE AND BIND · PG lock</text>
+<rect x="10" y="78" width="126" height="18" rx="4" class="box"/>
+<text x="17" y="91" class="mono">prepare_delivery</text>
+<text x="10" y="330" class="tm mono">CHECK AND DECIDE · PG lock</text>
+<rect x="10" y="336" width="133" height="18" rx="4" class="box"/>
+<text x="17" y="349" class="mono">validate_delivery</text>
+<text x="10" y="546" class="tm mono">PUBLISH OR RETAIN · PG lock</text>
+<rect x="10" y="552" width="126" height="18" rx="4" class="box"/>
+<text x="17" y="565" class="mono">publish_delivery</text>
+<line x1="180" y1="52" x2="180" y2="642" class="rule"/>
+<line x1="760" y1="52" x2="760" y2="642" class="rule"/>
+<line x1="950" y1="52" x2="950" y2="642" class="rule"/>
+<rect x="10" y="12" width="160" height="36" rx="5" class="box"/>
+<text x="90" y="34" text-anchor="middle" class="tb">Airflow</text>
+<rect x="190" y="12" width="560" height="36" rx="5" class="box"/>
+<text x="470" y="34" text-anchor="middle" class="tb">Proposed delivery</text>
+<rect x="775" y="12" width="160" height="36" rx="5" class="box"/>
+<text x="855" y="34" text-anchor="middle" class="tb">Contract gate</text>
+<rect x="965" y="12" width="160" height="36" rx="5" class="box"/>
+<text x="1045" y="34" text-anchor="middle" class="tb">Published view</text>
+<rect x="15" y="101" width="150" height="46" rx="5" class="box"/>
+<text x="90" y="120" text-anchor="middle" class="tb">trigger</text>
+<text x="90" y="137" text-anchor="middle" class="tm">month + request key</text>
+<line x1="167" y1="124" x2="226" y2="124" class="arr" marker-end="url(#f3-arrow)"/>
+<text x="196" y="117" text-anchor="middle" class="lbl">request</text>
+<polygon points="228,124 290,98 352,124 290,150" class="box"/>
+<text x="290" y="128" text-anchor="middle" class="tb">request bound?</text>
+<line x1="354" y1="124" x2="413" y2="124" class="arr" marker-end="url(#f3-arrow)"/>
+<text x="383" y="117" text-anchor="middle" class="lbl">yes</text>
+<rect x="415" y="101" width="226" height="46" rx="5" class="box"/>
+<text x="528" y="120" text-anchor="middle" class="tb">keep its delivery</text>
+<text x="528" y="137" text-anchor="middle" class="tm">refused if executable contract changed</text>
+<polyline points="643,124 754,124 754,276 737,276" class="arr" marker-end="url(#f3-arrow)"/>
+<line x1="290" y1="150" x2="290" y2="176" class="arr" marker-end="url(#f3-arrow)"/>
+<text x="298" y="167" class="lbl">no</text>
+<rect x="185" y="161" width="72" height="17" rx="3" class="box"/>
+<text x="221" y="174" text-anchor="middle" class="tm">source DB</text>
+<rect x="185" y="178" width="210" height="44" rx="5" class="box"/>
+<text x="290" y="196" text-anchor="middle" class="tb">read source month</text>
+<text x="290" y="213" text-anchor="middle" class="tm">fingerprint · one source snapshot</text>
+<line x1="397" y1="200" x2="417" y2="200" class="arr" marker-end="url(#f3-arrow)"/>
+<polygon points="419,200 505,162 591,200 505,238" class="box"/>
+<text x="505" y="190" text-anchor="middle" class="tb">same source</text>
+<text x="505" y="204" text-anchor="middle" class="tb">and validation</text>
+<text x="505" y="218" text-anchor="middle" class="tb">as latest?</text>
+<line x1="593" y1="200" x2="613" y2="200" class="arr" marker-end="url(#f3-arrow)"/>
+<text x="603" y="192" text-anchor="middle" class="lbl">yes</text>
+<rect x="615" y="180" width="120" height="40" rx="5" class="box"/>
+<text x="675" y="196" text-anchor="middle" class="tb">reuse latest</text>
+<text x="675" y="213" text-anchor="middle" class="tm">nothing copied</text>
+<line x1="675" y1="222" x2="675" y2="256" class="arr" marker-end="url(#f3-arrow)"/>
+<line x1="505" y1="238" x2="505" y2="256" class="arr" marker-end="url(#f3-arrow)"/>
+<text x="513" y="251" class="lbl">no</text>
+<rect x="425" y="256" width="160" height="42" rx="5" class="box"/>
+<text x="505" y="273" text-anchor="middle" class="tb">copy month</text>
+<text x="505" y="290" text-anchor="middle" class="tm">from same snapshot</text>
+<line x1="587" y1="276" x2="613" y2="276" class="arr" marker-end="url(#f3-arrow)"/>
+<rect x="615" y="258" width="120" height="36" rx="5" class="box"/>
+<text x="675" y="280" text-anchor="middle" class="tb">bound delivery</text>
+<line x1="675" y1="296" x2="825" y2="324" class="arr" marker-end="url(#f3-arrow)"/>
+<rect x="765" y="326" width="180" height="90" rx="5" class="box"/>
+<text x="855" y="341" text-anchor="middle" class="tb">pending: run contract</text>
+<text x="855" y="358" text-anchor="middle" class="tm">Data Contract CLI checks</text>
+<text x="855" y="375" text-anchor="middle" class="tm">month has orders</text>
+<text x="855" y="392" text-anchor="middle" class="tm">order totals = line charges</text>
+<text x="855" y="409" text-anchor="middle" class="tm">otherwise: keep status</text>
+<text x="960" y="364" class="tm">checks with</text>
+<text x="960" y="378" class="tm">reader credentials</text>
+<line x1="855" y1="418" x2="855" y2="436" class="arr" marker-end="url(#f3-arrow)"/>
+<polygon points="793,464 855,438 917,464 855,490" class="box"/>
+<text x="855" y="468" text-anchor="middle" class="tb">delivery status</text>
+<text x="867" y="502" class="tm">new decision recorded</text>
+<text x="867" y="516" class="tm">with validator credentials</text>
+<line x1="919" y1="464" x2="963" y2="464" class="arr" marker-end="url(#f3-arrow)"/>
+<rect x="965" y="444" width="170" height="40" rx="5" class="stale-box"/>
+<text x="1050" y="460" text-anchor="middle" class="tb t-stale">no publication change</text>
+<text x="1050" y="477" text-anchor="middle" class="tm">already published or stale</text>
+<line x1="791" y1="464" x2="657" y2="438" class="arr" marker-end="url(#f3-arrow)"/>
+<rect x="465" y="416" width="190" height="44" rx="5" class="held-box"/>
+<text x="560" y="434" text-anchor="middle" class="tb mono t-held">held</text>
+<text x="560" y="451" text-anchor="middle" class="tm">rule failed · view unchanged</text>
+<line x1="825" y1="477" x2="657" y2="492" class="arr" marker-end="url(#f3-arrow)"/>
+<rect x="465" y="470" width="190" height="44" rx="5" class="box-dash"/>
+<text x="560" y="488" text-anchor="middle" class="tb mono t-stale">pending</text>
+<text x="560" y="505" text-anchor="middle" class="tm">report unusable · rerun required</text>
+<line x1="855" y1="490" x2="855" y2="548" class="arr" marker-end="url(#f3-arrow)"/>
+<text x="847" y="526" text-anchor="end" class="lbl mono">validated</text>
+<polygon points="783,580 855,550 927,580 855,610" class="box"/>
+<text x="855" y="577" text-anchor="middle" class="tb">newer than</text>
+<text x="855" y="591" text-anchor="middle" class="tb">published?</text>
+<line x1="929" y1="580" x2="973" y2="580" class="arr" marker-end="url(#f3-arrow)"/>
+<text x="951" y="573" text-anchor="middle" class="lbl">yes</text>
+<rect x="975" y="556" width="160" height="48" rx="5" class="ok-box"/>
+<text x="1055" y="576" text-anchor="middle" class="tb mono t-ok">published</text>
+<text x="1055" y="593" text-anchor="middle" class="tm">pointer moves to it</text>
+<line x1="781" y1="580" x2="657" y2="580" class="arr" marker-end="url(#f3-arrow)"/>
+<text x="719" y="573" text-anchor="middle" class="lbl">no</text>
+<rect x="465" y="558" width="190" height="44" rx="5" class="stale-box"/>
+<text x="560" y="576" text-anchor="middle" class="tb mono t-stale">stale</text>
+<text x="560" y="593" text-anchor="middle" class="tm">published is newer · unchanged</text>
+<text x="855" y="630" text-anchor="middle" class="tm">publisher credentials · one transaction</text>
+<text x="10" y="668" class="tm">Tasks attempt lineage events to Marquez. Publication works without it.</text>
+</g>
+</svg>
+      </div>
+      <figcaption><b>Figure 4.</b> One request, three phases, one delivery.</figcaption>
+    </figure>
+    <p>Latest means most recently registered delivery for month, whatever its status. Newer means registered later, with higher observation sequence. View unchanged means readers keep previous delivery, or see nothing if month was never published.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Status</th><th>Meaning</th><th>Readers see it</th><th>When a task meets it</th><th>Exit when task returns it</th></tr></thead>
+        <tbody>
+          <tr><td><code>pending</code></td><td>registered, no usable decision yet</td><td>no</td><td>validate runs rules and records a new decision</td><td>1</td></tr>
+          <tr><td><code>validated</code></td><td>every rule passed, publication pending</td><td>no</td><td>publish moves pointer or marks stale</td><td>0</td></tr>
+          <tr><td><code>held</code></td><td>rule failed, evidence stored</td><td>no</td><td>validate returns stored decision without rerunning rules</td><td>3</td></tr>
+          <tr><td><code>published</code></td><td>pointer names it, or named it before newer delivery replaced it</td><td>only while pointer names it</td><td>returns without moving pointer</td><td>0</td></tr>
+          <tr><td><code>stale</code></td><td>passed, newer delivery already published</td><td>no</td><td>returns without moving pointer</td><td>0</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Exit codes apply to validate and publish and follow the status the task returns. A pending delivery validated in the same attempt exits 0 when it becomes validated and 3 when it becomes held. Prepare exits 0 whatever the status of its bound delivery.</p>
+    <p>Held, published and stale are final. Publish also requires a passed report, and DAG reaches it only after validation succeeds.</p>
+    <div class="callouts">
+      <div class="callout">
+        <h3>Why one PostgreSQL lock?</h3>
+        <p>Prepare takes it before it opens its source transaction. Deliveries of a month then get their numbers in the order their source was observed. Without it, two concurrent requests could register an older observation after a newer one and publish it. Fingerprint and copy are separate queries inside that one repeatable read transaction, and both see the same source snapshot. Source writers never take the lock. The snapshot keeps fingerprint and copy consistent against them.</p>
+      </div>
+      <div class="callout">
+        <h3>What does PostgreSQL lock cost?</h3>
+        <p>Little today. Airflow already runs one DAG run at a time. The lock matters for work outside that limit, such as a second Airflow instance or direct calls. It serializes all months. Per month ordering would be enough.</p>
+      </div>
+      <div class="callout">
+        <h3>What does PostgreSQL lock not cover?</h3>
+        <p>Only gate tasks take it, and each releases it when its phase ends. Direct SQL ignores it. Publication transaction protects the pointer on its own.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="contract">
+    <div class="section-head">
+      <div class="for">For engineers and technical leads</div>
+      <h2>Contract and validator boundary</h2>
+      <p>Data Contract CLI measures, the gate decides. Teams write rules for their data. Gate code around the rule engine turns its report into a decision, and swapping the engine means adapting that code.</p>
+    </div>
+    <figure>
+      <div class="scroll">
+        <svg viewBox="0 0 1000 392" role="img" aria-label="Contract SQL feeds native quality checks and held diagnostics. Gate code validates shape, binds delivery identity, interprets report and records decision. Diagnostics reuse reconciliation CTEs from contract.">
+<defs><marker id="fc-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="mk"/></marker></defs>
+<rect x="10" y="16" width="980" height="94" rx="6" class="band"/>
+<text x="24" y="38" class="th">Rules</text>
+<text x="24" y="56" class="tm">per dataset,</text>
+<text x="24" y="71" class="tm">written by data team</text>
+<rect x="10" y="124" width="980" height="162" rx="6" class="band"/>
+<text x="24" y="146" class="th">Delivery gate</text>
+<text x="24" y="164" class="tm">gate code for</text>
+<text x="24" y="179" class="tm">this example</text>
+<rect x="10" y="302" width="980" height="76" rx="6" class="band"/>
+<text x="24" y="324" class="th">Rule engine</text>
+<text x="24" y="342" class="tm">swap needs new</text>
+<text x="24" y="357" class="tm">validate() and</text>
+<text x="24" y="372" class="tm">decision()</text>
+<rect x="160" y="32" width="290" height="58" rx="6" class="box"/>
+<text x="172" y="52" class="mono tb">contracts/orders.yaml</text>
+<text x="172" y="70" class="">SQL rules and thresholds</text>
+<rect x="740" y="32" width="240" height="58" rx="6" class="box"/>
+<text x="752" y="52" class="mono tb">reconciliation_evidence.sql</text>
+<text x="752" y="70" class="tm">counts and bounded examples</text>
+<rect x="160" y="140" width="190" height="102" rx="6" class="box"/>
+<text x="172" y="160" class="mono tb">load_contract()</text>
+<text x="172" y="178" class="">rejects malformed contract</text>
+<rect x="378" y="140" width="164" height="102" rx="6" class="box"/>
+<text x="390" y="160" class="mono tb">bind_contract()</text>
+<text x="390" y="178" class="">binds rules to one delivery</text>
+<rect x="580" y="140" width="180" height="102" rx="6" class="box"/>
+<text x="592" y="160" class="mono tb">decision()</text>
+<text x="592" y="178" class="tm">report must match contract</text>
+<text x="592" y="193" class="">all passed → validated</text>
+<text x="592" y="208" class="t-held">rule failed → held</text>
+<text x="592" y="223" class="t-stale">incomplete → pending</text>
+<rect x="788" y="140" width="192" height="102" rx="6" class="box"/>
+<text x="800" y="160" class="mono tb">record_decision()</text>
+<text x="800" y="178" class="">called by validator role</text>
+<text x="800" y="193" class="">updates only while pending</text>
+<text x="800" y="208" class="">stores report and evidence</text>
+<text x="160" y="262" class="tm">also gate code: request binding,</text>
+<text x="160" y="277" class="tm">sealed staging, publication, lineage</text>
+<rect x="378" y="314" width="262" height="52" rx="6" class="box"/>
+<text x="390" y="334" class="tb">datacontract-cli 1.2.0</text>
+<text x="390" y="352" class="tm">runs rules as reader role</text>
+<text x="660" y="322" class="tm">possible future adapters, unwired</text>
+<rect x="660" y="332" width="90" height="30" rx="4" class="box-dash"/>
+<text x="705" y="352" text-anchor="middle" class="tm">GX Core</text>
+<rect x="760" y="332" width="90" height="30" rx="4" class="box-dash"/>
+<text x="805" y="352" text-anchor="middle" class="tm">dbt-core</text>
+<line x1="255" y1="92" x2="255" y2="138" class="arr" marker-end="url(#fc-arrow)"/>
+<text x="263" y="120" class="lbl">parse</text>
+<line x1="352" y1="191" x2="376" y2="191" class="arr" marker-end="url(#fc-arrow)"/>
+<line x1="460" y1="244" x2="460" y2="312" class="arr" marker-end="url(#fc-arrow)"/>
+<text x="468" y="299" class="lbl">run</text>
+<line x1="610" y1="312" x2="610" y2="244" class="arr" marker-end="url(#fc-arrow)"/>
+<text x="618" y="299" class="lbl">report</text>
+<line x1="762" y1="191" x2="786" y2="191" class="arr" marker-end="url(#fc-arrow)"/>
+<line x1="884" y1="92" x2="884" y2="138" class="arr" marker-end="url(#fc-arrow)"/>
+<text x="876" y="120" text-anchor="end" class="lbl">evidence payload, when held</text>
+</svg>
+      </div>
+      <figcaption><b>Figure 5.</b> Contract and validator boundary.</figcaption>
+    </figure>
+  </section>
+
+  <section id="contract-file">
+    <div class="section-head">
+      <div class="for">For engineers and technical leads</div>
+      <h2>Inside the contract file</h2>
+      <p>Markers 1 to 6 on <code>contracts/orders.yaml</code> change how the gate behaves. Marker 7 lines are documentation and are excluded from contract fingerprint (figure 7).</p>
+    </div>
+    <figure>
+      <div class="scroll">
+        <svg viewBox="0 0 1000 921" role="img" aria-label="Excerpt of contracts/orders.yaml with numbered markers. Business rule elements: delivery scope, required rule ids, thresholds, reconciliation arithmetic and mismatch condition, and the evaluated and violations CTE shape that load_contract enforces and held diagnostics reuse. Identity, connection, names and descriptions are supporting detail.">
+<rect x="16" y="16" width="590" height="889" rx="6" class="box"/>
+<text x="30" y="36" class="tm">contracts/orders.yaml · excerpt</text>
+<text x="30" y="58" class="mono" xml:space="preserve">id: urn:openteams:order-reconciliation</text>
+<circle cx="586" cy="54" r="9" class="box-dash"/><text x="586" y="58" text-anchor="middle" class="tm" style="font-size:11px">6</text>
+<text x="30" y="80" class="mono" xml:space="preserve">version: 1.0.0</text>
+<circle cx="586" cy="76" r="9" class="box-dash"/><text x="586" y="80" text-anchor="middle" class="tm" style="font-size:11px">6</text>
+<text x="30" y="95" class="mono" xml:space="preserve">status: active</text>
+<circle cx="586" cy="91" r="9" class="box-dash"/><text x="586" y="95" text-anchor="middle" class="tm" style="font-size:11px">6</text>
+<text x="30" y="117" class="mono" xml:space="preserve">servers:</text>
+<text x="30" y="132" class="mono" xml:space="preserve">  - server: warehouse</text>
+<circle cx="586" cy="128" r="9" class="box-dash"/><text x="586" y="132" text-anchor="middle" class="tm" style="font-size:11px">6</text>
+<text x="30" y="154" class="mono" xml:space="preserve">schema:</text>
+<text x="30" y="169" class="mono" xml:space="preserve">  - name: staged_order</text>
+<circle cx="586" cy="165" r="9" class="box"/><text x="586" y="169" text-anchor="middle" class="tb" style="font-size:11px">1</text>
+<text x="30" y="191" class="mono" xml:space="preserve">    quality:</text>
+<text x="30" y="206" class="mono" xml:space="preserve">      - id: nonempty</text>
+<circle cx="586" cy="202" r="9" class="box"/><text x="586" y="206" text-anchor="middle" class="tb" style="font-size:11px">2</text>
+<text x="30" y="221" class="mono" xml:space="preserve">        name: Proposed data contains orders</text>
+<circle cx="586" cy="217" r="9" class="box-dash"/><text x="586" y="221" text-anchor="middle" class="tm" style="font-size:11px">7</text>
+<text x="30" y="236" class="mono" xml:space="preserve">        type: sql</text>
+<text x="30" y="251" class="mono" xml:space="preserve">        query: |</text>
+<text x="30" y="266" class="mono" xml:space="preserve">          SELECT COUNT(*)</text>
+<text x="30" y="281" class="mono" xml:space="preserve">          FROM &quot;${schema}&quot;.staged_order AS o</text>
+<text x="30" y="296" class="mono" xml:space="preserve">          WHERE o.delivery_id = &#x27;${DELIVERY_ID}&#x27;::uuid</text>
+<circle cx="586" cy="292" r="9" class="box"/><text x="586" y="296" text-anchor="middle" class="tb" style="font-size:11px">1</text>
+<text x="30" y="311" class="mono" xml:space="preserve">        mustBeGreaterThan: 0</text>
+<circle cx="586" cy="307" r="9" class="box"/><text x="586" y="311" text-anchor="middle" class="tb" style="font-size:11px">3</text>
+<text x="30" y="326" class="mono" xml:space="preserve">      - id: order-charge-match</text>
+<circle cx="586" cy="322" r="9" class="box"/><text x="586" y="326" text-anchor="middle" class="tb" style="font-size:11px">2</text>
+<text x="30" y="341" class="mono" xml:space="preserve">        name: Order totals match line charges</text>
+<circle cx="586" cy="337" r="9" class="box-dash"/><text x="586" y="341" text-anchor="middle" class="tm" style="font-size:11px">7</text>
+<text x="30" y="356" class="mono" xml:space="preserve">        type: sql</text>
+<text x="30" y="371" class="mono" xml:space="preserve">        description: |</text>
+<circle cx="586" cy="367" r="9" class="box-dash"/><text x="586" y="371" text-anchor="middle" class="tm" style="font-size:11px">7</text>
+<text x="30" y="393" class="mono" xml:space="preserve">        query: |</text>
+<text x="30" y="408" class="mono" xml:space="preserve">          WITH evaluated AS (</text>
+<circle cx="586" cy="404" r="9" class="box"/><text x="586" y="408" text-anchor="middle" class="tb" style="font-size:11px">5</text>
+<text x="30" y="423" class="mono" xml:space="preserve">              SELECT</text>
+<text x="30" y="438" class="mono" xml:space="preserve">                  o.order_key,</text>
+<text x="30" y="453" class="mono" xml:space="preserve">                  o.declared_total,</text>
+<text x="30" y="468" class="mono" xml:space="preserve">                  SUM(</text>
+<text x="30" y="483" class="mono" xml:space="preserve">                      trunc(</text>
+<text x="30" y="498" class="mono" xml:space="preserve">                          trunc(l.extended_price * (1 - l.discount), 2)</text>
+<circle cx="586" cy="494" r="9" class="box"/><text x="586" y="498" text-anchor="middle" class="tb" style="font-size:11px">4</text>
+<text x="30" y="513" class="mono" xml:space="preserve">                          * (1 + l.tax),</text>
+<text x="30" y="528" class="mono" xml:space="preserve">                          2</text>
+<text x="30" y="543" class="mono" xml:space="preserve">                      )</text>
+<text x="30" y="558" class="mono" xml:space="preserve">                  ) AS calculated_total,</text>
+<text x="30" y="573" class="mono" xml:space="preserve">                  COUNT(l.line_number) = 0 AS missing_lines</text>
+<circle cx="586" cy="569" r="9" class="box"/><text x="586" y="573" text-anchor="middle" class="tb" style="font-size:11px">4</text>
+<text x="30" y="588" class="mono" xml:space="preserve">              FROM &quot;${schema}&quot;.staged_order AS o</text>
+<text x="30" y="603" class="mono" xml:space="preserve">              LEFT JOIN &quot;${schema}&quot;.staged_lineitem AS l</text>
+<text x="30" y="618" class="mono" xml:space="preserve">                ON l.delivery_id = o.delivery_id</text>
+<text x="30" y="633" class="mono" xml:space="preserve">               AND l.order_key = o.order_key</text>
+<text x="30" y="648" class="mono" xml:space="preserve">              WHERE o.delivery_id = &#x27;${DELIVERY_ID}&#x27;::uuid</text>
+<circle cx="586" cy="644" r="9" class="box"/><text x="586" y="648" text-anchor="middle" class="tb" style="font-size:11px">1</text>
+<text x="30" y="663" class="mono" xml:space="preserve">              GROUP BY o.order_key, o.declared_total</text>
+<text x="30" y="678" class="mono" xml:space="preserve">          ),</text>
+<text x="30" y="693" class="mono" xml:space="preserve">          violations AS (</text>
+<circle cx="586" cy="689" r="9" class="box"/><text x="586" y="693" text-anchor="middle" class="tb" style="font-size:11px">5</text>
+<text x="30" y="708" class="mono" xml:space="preserve">              SELECT</text>
+<text x="30" y="723" class="mono" xml:space="preserve">                  order_key,</text>
+<text x="30" y="738" class="mono" xml:space="preserve">                  declared_total,</text>
+<text x="30" y="753" class="mono" xml:space="preserve">                  calculated_total,</text>
+<text x="30" y="768" class="mono" xml:space="preserve">                  missing_lines,</text>
+<text x="30" y="783" class="mono" xml:space="preserve">                  declared_total - calculated_total AS discrepancy</text>
+<text x="30" y="798" class="mono" xml:space="preserve">              FROM evaluated</text>
+<text x="30" y="813" class="mono" xml:space="preserve">              WHERE missing_lines</text>
+<text x="30" y="828" class="mono" xml:space="preserve">                 OR declared_total IS DISTINCT FROM calculated_total</text>
+<circle cx="586" cy="824" r="9" class="box"/><text x="586" y="828" text-anchor="middle" class="tb" style="font-size:11px">4</text>
+<text x="30" y="843" class="mono" xml:space="preserve">          )</text>
+<text x="30" y="858" class="mono" xml:space="preserve">          SELECT COUNT(*)</text>
+<circle cx="586" cy="854" r="9" class="box"/><text x="586" y="858" text-anchor="middle" class="tb" style="font-size:11px">5</text>
+<text x="30" y="873" class="mono" xml:space="preserve">          FROM violations</text>
+<text x="30" y="888" class="mono" xml:space="preserve">        mustBe: 0</text>
+<circle cx="586" cy="884" r="9" class="box"/><text x="586" y="888" text-anchor="middle" class="tb" style="font-size:11px">3</text>
+<circle cx="636" cy="40" r="9" class="box"/><text x="636" y="44" text-anchor="middle" class="tb" style="font-size:11px">1</text>
+<text x="654" y="44" class="tb">scope</text>
+<text x="654" y="60" class="tm">rules query staged_order rows of one delivery,</text>
+<text x="654" y="75" class="tm">bind_contract() inserts bound delivery id</text>
+<circle cx="636" cy="102" r="9" class="box"/><text x="636" y="106" text-anchor="middle" class="tb" style="font-size:11px">2</text>
+<text x="654" y="106" class="tb">rule ids</text>
+<text x="654" y="122" class="tm">Airflow held error names these rule ids,</text>
+<text x="654" y="137" class="tm">its delivery id locates stored evidence</text>
+<circle cx="636" cy="164" r="9" class="box"/><text x="636" y="168" text-anchor="middle" class="tb" style="font-size:11px">3</text>
+<text x="654" y="168" class="tb">acceptance condition</text>
+<text x="654" y="184" class="tm">COUNT(*) against mustBeGreaterThan or mustBe,</text>
+<text x="654" y="199" class="tm">any failed threshold holds delivery</text>
+<circle cx="636" cy="226" r="9" class="box"/><text x="636" y="230" text-anchor="middle" class="tb" style="font-size:11px">4</text>
+<text x="654" y="230" class="tb">reconciliation</text>
+<text x="654" y="246" class="tm">each line truncated twice to cents, order fails</text>
+<text x="654" y="261" class="tm">when totals differ or lines are missing</text>
+<circle cx="636" cy="288" r="9" class="box"/><text x="636" y="292" text-anchor="middle" class="tb" style="font-size:11px">5</text>
+<text x="654" y="292" class="tb">diagnostic shape</text>
+<text x="654" y="308" class="tm">evaluated and violations CTEs, then COUNT(*),</text>
+<text x="654" y="323" class="tm">load_contract() rejects other shapes,</text>
+<text x="654" y="338" class="tm">held diagnostics reuse both CTEs</text>
+<circle cx="636" cy="365" r="9" class="box-dash"/><text x="636" y="369" text-anchor="middle" class="tm" style="font-size:11px">6</text>
+<text x="654" y="369" class="tm">identity and connection</text>
+<text x="654" y="385" class="tm">id, version, status and one server, checked by</text>
+<text x="654" y="400" class="tm">load_contract() and decision()</text>
+<circle cx="636" cy="427" r="9" class="box-dash"/><text x="636" y="431" text-anchor="middle" class="tm" style="font-size:11px">7</text>
+<text x="654" y="431" class="tm">rule names and descriptions</text>
+<text x="654" y="447" class="tm">documentation only, excluded from</text>
+<text x="654" y="462" class="tm">contract fingerprint</text>
+<text x="626" y="497" class="tm">In valid active contract, changing id, query, threshold,</text>
+<text x="626" y="512" class="tm">version or gate function changes execution digest.</text>
+<text x="626" y="527" class="tm">Next new request stages and checks new delivery.</text>
+</svg>
+      </div>
+      <figcaption><b>Figure 6.</b> Contract file elements and their effect on the pipeline.</figcaption>
+    </figure>
+  </section>
+
+  <section id="fingerprints">
+    <div class="section-head">
+      <div class="for">For engineers</div>
+      <h2>Fingerprints</h2>
+      <p>Three hashes decide whether a run reuses earlier work or starts over. Every delivery stores its input digest and execution digest.</p>
+    </div>
+    <figure>
+      <div class="scroll">
+        <svg viewBox="0 0 940 320" role="img" aria-label="Source rows produce input digest. Contract excluding display names and descriptions produces contract fingerprint. Fingerprint, Data Contract CLI version, gate functions and staged column types produce execution digest. Prepare compares digests with latest delivery. Bound requests must match current execution digest.">
+          <defs>
+            <marker id="fp-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="mk"/></marker>
+          </defs>
+          <rect x="20" y="24" width="250" height="70" rx="6" class="box"/>
+          <text x="34" y="46" class="th">Month's source rows</text>
+<text x="34" y="66" class="tm">orders: key, date, total</text>
+<text x="34" y="84" class="tm">order lines: price, discount, tax</text>
+          <rect x="20" y="118" width="250" height="70" rx="6" class="box"/>
+          <text x="34" y="140" class="th">Contract file</text>
+<text x="34" y="160" class="tm">rules, thresholds, ids, server</text>
+<text x="34" y="178" class="tm">excluded: display names, descriptions</text>
+          <rect x="20" y="212" width="250" height="90" rx="6" class="box"/>
+          <text x="34" y="234" class="th">Covered runtime</text>
+<text x="34" y="254" class="tm">datacontract-cli version</text>
+<text x="34" y="272" class="tm">functions in gate schema</text>
+<text x="34" y="290" class="tm">staged column types</text>
+
+          <rect x="330" y="36" width="180" height="46" rx="6" class="box"/>
+          <text x="344" y="56" class="tb">input digest</text>
+          <text x="344" y="73" class="tm">source rows in fixed order</text>
+          <rect x="330" y="130" width="180" height="46" rx="6" class="box"/>
+          <text x="344" y="150" class="tb">contract fingerprint</text>
+          <text x="344" y="167" class="tm">display text omitted</text>
+          <rect x="330" y="232" width="180" height="52" rx="6" class="box"/>
+          <text x="344" y="254" class="tb">execution digest</text>
+          <text x="344" y="272" class="tm">contract + covered runtime</text>
+
+          <line x1="272" y1="59" x2="328" y2="59" class="arr" marker-end="url(#fp-arrow)"/>
+          <line x1="272" y1="153" x2="328" y2="153" class="arr" marker-end="url(#fp-arrow)"/>
+          <line x1="272" y1="258" x2="328" y2="258" class="arr" marker-end="url(#fp-arrow)"/>
+          <line x1="420" y1="178" x2="420" y2="230" class="arr" marker-end="url(#fp-arrow)"/>
+          <text x="428" y="208" class="lbl tm">included</text>
+
+          <rect x="580" y="24" width="340" height="110" rx="6" class="box"/>
+          <text x="594" y="46" class="th">New request in prepare</text>
+<text x="594" y="74">Same digests as month's latest delivery?</text>
+          <text x="594" y="104">yes → bind to it, copy nothing</text>
+          <text x="594" y="122">no → stage new delivery</text>
+
+          <rect x="580" y="176" width="340" height="126" rx="6" class="box"/>
+          <text x="594" y="198" class="th">Any bound request</text>
+          <text x="594" y="216" class="tm">retried prepare, validate, publish</text>
+<text x="594" y="244">Built under current execution digest?</text>
+          <text x="594" y="274">yes → continue</text>
+          <text x="594" y="292">no → refuse, new run re-checks</text>
+
+          <line x1="512" y1="59" x2="578" y2="59" class="arr" marker-end="url(#fp-arrow)"/>
+          <text x="545" y="52" text-anchor="middle" class="lbl tm">compare</text>
+          <line x1="512" y1="246" x2="578" y2="112" class="arr" marker-end="url(#fp-arrow)"/>
+          <text x="545" y="176" text-anchor="middle" class="lbl tm">compare</text>
+          <line x1="512" y1="264" x2="578" y2="250" class="arr" marker-end="url(#fp-arrow)"/>
+          <text x="545" y="250" text-anchor="middle" class="lbl tm">compare</text>
+        </svg>
+      </div>
+      <figcaption><b>Figure 7.</b> Inputs to delivery reuse and replay decisions.</figcaption>
+    </figure>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Change</th><th>Effect on next run</th></tr></thead>
+        <tbody>
+          <tr><td>Rule wording (name, description)</td><td>No new delivery. Existing deliveries and replays stay valid.</td></tr>
+          <tr><td>Rule SQL, threshold, new rule</td><td>Execution digest changes. Next run creates and validates new delivery. Replaying old request is refused.</td></tr>
+          <tr><td>Gate SQL function or Data Contract CLI version</td><td>Same as rule change, both are part of execution digest.</td></tr>
+          <tr><td>Application code, including <code>decision()</code></td><td>Execution digest unchanged. Decided deliveries keep their status. Pending deliveries use new code.</td></tr>
+          <tr><td>Month's source rows</td><td>Input digest changes. Next run creates new delivery.</td></tr>
+          <tr><td>Nothing</td><td>Run binds to month's latest delivery and copies no rows. Outcome follows its status, see table under figure 4.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+
+  <section id="limits">
+    <div class="section-head">
+      <div class="for">For engineers and technical leads</div>
+      <h2>What the contract does not solve</h2>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Risk</th><th>Protection today</th><th>Remaining limit</th></tr></thead>
+        <tbody>
+          <tr><td>Diagnostics drifting from rule</td><td>held diagnostics reuse evaluated and violations CTEs from contract</td><td>parser checks shape only, business meaning and row grain unchecked</td></tr>
+          <tr><td>Reusing obsolete validation</td><td>execution digest</td><td>covered changes detected, semantic correctness unchecked</td></tr>
+          <tr><td>Rendered evidence SQL</td><td>sqlglot pinned, its version and rendered query stored in evidence digest</td><td>diagnostics run sqlglot rendering of rule CTEs, equivalence rests on that round trip</td></tr>
+          <tr><td>Invalid business definition</td><td>review and scenario tests with fixed expected totals</td><td>consistent but incorrect formula can still pass</td></tr>
+          <tr><td>Missing or stale input</td><td><code>nonempty</code> and <code>order-charge-match</code></td><td>missing individual orders, stale source and offsetting line errors undetected, as contract <code>limitations</code> field states</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="roles">
+    <div class="section-head">
+      <div class="for">For engineers and technical leads</div>
+      <h2>Ownership and permissions</h2>
+      <p>Four login roles take part. The critical separation is between validator role, which records the verdict, and publisher role, which moves publication pointer. Neither can perform the other's step. The source reader and reader roles only supply data access.</p>
+    </div>
+    <div class="table-wrap">
+      <table class="tasks">
+        <thead><tr><th>Task</th><th>Secret</th><th>Credentials present</th><th>Permitted action</th><th>Cannot do alone</th></tr></thead>
+        <tbody>
+          <tr><td><code>prepare_delivery</code></td><td><code>ukeire-runtime</code></td><td>source reader<br>publisher</td><td>read source rows, stage rows, register and bind delivery</td><td>record decision</td></tr>
+          <tr><td><code>validate_delivery</code></td><td><code>ukeire-validator</code></td><td>reader<br>validator</td><td>run checks and diagnostics as reader, record decision as validator</td><td>stage rows or publish</td></tr>
+          <tr><td><code>publish_delivery</code></td><td><code>ukeire-runtime</code></td><td>source reader<br>publisher</td><td>move pointer through guarded function</td><td>record passing decision</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p><strong>Owner controls gate.</strong> Owner role cannot log in and owns every gate table and function. <code>register_delivery</code>, <code>bind_request</code>, <code>record_decision</code> and <code>publish_delivery</code> run with its privileges. Target store administrator can override the gate, and source administrator controls source access. In bundled store both databases share one Postgres instance, and <code>make store-up</code> requires one administrator login for both.</p>
+    <p><strong>Validator report remains trusted input.</strong> The database trusts validator credential to submit a truthful report. <code>record_decision</code> stores it without rerunning Data Contract CLI, and the publisher cannot submit a decision.</p>
+    <p><strong>No consumer role yet.</strong> Reader role runs validation SQL and can inspect gate data. A deployment would add a read only role with CONNECT on target database, USAGE on target schema and SELECT on the two accepted views.</p>
+  </section>
+
+  <section id="deploy">
+    <div class="section-head">
+      <div class="for">For engineers</div>
+      <h2>Where it runs</h2>
+      <p>Kubernetes handles execution and credential distribution. Business correctness stays with the gate. DAG defines prepare, validate and publish tasks. Each executed task attempt runs in its own pod with credentials from its Secret, and publish runs only after validation succeeds. Prepare and publish share one Secret, and validate has its own. PostgreSQL keeps deliveries and decisions after the pods end. Marquez records lineage and has no say in publication.</p>
+    </div>
+    <figure>
+      <div class="scroll">
+        <svg viewBox="0 0 960 330" role="img" aria-label="Four responsibilities. Airflow runs prepare, validate and publish in order, and publish runs only after validation succeeds. Each task runs in its own pod with credentials from its Secret. PostgreSQL store keeps deliveries and decisions after pods end. Marquez records lineage, and publication works without it.">
+<defs><marker id="f8-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="mk"/></marker></defs>
+<rect x="20" y="16" width="380" height="298" rx="8" class="band"/>
+<text x="36" y="38" class="tm">namespace <tspan class="mono">AIRFLOW_NAMESPACE</tspan></text>
+<rect x="480" y="16" width="460" height="298" rx="8" class="band"/>
+<text x="496" y="38" class="tm">namespace <tspan class="mono">ukeire</tspan></text>
+<rect x="40" y="56" width="340" height="76" rx="6" class="box"/>
+<text x="56" y="81" class="tb">Airflow</text>
+<text x="56" y="100" class="tm">runs prepare, validate, publish in order</text>
+<text x="56" y="116" class="tm">publish only after validation succeeds</text>
+<rect x="40" y="222" width="340" height="76" rx="6" class="box"/>
+<text x="56" y="247" class="tb">Marquez</text>
+<text x="56" y="266" class="tm">records lineage events</text>
+<text x="56" y="282" class="tm">publication works without it</text>
+<rect x="500" y="56" width="420" height="76" rx="6" class="box"/>
+<text x="516" y="81" class="tb">Task pods</text>
+<text x="516" y="100" class="tm">one pod per executed task attempt</text>
+<text x="516" y="116" class="tm">removed when done</text>
+<rect x="500" y="162" width="196" height="40" rx="5" class="box"/><text x="510" y="179" class="mono" style="font-size:11px">Secret ukeire-runtime</text><text x="510" y="194" class="tm">publisher, source reader</text>
+<rect x="724" y="162" width="196" height="40" rx="5" class="box"/><text x="734" y="179" class="mono" style="font-size:11px">Secret ukeire-validator</text><text x="734" y="194" class="tm">validator, reader</text>
+<rect x="500" y="222" width="420" height="76" rx="6" class="box"/>
+<text x="516" y="247" class="tb">PostgreSQL store</text>
+<text x="516" y="266" class="tm">keeps deliveries and decisions after pods end</text>
+<text x="516" y="282" class="tm">source database and target database</text>
+<line x1="382" y1="94" x2="498" y2="94" class="arr" marker-end="url(#f8-arrow)"/>
+<text x="440" y="86" text-anchor="middle" class="lbl">starts pods</text>
+<line x1="598" y1="160" x2="598" y2="134" class="arr" marker-end="url(#f8-arrow)"/>
+<line x1="822" y1="160" x2="822" y2="134" class="arr" marker-end="url(#f8-arrow)"/>
+<line x1="710" y1="134" x2="710" y2="220" class="arr" marker-end="url(#f8-arrow)"/>
+<text x="716" y="150" class="lbl">SQL</text>
+<line x1="498" y1="124" x2="382" y2="250" class="arr" marker-end="url(#f8-arrow)"/>
+<text x="452" y="206" text-anchor="middle" class="lbl">lineage events</text>
+</svg>
+      </div>
+      <figcaption><b>Figure 8.</b> Deployment on the kind-ukeire cluster.</figcaption>
+    </figure>
+
+    <p>Airflow and Marquez come from Data Engineering Pack. The example adds one namespace for its store and task pods, and keeps business data out of Airflow and Marquez metadata databases. <code>dag-deploy</code> writes DAG ConfigMap and identity Variable, <code>store-up</code> and <code>store-init</code> build <code>ukeire</code> namespace, and <code>source-*</code> commands change <code>tpch_current</code> to stage the demo. Role <code>ukeire-launcher</code> lets Airflow worker create task pods in that namespace.</p>
+  </section>
+
+  <section id="role-config">
+    <div class="section-head">
+      <div class="for">Appendix · configuration</div>
+      <h2>Role names in configuration</h2>
+    </div>
+    <p>Role names come from settings. <code>make store-up</code> rejects any two logins that share a username or password and an owner name equal to any login, then writes each name into a task Secret, <code>make store-init</code> creates the role through its SQL placeholder, and each task pod connects with the login its Secret provides under a generic variable. <code>TARGET_DB_USER</code> is the publisher in <code>ukeire-runtime</code> and the validator in <code>ukeire-validator</code>.</p>
+    <div class="table-wrap">
+      <table class="tasks">
+        <thead><tr><th>Role</th><th>Settings</th><th>SQL placeholder</th><th>Task pod variable</th></tr></thead>
+        <tbody>
+          <tr><td>owner</td><td><code>TARGET_DB_OWNER_ROLE</code></td><td><code>{target_owner}</code></td><td>none, <code>NOLOGIN</code></td></tr>
+          <tr><td>publisher</td><td><code>TARGET_PUBLISHER_USER</code><br><code>TARGET_PUBLISHER_PASSWORD</code></td><td><code>{target_publisher}</code></td><td><code>TARGET_DB_USER</code> in <code>ukeire-runtime</code></td></tr>
+          <tr><td>validator</td><td><code>TARGET_VALIDATOR_USER</code><br><code>TARGET_VALIDATOR_PASSWORD</code></td><td><code>{target_validator}</code></td><td><code>TARGET_DB_USER</code> in <code>ukeire-validator</code></td></tr>
+          <tr><td>reader</td><td><code>TARGET_READER_USER</code><br><code>TARGET_READER_PASSWORD</code></td><td><code>{target_reader}</code></td><td><code>DATACONTRACT_POSTGRES_USERNAME</code> in <code>ukeire-validator</code></td></tr>
+          <tr><td>source reader</td><td><code>SOURCE_DB_USER</code><br><code>SOURCE_DB_PASSWORD</code></td><td><code>{source_user}</code></td><td><code>SOURCE_DB_USER</code> in <code>ukeire-runtime</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="guards">
+    <div class="section-head">
+      <div class="for">Appendix · engineering</div>
+      <h2>Database guards</h2>
+      <p>Every guard below lives in the target or source database, or in the session settings of task pods. In bundled store one superuser, <code>STORE_ADMIN_USER</code>, administers both databases and can bypass all of them. With separate source and target instances, each administrator can bypass the guards in its own database.</p>
+    </div>
+    <h3>Ownership and grants</h3>
+    <div class="table-wrap">
+      <table class="guards">
+        <thead><tr><th>Guard</th><th>Defined in</th><th>Enforces</th></tr></thead>
+        <tbody>
+          <tr><td>owner role, <code>TARGET_DB_OWNER_ROLE</code></td><td><code>sql/setup/target_roles.sql</code></td><td>created <code>NOLOGIN</code>, no session can authenticate as it</td></tr>
+          <tr><td>object ownership</td><td><code>sql/setup/owner_role.sql</code>, <code>sql/setup/target_ownership.sql</code></td><td>initialization runs <code>SET LOCAL ROLE {target_owner}</code> inside its transaction, making owner role owner of gate schema, tables, views, triggers and functions, <code>ALTER DATABASE {target_database} OWNER TO {target_owner}</code> makes it database owner</td></tr>
+          <tr><td>database connection</td><td><code>sql/setup/target_access.sql</code>, <code>sql/setup/source_access.sql</code></td><td><code>REVOKE ALL ON DATABASE … FROM public</code> on target and source databases. Runtime roles below receive explicit CONNECT grants</td></tr>
+          <tr><td>publisher role</td><td><code>sql/setup/target_access.sql</code></td><td>CONNECT, USAGE on gate schema, SELECT on every gate table and view, INSERT on <code>staged_order</code> and <code>staged_lineitem</code> only, EXECUTE on <code>register_delivery</code>, <code>bind_request</code>, <code>publish_delivery</code></td></tr>
+          <tr><td>validator role</td><td><code>sql/setup/target_access.sql</code></td><td>CONNECT, USAGE on gate schema, SELECT on every gate table and view, EXECUTE on <code>record_decision</code></td></tr>
+          <tr><td>reader role</td><td><code>sql/setup/target_access.sql</code></td><td>CONNECT and TEMPORARY, USAGE on gate schema, SELECT on every gate table and view</td></tr>
+          <tr><td>source reader role</td><td><code>sql/setup/source_access.sql</code></td><td>CONNECT, USAGE on <code>tpch_current</code>, SELECT on <code>tpch_current.orders</code> and <code>tpch_current.lineitem</code> only. No access to <code>tpch_raw</code></td></tr>
+          <tr><td>function EXECUTE</td><td><code>sql/setup/target_access.sql</code></td><td><code>REVOKE EXECUTE ON ALL FUNCTIONS</code> from PUBLIC in gate schema</td></tr>
+          <tr><td>UPDATE, DELETE, TRUNCATE</td><td>absence of grants</td><td>no runtime login role holds UPDATE, DELETE or TRUNCATE on any gate table, TRUNCATE is blocked by privileges only, row triggers do not fire on TRUNCATE</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>Staged rows</h3>
+    <div class="table-wrap">
+      <table class="guards">
+        <thead><tr><th>Guard</th><th>Defined in</th><th>Enforces</th></tr></thead>
+        <tbody>
+          <tr><td><code>sealed_order</code>, <code>sealed_lineitem</code> triggers</td><td><code>sql/setup/publication.sql</code></td><td><code>BEFORE INSERT OR UPDATE OR DELETE … FOR EACH ROW</code> calls <code>seal_delivery()</code>, which raises <em>Registered delivery cannot change</em> when old or new <code>delivery_id</code> exists in <code>delivery</code></td></tr>
+          <tr><td><code>staged_order_delivery_fkey</code></td><td><code>sql/setup/publication.sql</code></td><td><code>DEFERRABLE INITIALLY DEFERRED</code> foreign key from <code>staged_order.delivery_id</code> to <code>delivery</code>. Commit fails when staged orders have no registered delivery</td></tr>
+          <tr><td><code>staged_lineitem</code> foreign key</td><td><code>sql/setup/staging.sql</code></td><td><code>(delivery_id, order_key)</code> must exist in <code>staged_order</code>, line item needs its order in same delivery</td></tr>
+          <tr><td>primary keys</td><td><code>sql/setup/staging.sql</code></td><td><code>(delivery_id, order_key)</code> on orders, <code>(delivery_id, order_key, line_number)</code> on line items</td></tr>
+          <tr><td>value checks</td><td><code>sql/setup/staging.sql</code></td><td>every column <code>NOT NULL</code>, <code>declared_total &gt;= 0</code>, <code>line_number &gt; 0</code>, <code>extended_price &gt;= 0</code>, <code>discount</code> and <code>tax</code> between 0 and 1</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>Deliveries, requests and publication</h3>
+    <div class="table-wrap">
+      <table class="guards">
+        <thead><tr><th>Guard</th><th>Defined in</th><th>Enforces</th></tr></thead>
+        <tbody>
+          <tr><td><code>delivery</code> checks</td><td><code>sql/setup/publication.sql</code></td><td><code>reporting_month</code> is first day of month, <code>status</code> is one of five values, <code>report</code> required unless status is <code>pending</code></td></tr>
+          <tr><td><code>observation_sequence</code></td><td><code>sql/setup/publication.sql</code></td><td><code>GENERATED ALWAYS AS IDENTITY UNIQUE</code>, assigned by database at registration, callers cannot supply it</td></tr>
+          <tr><td><code>delivery_request</code> key</td><td><code>sql/setup/publication.sql</code></td><td>primary key <code>(airflow_instance_id, request_key, reporting_month)</code> allows one binding per request, <code>request_key</code> 1 to 1024 bytes, foreign key to <code>delivery</code></td></tr>
+          <tr><td><code>publication</code> key</td><td><code>sql/setup/publication.sql</code></td><td>primary key <code>reporting_month</code> allows one pointer per month, foreign key to <code>delivery</code></td></tr>
+          <tr><td><code>accepted_order</code>, <code>accepted_lineitem</code></td><td><code>sql/setup/publication.sql</code></td><td>views join staged rows to <code>publication</code>, only rows of pointed delivery are visible</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>Gate functions</h3>
+    <div class="table-wrap">
+      <table class="guards">
+        <thead><tr><th>Guard</th><th>Defined in</th><th>Enforces</th></tr></thead>
+        <tbody>
+          <tr><td><code>register_delivery</code></td><td><code>sql/setup/delivery_functions.sql</code></td><td>raises <em>Staged order falls outside delivery month</em> when any staged order of delivery lies outside month, then inserts delivery</td></tr>
+          <tr><td><code>bind_request</code></td><td><code>sql/setup/delivery_functions.sql</code></td><td>raises <em>Request month does not match registered delivery</em> when delivery is missing or belongs to another month, second binding of same request fails on primary key</td></tr>
+          <tr><td><code>record_decision</code></td><td><code>sql/setup/decision_function.sql</code></td><td>updates status, report and evidence only when current status is <code>pending</code>, new status is <code>pending</code>, <code>validated</code> or <code>held</code>, and report is not null, otherwise it updates no row and task fails</td></tr>
+          <tr><td><code>publish_delivery</code></td><td><code>sql/setup/delivery_functions.sql</code></td><td>locks delivery row <code>FOR UPDATE</code>, raises unless status is <code>validated</code> and <code>report -&gt;&gt; 'result'</code> is <code>passed</code>, moves pointer only when <code>observation_sequence</code> is greater than published one, then sets <code>published</code> or <code>stale</code> in same transaction</td></tr>
+          <tr><td>pinned search path</td><td>all four functions above</td><td><code>SECURITY DEFINER</code> with <code>SET search_path = pg_catalog, pg_temp</code>. Objects in caller's search path cannot be substituted while function runs with owner privileges</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>Sessions</h3>
+    <div class="table-wrap">
+      <table class="guards">
+        <thead><tr><th>Guard</th><th>Defined in</th><th>Enforces</th></tr></thead>
+        <tbody>
+          <tr><td>PostgreSQL advisory lock, cooperative</td><td><code>sql/lock.sql</code></td><td>each application task takes <code>pg_advisory_lock(hashtextextended(TARGET_DB_SCHEMA, 0))</code> for its phase, serializing gate phases across months and requests, direct database calls do not take it, and database does not enforce it</td></tr>
+          <tr><td>time limits</td><td><code>ukeire-settings</code> ConfigMap</td><td><code>PGOPTIONS</code> sets <code>statement_timeout</code> (<code>DB_STATEMENT_TIMEOUT_MS</code>) and <code>lock_timeout</code> (<code>DB_LOCK_TIMEOUT_MS</code>) for every task session</td></tr>
+          <tr><td>source snapshot</td><td><code>src/contract_delivery/delivery.py</code></td><td>prepare reads source in one <code>REPEATABLE READ</code> transaction, input digest and staged copy see same rows</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+<script>
+(() => {
+  const controls = document.querySelector("[data-reveal]");
+  const steps = [...controls.closest("figure").querySelectorAll("g[data-step]")];
+  const status = controls.querySelector("output");
+  let shown = steps.length;
+  const render = () => {
+    steps.forEach((step, index) => { step.style.visibility = index < shown ? "" : "hidden"; });
+    status.textContent = shown === steps.length ? "All steps" : `Step ${shown} of ${steps.length}`;
+  };
+  const actions = {
+    start: () => 1,
+    back: () => Math.max(1, shown - 1),
+    next: () => Math.min(steps.length, shown + 1),
+    all: () => steps.length,
+  };
+  controls.addEventListener("click", (event) => {
+    const action = event.target.closest("button")?.dataset.action;
+    if (action) { shown = actions[action](); render(); }
+  });
+})();
+</script>
+</main>

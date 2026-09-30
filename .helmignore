@@ -1,8 +1,9 @@
-.git/
+.git
 .github/
 .worktrees/
 ci/
 tests/
+examples/
 scripts/lint-*.py
 scripts/*-ci-*
 scripts/build-chart-dependencies.sh
@@ -14,3 +15,5 @@ __pycache__/
 /*.tgz
 .DS_Store
 Thumbs.db
+CLAUDE.md
+AGENTS.md

@@ -1,0 +1,100 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ukeire-init
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 300
+  template:
+    spec:
+      restartPolicy: Never
+      initContainers:
+        - name: source
+          image: postgres:17.11-bookworm
+          command:
+            - sh
+            - -ec
+            - |
+              expected_store=ukeire-store:5432
+              if [ "$SOURCE_DB_HOST:$SOURCE_DB_PORT" != "$expected_store" ] ||
+                 [ "$TARGET_DB_HOST:$TARGET_DB_PORT" != "$expected_store" ] ||
+                 [ "$PGHOST:$PGPORT" != "$expected_store" ]; then
+                echo 'Bundled source setup requires source and target in Ukeire store' >&2
+                exit 1
+              fi
+              if [ "$SOURCE_DB_NAME" = "$TARGET_DB_NAME" ]; then
+                echo 'Source and target database names must differ' >&2
+                exit 1
+              fi
+              if [ "$SOURCE_DB_SCHEMA" != tpch_current ]; then
+                echo 'Bundled source setup requires tpch_current schema' >&2
+                exit 1
+              fi
+              createdb "$TARGET_DB_NAME"
+              source_cmd() {
+                PGHOST="$SOURCE_DB_HOST" PGPORT="$SOURCE_DB_PORT" \
+                  PGUSER="$SOURCE_ADMIN_USER" PGPASSWORD="$SOURCE_ADMIN_PASSWORD" "$@"
+              }
+              source_cmd createdb "$SOURCE_DB_NAME"
+              source_cmd psql -X --single-transaction -v ON_ERROR_STOP=1 -d "$SOURCE_DB_NAME" -f /source/generate_tpch_source.sql
+              source_cmd psql -X --single-transaction -v ON_ERROR_STOP=1 -d "$SOURCE_DB_NAME" -f /source/prepare_tpch_source.sql
+          envFrom:
+            - secretRef:
+                name: ukeire-store-admin
+            - secretRef:
+                name: ukeire-source-admin
+            - secretRef:
+                name: ukeire-runtime
+          volumeMounts:
+            - name: source
+              mountPath: /source
+              readOnly: true
+      containers:
+        - name: initialize
+          image: ukeire:dev
+          imagePullPolicy: IfNotPresent
+          args: ["init"]
+          envFrom:
+            - configMapRef:
+                name: ukeire-settings
+            - secretRef:
+                name: ukeire-store-admin
+            - secretRef:
+                name: ukeire-source-admin
+            - secretRef:
+                name: ukeire-runtime
+          env:
+            - name: TARGET_PUBLISHER_USER
+              valueFrom:
+                secretKeyRef:
+                  name: ukeire-runtime
+                  key: TARGET_DB_USER
+            - name: TARGET_PUBLISHER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ukeire-runtime
+                  key: TARGET_DB_PASSWORD
+            - name: TARGET_READER_USER
+              valueFrom:
+                secretKeyRef:
+                  name: ukeire-validator
+                  key: DATACONTRACT_POSTGRES_USERNAME
+            - name: TARGET_READER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ukeire-validator
+                  key: DATACONTRACT_POSTGRES_PASSWORD
+            - name: TARGET_VALIDATOR_USER
+              valueFrom:
+                secretKeyRef:
+                  name: ukeire-validator
+                  key: TARGET_DB_USER
+            - name: TARGET_VALIDATOR_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ukeire-validator
+                  key: TARGET_DB_PASSWORD
+      volumes:
+        - name: source
+          configMap:
+            name: ukeire-source

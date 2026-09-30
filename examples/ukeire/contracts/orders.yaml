@@ -1,0 +1,72 @@
+apiVersion: v3.2.0
+kind: DataContract
+id: urn:openteams:order-reconciliation
+name: Order total reconciliation
+version: 1.0.0
+status: active
+description:
+  purpose: Block publication when order totals disagree with order lines.
+  usage: Check one registered set of proposed orders.
+  limitations: >
+    Checks cannot detect missing individual orders or stale source data.
+    Offsetting line errors can pass.
+servers:
+  - server: warehouse
+    type: postgres
+    host: ${TARGET_DB_HOST}
+    port: ${TARGET_DB_PORT}
+    database: ${TARGET_DB_NAME}
+    schema: ${TARGET_DB_SCHEMA}
+schema:
+  - name: staged_order
+    description: Orders proposed for publication, one row per order and delivery.
+    quality:
+      - id: nonempty
+        name: Proposed data contains orders
+        type: sql
+        query: |
+          SELECT COUNT(*)
+          FROM "${schema}".staged_order AS o
+          WHERE o.delivery_id = '${DELIVERY_ID}'::uuid
+        mustBeGreaterThan: 0
+      - id: order-charge-match
+        name: Order totals match line charges
+        type: sql
+        description: |
+          Each order total must equal sum of line charges after discount and tax.
+          Discounted and taxed amounts are truncated to cents. Orders without lines fail.
+          Formula reference: TPC H 3.0.1, section 3.3.2.1.
+        query: |
+          WITH evaluated AS (
+              SELECT
+                  o.order_key,
+                  o.declared_total,
+                  SUM(
+                      trunc(
+                          trunc(l.extended_price * (1 - l.discount), 2)
+                          * (1 + l.tax),
+                          2
+                      )
+                  ) AS calculated_total,
+                  COUNT(l.line_number) = 0 AS missing_lines
+              FROM "${schema}".staged_order AS o
+              LEFT JOIN "${schema}".staged_lineitem AS l
+                ON l.delivery_id = o.delivery_id
+               AND l.order_key = o.order_key
+              WHERE o.delivery_id = '${DELIVERY_ID}'::uuid
+              GROUP BY o.order_key, o.declared_total
+          ),
+          violations AS (
+              SELECT
+                  order_key,
+                  declared_total,
+                  calculated_total,
+                  missing_lines,
+                  declared_total - calculated_total AS discrepancy
+              FROM evaluated
+              WHERE missing_lines
+                 OR declared_total IS DISTINCT FROM calculated_total
+          )
+          SELECT COUNT(*)
+          FROM violations
+        mustBe: 0

@@ -1,0 +1,33 @@
+global:
+  nebari:
+    baseDomain: nebari.local
+
+nebariapp:
+  airflow:
+    auth:
+      enabled: false
+  marquez:
+    auth:
+      enabled: false
+  marquezApi:
+    auth:
+      enabled: false
+
+airflow:
+  config:
+    dag_processor:
+      refresh_interval: "30"
+  connections:
+    enabled: false
+  dags:
+    gitSync:
+      enabled: false
+  keycloakWebSSO:
+    enabled: false
+  pipPackages:
+    enabledProfiles: []
+
+marquez:
+  postgresql:
+    auth:
+      password: marquez-dev

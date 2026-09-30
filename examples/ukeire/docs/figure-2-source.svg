@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="196" viewBox="0 0 760 196" role="img" aria-label="Source tables. orders holds one customer order per row with order_key as primary key, order_date and total_price. lineitem holds item entries with order_key referencing orders, line_number, extended_price, discount and tax, keyed by order_key and line_number. One order has many lines.">
+<style>
+svg { color: #17202a; }
+.bg { fill: #ffffff; }
+text { font-family: "Source Sans 3", "Segoe UI", Arial, sans-serif; font-size: 12.5px; fill: currentColor; }
+.tb { font-weight: 600; }
+.th { font-family: "Instrument Sans", "Helvetica Neue", Arial, sans-serif; font-weight: 600; font-size: 13px; }
+.tm { fill: #5b6674; font-size: 11.5px; }
+.mono { font-family: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 11.5px; }
+.cmd { font-family: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 10px; fill: #5b6674; }
+.lbl { font-size: 11.5px; paint-order: stroke; stroke: #ffffff; stroke-width: 4px; stroke-linejoin: round; }
+.lbl-accent { fill: #1d5ea6; }
+.lbl-held { fill: #b0521c; }
+.t-ok { fill: #2b7a4c; }
+.t-held { fill: #b0521c; }
+.t-accent { fill: #1d5ea6; }
+.t-stale { fill: #7b8693; }
+.box { fill: #ffffff; stroke: #c3ccd6; stroke-width: 1.2; }
+.box-dash { fill: #ffffff; stroke: #c3ccd6; stroke-width: 1.2; stroke-dasharray: 4 3; }
+.band { fill: #e8ecf0; }
+.band-accent { fill: #e1ebf6; }
+.ok-box { fill: #e0f0e6; stroke: #2b7a4c; stroke-width: 1.3; }
+.ok-line { fill: #ffffff; stroke: #2b7a4c; stroke-width: 1.3; }
+.held-box { fill: #f7e5d9; stroke: #b0521c; stroke-width: 1.3; }
+.accent-box { fill: #e1ebf6; stroke: #1d5ea6; stroke-width: 1.3; }
+.stale-box { fill: #ffffff; stroke: #7b8693; stroke-width: 1.2; stroke-dasharray: 4 3; }
+.arr { stroke: currentColor; stroke-width: 1.3; fill: none; }
+.arr-accent { stroke: #1d5ea6; stroke-width: 1.5; fill: none; }
+.arr-muted { stroke: #5b6674; stroke-width: 1.2; fill: none; stroke-dasharray: 5 4; }
+.arr-held { stroke: #b0521c; stroke-width: 2; fill: none; }
+.life { stroke: #c3ccd6; stroke-width: 1.2; stroke-dasharray: 3 4; }
+.rail-ok { stroke: #2b7a4c; stroke-width: 4; opacity: 0.35; }
+.rule { stroke: #c3ccd6; stroke-width: 1; stroke-dasharray: 4 4; }
+.mk { fill: currentColor; }
+.mk-accent { fill: #1d5ea6; }
+.mk-muted { fill: #5b6674; }
+.dot { fill: currentColor; }
+@media (prefers-color-scheme: dark) {
+svg { color: #e4e9ef; }
+.bg { fill: #161d25; }
+text { font-family: "Source Sans 3", "Segoe UI", Arial, sans-serif; font-size: 12.5px; fill: currentColor; }
+.tb { font-weight: 600; }
+.th { font-family: "Instrument Sans", "Helvetica Neue", Arial, sans-serif; font-weight: 600; font-size: 13px; }
+.tm { fill: #97a3b0; font-size: 11.5px; }
+.mono { font-family: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 11.5px; }
+.cmd { font-family: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 10px; fill: #97a3b0; }
+.lbl { font-size: 11.5px; paint-order: stroke; stroke: #161d25; stroke-width: 4px; stroke-linejoin: round; }
+.lbl-accent { fill: #72aaea; }
+.lbl-held { fill: #e7955f; }
+.t-ok { fill: #62c08b; }
+.t-held { fill: #e7955f; }
+.t-accent { fill: #72aaea; }
+.t-stale { fill: #8c97a4; }
+.box { fill: #161d25; stroke: #34404d; stroke-width: 1.2; }
+.box-dash { fill: #161d25; stroke: #34404d; stroke-width: 1.2; stroke-dasharray: 4 3; }
+.band { fill: #1c242e; }
+.band-accent { fill: #172a41; }
+.ok-box { fill: #16311f; stroke: #62c08b; stroke-width: 1.3; }
+.ok-line { fill: #161d25; stroke: #62c08b; stroke-width: 1.3; }
+.held-box { fill: #3a2416; stroke: #e7955f; stroke-width: 1.3; }
+.accent-box { fill: #172a41; stroke: #72aaea; stroke-width: 1.3; }
+.stale-box { fill: #161d25; stroke: #8c97a4; stroke-width: 1.2; stroke-dasharray: 4 3; }
+.arr { stroke: currentColor; stroke-width: 1.3; fill: none; }
+.arr-accent { stroke: #72aaea; stroke-width: 1.5; fill: none; }
+.arr-muted { stroke: #97a3b0; stroke-width: 1.2; fill: none; stroke-dasharray: 5 4; }
+.arr-held { stroke: #e7955f; stroke-width: 2; fill: none; }
+.life { stroke: #34404d; stroke-width: 1.2; stroke-dasharray: 3 4; }
+.rail-ok { stroke: #62c08b; stroke-width: 4; opacity: 0.35; }
+.rule { stroke: #34404d; stroke-width: 1; stroke-dasharray: 4 4; }
+.mk { fill: currentColor; }
+.mk-accent { fill: #72aaea; }
+.mk-muted { fill: #97a3b0; }
+.dot { fill: currentColor; }
+}
+</style>
+<rect class="bg" x="0" y="0" width="760" height="196"/>
+<rect x="40" y="20" width="250" height="116" rx="6" class="box"/>
+<rect x="40" y="20" width="250" height="40" rx="6" class="band"/>
+<text x="54" y="38" class="mono tb">orders</text>
+<text x="54" y="53" class="tm">customer order, one row per order</text>
+<text x="54" y="80" class="mono">order_key</text>
+<text x="276" y="80" text-anchor="end" class="tm mono">PK</text>
+<text x="54" y="100" class="mono">order_date</text>
+<text x="54" y="120" class="mono">total_price</text>
+<text x="276" y="120" text-anchor="end" class="tm mono">declared total</text>
+<rect x="470" y="20" width="250" height="172" rx="6" class="box"/>
+<rect x="470" y="20" width="250" height="40" rx="6" class="band"/>
+<text x="484" y="38" class="mono tb">lineitem</text>
+<text x="484" y="53" class="tm">item entry within order</text>
+<text x="484" y="80" class="mono">order_key</text>
+<text x="706" y="80" text-anchor="end" class="tm mono">FK</text>
+<text x="484" y="100" class="mono">line_number</text>
+<text x="484" y="120" class="mono">extended_price</text>
+<text x="484" y="140" class="mono">discount</text>
+<text x="484" y="160" class="mono">tax</text>
+<text x="484" y="182" class="tm">primary key: order_key + line_number</text>
+<line x1="292" y1="76" x2="468" y2="76" class="arr"/>
+<line x1="300" y1="69" x2="300" y2="83" class="arr"/>
+<line x1="456" y1="76" x2="468" y2="69" class="arr"/>
+<line x1="456" y1="76" x2="468" y2="83" class="arr"/>
+<text x="380" y="68" text-anchor="middle" class="lbl">one order, many lines</text>
+<text x="40" y="158" class="tm">reporting month selects orders by order_date,</text>
+<text x="40" y="174" class="tm">lines follow through order_key</text>
+</svg>
