@@ -3,8 +3,14 @@ name: Lint
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'examples/ukeire/**'
+      - '.github/workflows/ukeire.yaml'
   pull_request:
     branches: [main]
+    paths-ignore:
+      - 'examples/ukeire/**'
+      - '.github/workflows/ukeire.yaml'
 
 permissions:
   contents: read
