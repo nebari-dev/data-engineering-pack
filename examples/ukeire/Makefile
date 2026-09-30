@@ -9,6 +9,8 @@ endif
 export
 export PYTHONPATH := $(CURDIR)/src
 
+UV_SYNC_FLAGS ?= --quiet
+
 CLUSTER_MODES := image-load store-up store-init store-delete dag-bootstrap dag-deploy \
 	airflow-run airflow-identity-rotate source-apply-total-change source-apply-line-change source-reset
 
@@ -16,7 +18,7 @@ CLUSTER_MODES := image-load store-up store-init store-delete dag-bootstrap dag-d
 .PHONY: $(CLUSTER_MODES)
 
 setup:
-	uv sync --locked --python "$(PYTHON_VERSION)"
+	uv sync $(UV_SYNC_FLAGS) --locked --python "$(PYTHON_VERSION)"
 
 lint:
 	.venv/bin/ruff check src dags scripts/*.py tests

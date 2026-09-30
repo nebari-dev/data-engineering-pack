@@ -1,0 +1,47 @@
+name: Ukeire
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - examples/ukeire/**
+      - .github/workflows/ukeire.yaml
+  pull_request:
+    branches: [main]
+    paths:
+      - examples/ukeire/**
+      - .github/workflows/ukeire.yaml
+
+permissions:
+  contents: read
+
+jobs:
+  ukeire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: examples/ukeire
+    steps:
+      # actions/checkout v4.2.2
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Read configured uv version
+        id: uv
+        run: |
+          make --no-print-directory -f Makefile -f - ci-uv-version >> "$GITHUB_OUTPUT" <<'MAKE'
+          ci-uv-version:;@printf 'version=%s\n' '$(UV_VERSION)'
+          MAKE
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4
+        with:
+          version: ${{ steps.uv.outputs.version }}
+          enable-cache: true
+          cache-dependency-glob: examples/ukeire/uv.lock
+          quiet: true
+
+      - name: Check Ukeire
+        env:
+          UV_LINK_MODE: copy
+        run: make setup lint test
