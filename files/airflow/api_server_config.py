@@ -1,5 +1,4 @@
 import os
-import sys
 
 from flask_appbuilder.const import AUTH_DB, AUTH_OAUTH
 
@@ -8,7 +7,20 @@ internal_issuer = os.getenv("AIRFLOW_KEYCLOAK_INTERNAL_ISSUER_URL", "") or issue
 client_id = os.getenv("AIRFLOW_KEYCLOAK_CLIENT_ID", "")
 client_secret = os.getenv("AIRFLOW_KEYCLOAK_CLIENT_SECRET", "")
 
-if issuer and client_id and client_secret:
+if os.getenv("AIRFLOW_KEYCLOAK_ENABLED", "false").lower() == "true":
+    missing = [
+        name
+        for name, value in {
+            "AIRFLOW_KEYCLOAK_ISSUER_URL": issuer,
+            "AIRFLOW_KEYCLOAK_CLIENT_ID": client_id,
+            "AIRFLOW_KEYCLOAK_CLIENT_SECRET": client_secret,
+        }.items()
+        if not value.strip()
+    ]
+    if missing:
+        raise RuntimeError(
+            "Airflow Keycloak SSO requires nonempty credentials: " + ", ".join(missing)
+        )
     AUTH_TYPE = AUTH_OAUTH
     AUTH_USER_REGISTRATION = True
     AUTH_USER_REGISTRATION_ROLE = os.getenv("AIRFLOW_AUTH_DEFAULT_ROLE", "Viewer")
@@ -55,18 +67,4 @@ if issuer and client_id and client_secret:
 
     AUTH_VIEW = NebariKeycloakAuthOAuthView
 else:
-    missing = [
-        name
-        for name, value in {
-            "AIRFLOW_KEYCLOAK_ISSUER_URL": issuer,
-            "AIRFLOW_KEYCLOAK_CLIENT_ID": client_id,
-            "AIRFLOW_KEYCLOAK_CLIENT_SECRET": client_secret,
-        }.items()
-        if not value
-    ]
-    print(
-        "Airflow Keycloak OAuth is disabled; falling back to AUTH_DB because "
-        f"these environment variables are empty: {', '.join(missing)}",
-        file=sys.stderr,
-    )
     AUTH_TYPE = AUTH_DB

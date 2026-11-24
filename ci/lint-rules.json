@@ -85,6 +85,39 @@
   ],
   "renderChecks": [
     {
+      "name": "oidc-required",
+      "args": ["-f", "values-nebari.yaml", "--show-only", "charts/airflow/templates/api-server/api-server-deployment.yaml"],
+      "commonArgs": true,
+      "mustContain": [
+        "name: AIRFLOW_KEYCLOAK_ENABLED\n              value: \"true\"",
+        "name: AIRFLOW_KEYCLOAK_CLIENT_ID",
+        "name: AIRFLOW_KEYCLOAK_CLIENT_SECRET",
+        "name: AIRFLOW_KEYCLOAK_ISSUER_URL"
+      ],
+      "mustNotContain": ["optional: true"]
+    },
+    {
+      "name": "oidc-disabled",
+      "args": ["-f", "values-nebari.yaml", "--set", "airflow.keycloakWebSSO.enabled=false", "--show-only", "charts/airflow/templates/api-server/api-server-deployment.yaml"],
+      "commonArgs": true,
+      "mustContain": ["name: AIRFLOW_KEYCLOAK_ENABLED\n              value: \"false\""],
+      "mustNotContain": ["name: AIRFLOW_KEYCLOAK_CLIENT_", "name: AIRFLOW_KEYCLOAK_ISSUER_URL"]
+    },
+    {
+      "name": "oidc-migration",
+      "args": ["-f", "values-nebari.yaml", "--show-only", "charts/airflow/templates/jobs/migrate-database-job.yaml"],
+      "commonArgs": true,
+      "mustContain": ["kind: Job"],
+      "mustNotContain": ["name: AIRFLOW_KEYCLOAK_"]
+    },
+    {
+      "name": "oidc-user",
+      "args": ["-f", "values-ci-smoke.yaml", "--set", "airflow.keycloakWebSSO.enabled=true", "--set", "airflow.keycloakWebSSO.oidcClientSecretName=oidc-user-client", "--show-only", "charts/airflow/templates/jobs/create-user-job.yaml"],
+      "commonArgs": true,
+      "mustContain": ["kind: Job"],
+      "mustNotContain": ["name: AIRFLOW_KEYCLOAK_"]
+    },
+    {
       "name": "customrel",
       "args": ["-f", "values-nebari.yaml"],
       "commonArgs": true,

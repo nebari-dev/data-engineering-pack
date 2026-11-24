@@ -199,6 +199,15 @@ The secret must contain:
 - `client-secret`
 - `issuer-url`
 
+With SSO enabled, Airflow containers wait for required Secret keys. Empty or
+blank credentials fail API startup with missing setting names. Helm supplies
+`AIRFLOW_KEYCLOAK_ENABLED` from `airflow.keycloakWebSSO.enabled`.
+Database authentication requires SSO disabled.
+
+Bootstrap Jobs omit shared custom environment variables. Images must already
+contain required providers. Job specific settings belong in
+`airflow.migrateDatabaseJob.env` or `airflow.createUserJob.env`.
+
 The Keycloak client redirect URI must include:
 
 ```text
