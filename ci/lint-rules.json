@@ -100,8 +100,33 @@
       "mustNotContain": [
         "data-eng-nebari-data-engineering-pack-airflow-oidc-client",
         "customrel-marquez-test-connection",
-        "Get the application URL"
+        "Get the application URL",
+        "\n    dbRetention:\n"
       ]
+    },
+    {
+      "name": "retention-disabled",
+      "args": ["--set", "marquez.marquez.dbRetention.enabled=false"],
+      "commonArgs": true,
+      "mustNotContain": ["\n    dbRetention:\n"]
+    },
+    {
+      "name": "retention-missing-enabled",
+      "args": ["--set", "marquez.marquez.dbRetention.enabled=null"],
+      "commonArgs": true,
+      "mustNotContain": ["\n    dbRetention:\n"]
+    },
+    {
+      "name": "retention-null-settings",
+      "args": ["--set", "marquez.marquez.dbRetention=null"],
+      "commonArgs": true,
+      "mustNotContain": ["\n    dbRetention:\n"]
+    },
+    {
+      "name": "retention-enabled",
+      "args": ["--set", "marquez.marquez.dbRetention.enabled=true", "--set", "marquez.marquez.dbRetention.frequencyMins=17", "--set", "marquez.marquez.dbRetention.numberOfRowsPerBatch=137", "--set", "marquez.marquez.dbRetention.retentionDays=29"],
+      "commonArgs": true,
+      "mustContain": ["\n    dbRetention:\n      frequencyMins: 17\n      numberOfRowsPerBatch: 137\n      retentionDays: 29\n"]
     },
     {
       "name": "netpol",
