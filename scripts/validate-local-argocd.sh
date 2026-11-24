@@ -236,19 +236,19 @@ spec:
           value: "false"
         - name: airflow.migrateDatabaseJob.useHelmHooks
           value: "false"
-        - name: airflow.webserver.defaultUser.enabled
+        - name: airflow.createUserJob.enabled
           value: "true"
-        - name: airflow.webserver.defaultUser.role
+        - name: airflow.createUserJob.defaultUser.role
           value: Admin
-        - name: airflow.webserver.defaultUser.username
+        - name: airflow.createUserJob.defaultUser.username
           value: ${airflow_username}
-        - name: airflow.webserver.defaultUser.email
+        - name: airflow.createUserJob.defaultUser.email
           value: admin@example.com
-        - name: airflow.webserver.defaultUser.firstName
+        - name: airflow.createUserJob.defaultUser.firstName
           value: admin
-        - name: airflow.webserver.defaultUser.lastName
+        - name: airflow.createUserJob.defaultUser.lastName
           value: user
-        - name: airflow.webserver.defaultUser.password
+        - name: airflow.createUserJob.defaultUser.password
           value: ${airflow_password}
         - name: networkPolicy.enabled
           value: "true"
