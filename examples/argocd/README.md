@@ -23,8 +23,8 @@ kubectl apply -f examples/argocd/application.yaml
 
 ## Notes
 
-- The app tracks `main` in the pack's Git repository and renders the chart root
-  with `values-nebari.yaml`. Set `targetRevision` to a release commit to pin it.
+- Application tracks `main` and renders chart root with `values-nebari.yaml`
+  followed by `values-argocd.yaml`. Pin `targetRevision` to reviewed release commit.
 - DAG GitSync and connection bootstrap are disabled to avoid requiring the
   demo repository and its secrets. Enable them with your own repository
   settings and connection Secret when needed.
@@ -32,9 +32,24 @@ kubectl apply -f examples/argocd/application.yaml
 - The destination namespace is labeled with `nebari.dev/managed=true` through ArgoCD managed namespace metadata.
 - Hostnames are derived as `airflow.<baseDomain>`, `lineage.<baseDomain>`, and
   `api.lineage.<baseDomain>` unless explicitly overridden.
-- Inline `helm.values` in the Application can override any values from `values-nebari.yaml`.
+- Inline `helm.values` overrides selected profile settings.
 - The Application uses sync wave `10`, matching the NIC software-pack ordering convention.
 - `ServerSideApply=true` is enabled to align with Nebari/NIC reconciliation patterns.
 - If your DAG repo is private, create and reference `airflow.dags.gitSync.credentialsSecret`.
   For private GitHub organizations that disable deploy keys, use HTTPS
   credentials from a fine-scoped token or GitHub App installation token.
+
+## Bootstrap Jobs
+
+`values-argocd.yaml` configures migration and optional user creation as `Sync`
+hooks. Migration uses wave `0` with database resources. User creation uses wave
+`1` after migration and workload readiness. Nebari SSO profile disables user
+creation through `airflow.createUserJob.enabled`.
+
+Argo deletes successful hooks. Failed hooks retain diagnostics until next sync.
+`BeforeHookCreation` recreates fixed name Jobs before retries and upgrades.
+TTL cleanup stays disabled. Bootstrap Jobs omit unrelated custom environment
+injection. Provision referenced database and signing Secrets before synchronization.
+
+Wait for completed Argo operation, `Synced` source revision and `Healthy` workloads.
+Successful hook deletion should preserve readiness during later refreshes.

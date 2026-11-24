@@ -95,10 +95,23 @@ only for demo profiles that use chart-managed PostgreSQL.
 
 ## ArgoCD / GitOps
 
-Use `examples/argocd/application.yaml` as the starting point. For deterministic
-rendering, layer `values-gitops.yaml` or `values-production.yaml` and create the
-referenced secrets out-of-band with External Secrets, Sealed Secrets, SOPS, or
-your cluster secret manager.
+Use `examples/argocd/application.yaml` for ArgoCD. Load `values-argocd.yaml` after
+selected deployment profiles. Deterministic rendering also requires stable
+Secret references through `values-gitops.yaml`, `values-production.yaml` or
+deployment values. Provision referenced Secrets through External Secrets,
+Sealed Secrets, SOPS or cluster secret manager before synchronization.
+
+Argo overlay changes bootstrap Job lifecycle independently from database and
+credential choices. Migration uses `Sync` wave `0` alongside database resources.
+Optional user creation uses wave `1` after migration and workload readiness.
+Both Jobs disable Helm hooks, TTL cleanup and custom environment injection.
+`BeforeHookCreation,HookSucceeded` recreates Jobs before synchronization and
+removes successful hooks. Failed hooks retain diagnostics until retry.
+
+Wait for completed operation, `Synced` revision and `Healthy` workloads after
+each synchronization. Verify readiness after hook deletion and subsequent
+reconciliation. Back up metadata before migrations. Hook recreation provides
+no database rollback. Plain Helm deployments use selected profiles directly.
 
 The ArgoCD example:
 
@@ -129,8 +142,8 @@ Common GitOps/production secrets:
 
 Do not rely on Helm-generated random secrets for GitOps production installs.
 
-For production GitOps, include `values-production.yaml`, override the reference
-domain/database values, and pre-create every referenced secret before syncing.
+For production ArgoCD, load `values-production.yaml` then `values-argocd.yaml`.
+Configure domain, database endpoints and existing Secret references before sync.
 
 For a local ArgoCD smoke test against a Nebari/NIC cluster, use:
 

@@ -79,8 +79,8 @@ wait_for_app() {
 
   until false; do
     status="$(kubectl -n "${argocd_namespace}" get application "${app_name}" \
-      -o jsonpath='{.status.sync.status} {.status.health.status}' 2>/dev/null || true)"
-    if [[ "${status}" == "Synced Healthy" ]]; then
+      -o jsonpath='{.status.sync.status} {.status.health.status} {.status.operationState.phase}' 2>/dev/null || true)"
+    if [[ "${status}" == "Synced Healthy Succeeded" ]]; then
       return
     fi
     if (( SECONDS >= deadline )); then
@@ -211,6 +211,7 @@ spec:
       releaseName: ${release}
       valueFiles:
         - values-nebari.yaml
+        - values-argocd.yaml
       parameters:
         - name: global.nebari.baseDomain
           value: ${base_domain}
@@ -232,10 +233,6 @@ spec:
           value: ${release}-airflow-redis
         - name: airflow.data.brokerUrlSecretName
           value: ${release}-airflow-broker-url
-        - name: airflow.createUserJob.useHelmHooks
-          value: "false"
-        - name: airflow.migrateDatabaseJob.useHelmHooks
-          value: "false"
         - name: airflow.createUserJob.enabled
           value: "true"
         - name: airflow.createUserJob.defaultUser.role
