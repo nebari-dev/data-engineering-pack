@@ -43,13 +43,14 @@ def assert_not_contains(path, needles):
             raise AssertionError(f"{path} contained forbidden text: {needle!r}")
 
 
-def expect_failure(name, args):
+def expect_failure(name, args, must_contain=()):
     out_path = Path(tempfile.gettempdir()) / f"{name}.yaml"
     err_path = Path(tempfile.gettempdir()) / f"{name}.err"
     with out_path.open("w") as out, err_path.open("w") as err:
         result = run(["helm", "template", name, "."] + args, stdout=out, stderr=err, check=False)
     if result.returncode == 0:
         raise AssertionError(f"Expected {name} to fail, but it rendered successfully")
+    assert_contains(err_path, must_contain)
     print(err_path.read_text())
 
 
@@ -83,8 +84,8 @@ def main():
         args = []
         if failure.get("includeProductionValues", True):
             args.extend(["-f", "values-production.yaml"])
-        args.extend(failure["args"])
-        expect_failure(failure["name"], args)
+        args.extend(render_args(failure, common_args))
+        expect_failure(failure["name"], args, failure.get("mustContain", []))
 
     for failure in rules.get("inlineFailureValues", []):
         values_path = write_inline_values(failure["name"], failure["values"])

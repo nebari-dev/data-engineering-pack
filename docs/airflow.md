@@ -186,12 +186,17 @@ airflow:
     defaultRole: Viewer
 ```
 
-By default, the Airflow NebariApp template sets `clientSecretRef` to the
-operator-created Airflow OIDC secret:
-`<release>-nebari-data-engineering-pack-airflow-oidc-client`. The
-`airflow.keycloakWebSSO.oidcClientSecretName` value in `values-nebari.yaml`
-uses the same release-derived name so installs do not depend on the Helm release
-being named `data-eng`.
+During client provisioning, `airflow.keycloakWebSSO.oidcClientSecretName` must
+resolve to `<NebariApp name>-oidc-client`. Rendering rejects mismatched Airflow
+or NebariApp Secret references and reports expected name. Naming overrides may
+require explicit correction:
+
+```yaml
+fullnameOverride: custom-pack
+airflow:
+  keycloakWebSSO:
+    oidcClientSecretName: custom-pack-airflow-oidc-client
+```
 
 The secret must contain:
 
