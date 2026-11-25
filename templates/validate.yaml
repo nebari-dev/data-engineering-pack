@@ -30,8 +30,13 @@ used to fail fast when value combinations would produce misleading manifests.
 {{- fail (printf "nebariapp.airflow.auth.clientSecretRef must be %q when NebariApp provisions Airflow client, got %q" $expectedSecret $nebariAppSecret) -}}
 {{- end -}}
 {{- $airflowSecret := tpl .Values.airflow.keycloakWebSSO.oidcClientSecretName .Subcharts.airflow -}}
+{{- $redirectURI := $airflowAuth.redirectURI | default "/oauth2/callback" -}}
+{{- if eq $redirectURI "/auth/oauth-authorized/keycloak" -}}
 {{- if ne $airflowSecret $expectedSecret -}}
 {{- fail (printf "airflow.keycloakWebSSO.oidcClientSecretName must resolve to %q when NebariApp provisions Airflow client, got %q" $expectedSecret $airflowSecret) -}}
+{{- end -}}
+{{- else if eq $airflowSecret $expectedSecret -}}
+{{- fail (printf "airflow.keycloakWebSSO.oidcClientSecretName must reference separate Airflow client when NebariApp client allows redirect %q, got %q" $redirectURI $airflowSecret) -}}
 {{- end -}}
 {{- end -}}
 

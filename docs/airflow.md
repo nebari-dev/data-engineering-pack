@@ -186,10 +186,11 @@ airflow:
     defaultRole: Viewer
 ```
 
-During client provisioning, `airflow.keycloakWebSSO.oidcClientSecretName` must
-resolve to `<NebariApp name>-oidc-client`. Rendering rejects mismatched Airflow
-or NebariApp Secret references and reports expected name. Naming overrides may
-require explicit correction:
+When NebariApp provisions client with `/auth/oauth-authorized/keycloak` callback,
+`airflow.keycloakWebSSO.oidcClientSecretName` must resolve to
+`<NebariApp name>-oidc-client`. Rendering rejects mismatched Airflow or NebariApp
+Secret references and reports expected name. Naming overrides may require
+explicit correction:
 
 ```yaml
 fullnameOverride: custom-pack
@@ -197,6 +198,12 @@ airflow:
   keycloakWebSSO:
     oidcClientSecretName: custom-pack-airflow-oidc-client
 ```
+
+Gateway authentication with `/oauth2/callback` requires separate Airflow client
+and Secret. Register `/auth/oauth-authorized/keycloak` on Airflow client.
+
+With `provisionClient: false`, supply existing credentials in
+`<NebariApp name>-oidc-client` while NebariApp auth remains enabled.
 
 The secret must contain:
 

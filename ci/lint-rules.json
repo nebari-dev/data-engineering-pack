@@ -27,7 +27,12 @@
     },
     {
       "name": "data-eng-keycloak-external",
-      "args": ["-f", "values-nebari.yaml", "--set", "nebariapp.airflow.auth.provisionClient=false", "--set", "airflow.keycloakWebSSO.oidcClientSecretName=external-airflow-oidc-client"],
+      "args": ["-f", "values-nebari.yaml", "--set", "nebariapp.airflow.auth.provisionClient=false"],
+      "commonArgs": true
+    },
+    {
+      "name": "data-eng-keycloak-gateway",
+      "args": ["-f", "values-nebari.yaml", "--set", "nebariapp.airflow.auth.enforceAtGateway=true", "--set", "nebariapp.airflow.auth.redirectURI=/oauth2/callback", "--set", "airflow.keycloakWebSSO.oidcClientSecretName=airflow-fab-oidc-client"],
       "commonArgs": true
     },
     {
@@ -55,6 +60,13 @@
     }
   ],
   "productionFailures": [
+    {
+      "name": "oidc-gateway-shared-secret",
+      "args": ["-f", "values-nebari.yaml", "--set", "nebariapp.airflow.auth.enforceAtGateway=true", "--set", "nebariapp.airflow.auth.redirectURI=/oauth2/callback"],
+      "commonArgs": true,
+      "includeProductionValues": false,
+      "mustContain": ["airflow.keycloakWebSSO.oidcClientSecretName must reference separate Airflow client", "redirect \"/oauth2/callback\""]
+    },
     {
       "name": "nebari-data-engineering-pack",
       "args": ["-f", "values-nebari.yaml"],
