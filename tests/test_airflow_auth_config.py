@@ -28,13 +28,20 @@ def load_config(env):
 
 class AirflowAuthConfigTests(unittest.TestCase):
     def test_sso_disabled_uses_database_auth(self):
-        for flag in (None, "false"):
+        for credentials in ({}, CREDENTIALS):
+            with self.subTest(credentials_present=bool(credentials)):
+                env = {**credentials, "AIRFLOW_KEYCLOAK_ENABLED": "false"}
+                self.assertEqual(load_config(env)["AUTH_TYPE"], "db")
+
+    def test_rejects_missing_or_invalid_sso_flag(self):
+        for flag in (None, "", " \t", "yes", "0"):
             for credentials in ({}, CREDENTIALS):
                 with self.subTest(flag=flag, credentials_present=bool(credentials)):
                     env = dict(credentials)
                     if flag is not None:
                         env["AIRFLOW_KEYCLOAK_ENABLED"] = flag
-                    self.assertEqual(load_config(env)["AUTH_TYPE"], "db")
+                    with self.assertRaisesRegex(RuntimeError, "AIRFLOW_KEYCLOAK_ENABLED"):
+                        load_config(env)
 
     def test_sso_enabled_uses_oauth(self):
         env = {**CREDENTIALS, "AIRFLOW_KEYCLOAK_ENABLED": "true"}

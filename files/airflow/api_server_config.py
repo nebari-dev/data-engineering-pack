@@ -2,12 +2,16 @@ import os
 
 from flask_appbuilder.const import AUTH_DB, AUTH_OAUTH
 
+sso_enabled = os.getenv("AIRFLOW_KEYCLOAK_ENABLED", "").lower()
+if sso_enabled not in ("true", "false"):
+    raise RuntimeError("AIRFLOW_KEYCLOAK_ENABLED must be explicitly set to true or false")
+
 issuer = os.getenv("AIRFLOW_KEYCLOAK_ISSUER_URL", "")
 internal_issuer = os.getenv("AIRFLOW_KEYCLOAK_INTERNAL_ISSUER_URL", "") or issuer
 client_id = os.getenv("AIRFLOW_KEYCLOAK_CLIENT_ID", "")
 client_secret = os.getenv("AIRFLOW_KEYCLOAK_CLIENT_SECRET", "")
 
-if os.getenv("AIRFLOW_KEYCLOAK_ENABLED", "false").lower() == "true":
+if sso_enabled == "true":
     missing = [
         name
         for name, value in {
