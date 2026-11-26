@@ -14,7 +14,7 @@ Useful overrides:
   NAMESPACE=data-engineering-argocd
   RELEASE_NAME=data-eng-argocd
   REPO_URL=<git-url>
-  TARGET_REVISION=<branch-or-sha>
+  TARGET_REVISION=<local-git-ref-or-sha>
   GATEWAY_NAMESPACE=envoy-gateway-system
   NEBARI_SYSTEM_NAMESPACE=nebari-system
   KEYCLOAK_USERNAME=<test-user>
@@ -27,9 +27,10 @@ Useful overrides:
   EXPECT_LANDING_HEALTHY=false
   ARTIFACT_DIR=/tmp/nebari-pack-validation/argocd
 
-The script creates an ArgoCD Application against the current repo/branch,
-waits for Synced + Healthy, runs the browser/OpenLineage smoke validation, and
-deletes the Application unless KEEP_ARGOCD_APP=true.
+Resolve TARGET_REVISION locally, defaulting to HEAD. Commit must exist in REPO_URL.
+Create ArgoCD Application, request full hook synchronization, wait for completed
+operation and healthy revision, run browser/OpenLineage validation, then delete
+Application unless KEEP_ARGOCD_APP=true.
 EOF
 }
 
@@ -49,7 +50,7 @@ app_name="${ARGOCD_APP_NAME:-nebari-data-engineering-pack-local}"
 namespace="${NAMESPACE:-data-engineering-argocd}"
 release="${RELEASE_NAME:-data-eng-argocd}"
 repo_url="${REPO_URL:-$(git config --get remote.origin.url)}"
-target_revision="${TARGET_REVISION:-$(git rev-parse --abbrev-ref HEAD)}"
+target_revision="$(git rev-parse --verify "${TARGET_REVISION:-HEAD}^{commit}")"
 timeout_seconds="${TIMEOUT_SECONDS:-900}"
 keep_argocd_app="${KEEP_ARGOCD_APP:-false}"
 artifact_dir="${ARTIFACT_DIR:-/tmp/nebari-pack-validation/argocd}"
@@ -73,15 +74,54 @@ require_command() {
   }
 }
 
+request_sync() {
+  local deadline snapshot version operation phase patch_error
+  deadline=$((SECONDS + timeout_seconds))
+  sync_token="$(node -p 'require("crypto").randomUUID()')"
+
+  while (( SECONDS < deadline )); do
+    snapshot="$(kubectl -n "${argocd_namespace}" get application "${app_name}" \
+      -o jsonpath='{.metadata.resourceVersion}{"|"}{.operation}{"|"}{.status.operationState.phase}')"
+    IFS='|' read -r version operation phase <<< "${snapshot}"
+    if [[ -n "${operation}" || "${phase}" == Running || "${phase}" == Terminating ]]; then
+      sleep 2
+      continue
+    fi
+    # Match Argo operation requests: clear previous results and guard concurrent changes.
+    if patch_error="$(kubectl -n "${argocd_namespace}" patch application "${app_name}" \
+      --type merge -p "{\"metadata\":{\"resourceVersion\":\"${version}\"},\"status\":{\"operationState\":null},\"operation\":{\"initiatedBy\":{\"username\":\"${sync_token}\"},\"sync\":{\"revision\":\"${target_revision}\",\"prune\":true,\"syncStrategy\":{\"hook\":{}},\"syncOptions\":[\"ServerSideApply=true\"]}}}" 2>&1)"; then
+      return
+    fi
+    if [[ "${patch_error}" != *Conflict* && "${patch_error}" != *"object has been modified"* ]]; then
+      echo "${patch_error}" >&2
+      exit 1
+    fi
+    sleep 2
+  done
+  echo "Timed out requesting Argo synchronization for ${app_name}" >&2
+  exit 1
+}
+
 wait_for_app() {
-  local deadline status
+  local deadline status token phase synced health revision result_revision operation
   deadline=$((SECONDS + timeout_seconds))
 
   until false; do
     status="$(kubectl -n "${argocd_namespace}" get application "${app_name}" \
-      -o jsonpath='{.status.sync.status} {.status.health.status} {.status.operationState.phase}' 2>/dev/null || true)"
-    if [[ "${status}" == "Synced Healthy Succeeded" ]]; then
-      return
+      -o jsonpath='{.status.operationState.operation.initiatedBy.username}{"|"}{.status.operationState.phase}{"|"}{.status.sync.status}{"|"}{.status.health.status}{"|"}{.status.sync.revision}{"|"}{.status.operationState.syncResult.revision}{"|"}{.operation}' 2>/dev/null || true)"
+    IFS='|' read -r token phase synced health revision result_revision operation <<< "${status}"
+    if [[ "${token}" == "${sync_token}" ]]; then
+      if [[ "${phase}" == Failed || "${phase}" == Error ]]; then
+        echo "Argo synchronization ${phase} for ${app_name} at ${target_revision}" >&2
+        kubectl -n "${argocd_namespace}" get application "${app_name}" \
+          -o jsonpath='{.status.operationState.message}{"\n"}' >&2 || true
+        exit 1
+      fi
+      if [[ "${phase}" == Succeeded && "${synced}" == Synced && "${health}" == Healthy \
+        && "${revision}" == "${target_revision}" && "${result_revision}" == "${target_revision}" \
+        && -z "${operation}" ]]; then
+        return
+      fi
     fi
     if (( SECONDS >= deadline )); then
       echo "Timed out waiting for ArgoCD Application ${app_name}; last status: ${status:-unknown}" >&2
@@ -256,9 +296,7 @@ spec:
         - name: networkPolicy.allowedNamespaces[1]
           value: ${nebari_system_namespace}
   syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
+    automated: null
     managedNamespaceMetadata:
       labels:
         nebari.dev/managed: "true"
@@ -267,6 +305,7 @@ spec:
       - ServerSideApply=true
 EOF
 
+request_sync
 wait_for_app
 
 wait_for_nebariapp "${release}-nebari-data-engineering-pack-airflow"
