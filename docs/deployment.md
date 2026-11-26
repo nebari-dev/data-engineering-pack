@@ -108,10 +108,18 @@ Both Jobs disable Helm hooks, TTL cleanup and custom environment injection.
 `BeforeHookCreation,HookSucceeded` recreates Jobs before synchronization and
 removes successful hooks. Failed hooks retain diagnostics until retry.
 
+Bootstrap Jobs omit `airflow.env`, `airflow.secret`, `airflow.extraEnv` and
+`airflow.extraEnvFrom`. Move required custom database settings into
+`airflow.migrateDatabaseJob.env` and `airflow.createUserJob.env` before adopting
+Argo overlay. Standard database and signing Secret references remain available.
+Use images containing required providers. Runtime pip installation through
+shared environment settings does not run inside bootstrap Jobs.
+
 Wait for completed operation, `Synced` revision and `Healthy` workloads after
 each synchronization. Verify readiness after hook deletion and subsequent
 reconciliation. Back up metadata before migrations. Hook recreation provides
 no database rollback. Plain Helm deployments use selected profiles directly.
+Use full hook synchronization. Resource selected sync and apply strategy skip hooks.
 
 The ArgoCD example:
 
@@ -152,6 +160,7 @@ NEBARI_BASE_DOMAIN=<nebari-base-domain> \
 ./scripts/validate-local-argocd.sh
 ```
 
-That helper creates a temporary ArgoCD Application, waits for `Synced` and
-`Healthy`, runs browser/OpenLineage validation, and deletes the Application
-unless `KEEP_ARGOCD_APP=true`.
+Helper resolves `TARGET_REVISION` locally, defaulting to `HEAD`, and requests
+full hook synchronization. Commit must exist in configured repository. Validation
+requires matching completed operation, `Synced` commit and `Healthy` workloads.
+Browser/OpenLineage checks follow. `KEEP_ARGOCD_APP=true` skips cleanup.

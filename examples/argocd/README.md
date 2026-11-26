@@ -50,6 +50,10 @@ Argo deletes successful hooks. Failed hooks retain diagnostics until next sync.
 `BeforeHookCreation` recreates fixed name Jobs before retries and upgrades.
 TTL cleanup stays disabled. Bootstrap Jobs omit unrelated custom environment
 injection. Provision referenced database and signing Secrets before synchronization.
+Move required shared database environment settings into
+`airflow.migrateDatabaseJob.env` and `airflow.createUserJob.env`. Use images
+containing required providers. See [bootstrap environment guidance](../../docs/deployment.md#argocd--gitops).
 
 Wait for completed Argo operation, `Synced` source revision and `Healthy` workloads.
 Successful hook deletion should preserve readiness during later refreshes.
+Use full hook synchronization. Resource selected sync and apply strategy skip hooks.
