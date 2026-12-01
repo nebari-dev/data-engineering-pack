@@ -144,11 +144,8 @@ For ArgoCD deployment, use the [Application example](examples/argocd/README.md).
 - `values-ci-smoke.yaml` - CI-only k3d smoke-test profile.
 - `values-ci-integration.yaml` - operator integration overrides for the CI profiles.
 
-ArgoCD deployments use `values-argocd.yaml` for migration and optional user
-creation Jobs. Migration runs alongside database resources in sync wave `0`.
-User creation runs in wave `1` after migration and workload readiness.
-Successful hooks disappear through Argo cleanup. Failed hooks remain available
-until next synchronization. See [deployment profiles](docs/deployment.md).
+For ArgoCD bootstrap Job lifecycle and requirements, see
+[deployment guidance](docs/deployment.md#argocd--gitops).
 
 ## Documentation
 

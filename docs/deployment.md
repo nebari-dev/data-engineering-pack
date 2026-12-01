@@ -95,60 +95,41 @@ only for demo profiles that use chart-managed PostgreSQL.
 
 ## ArgoCD / GitOps
 
-Use `examples/argocd/application.yaml` for ArgoCD. Load `values-argocd.yaml` after
-selected deployment profiles. Deterministic rendering also requires stable
-Secret references through `values-gitops.yaml`, `values-production.yaml` or
-deployment values. Provision referenced Secrets through External Secrets,
-Sealed Secrets, SOPS or cluster secret manager before synchronization.
+Load `values-argocd.yaml` after selected deployment profiles.
+Deterministic rendering also requires stable Secret references through
+`values-gitops.yaml`, `values-production.yaml` or deployment values. Before
+synchronization, provision Secrets referenced by selected configuration through
+External Secrets, Sealed Secrets, SOPS or cluster secret manager.
 
-Argo overlay changes bootstrap Job lifecycle independently from database and
-credential choices. Migration uses `Sync` wave `0` alongside database resources.
-Optional user creation uses wave `1` after migration and workload readiness.
-Both Jobs disable Helm hooks, TTL cleanup and custom environment injection.
-`BeforeHookCreation,HookSucceeded` recreates Jobs before synchronization and
-removes successful hooks. Failed hooks retain diagnostics until retry.
+Migration Job runs as `Sync` hook in wave `0`, alongside database resources.
+Optional user creation runs in wave `1`, after migration and workload readiness.
+Nebari SSO profile disables user creation. Both Jobs disable Helm hooks,
+Kubernetes TTL cleanup and shared environment injection.
+`BeforeHookCreation` deletes existing Job before creating its replacement.
+`HookSucceeded` deletes successful Jobs. Failed Jobs remain available for
+inspection until retry.
 
 Bootstrap Jobs omit `airflow.env`, `airflow.secret`, `airflow.extraEnv` and
 `airflow.extraEnvFrom`. Move required custom database settings into
-`airflow.migrateDatabaseJob.env` and `airflow.createUserJob.env` before adopting
-Argo overlay. Standard database and signing Secret references remain available.
-Use images containing required providers. Runtime pip installation through
-shared environment settings does not run inside bootstrap Jobs.
+`airflow.migrateDatabaseJob.env` and `airflow.createUserJob.env` before loading
+`values-argocd.yaml`. Standard database and signing Secret references remain
+available. Use images containing required providers. Runtime pip installation
+through shared environment settings does not run inside bootstrap Jobs.
 
-Wait for completed operation, `Synced` revision and `Healthy` workloads after
-each synchronization. Verify readiness after hook deletion and subsequent
-reconciliation. Back up metadata before migrations. Hook recreation provides
-no database rollback. Plain Helm deployments use selected profiles directly.
-Use full hook synchronization. Resource selected sync and apply strategy skip hooks.
+After synchronization, verify successful Argo operation, matching `Synced`
+source revision and `Healthy` workloads. Confirm readiness after hook deletion
+and later reconciliation. Back up metadata before migrations. Job recreation
+provides no database rollback. Plain Helm deployments use selected profiles
+directly.
 
-The ArgoCD example:
+Synchronize whole Application using hook strategy. Selecting individual
+resources or using `--strategy apply` skips migration and user creation hooks.
 
-- fixes `releaseName` to `data-eng`
-- labels the namespace with `nebari.dev/managed=true`
-- enables `ServerSideApply=true`
+With `airflow.createUserJob.enabled=true`, failed migration can leave Argo
+synchronization `Running`. Terminate stuck operation before retrying.
 
-The example renders the chart from the pack's Git repository. Set
-`global.nebari.baseDomain` and provision the referenced database Secret before
-applying. DAG GitSync and connection bootstrap are disabled by default; configure
-them with your own repository and secrets when needed. See the
+For Application configuration and installation commands, see
 [ArgoCD example instructions](https://github.com/nebari-dev/data-engineering-pack/blob/main/examples/argocd/README.md).
-
-```bash
-kubectl apply -f examples/argocd/application.yaml
-```
-
-Common GitOps/production secrets:
-
-- `data-eng-airflow-fernet-key`
-- `data-eng-airflow-api-secret-key`
-- `data-eng-airflow-jwt-secret`
-- `data-eng-airflow-metadata`
-- `data-eng-airflow-result-backend`
-- `data-eng-airflow-broker-url`
-- `data-eng-airflow-redis`
-- `data-eng-marquez-db`
-
-Do not rely on Helm-generated random secrets for GitOps production installs.
 
 For production ArgoCD, load `values-production.yaml` then `values-argocd.yaml`.
 Configure domain, database endpoints and existing Secret references before sync.
@@ -160,7 +141,7 @@ NEBARI_BASE_DOMAIN=<nebari-base-domain> \
 ./scripts/validate-local-argocd.sh
 ```
 
-Helper resolves `TARGET_REVISION` locally, defaulting to `HEAD`, and requests
-full hook synchronization. Commit must exist in configured repository. Validation
-requires matching completed operation, `Synced` commit and `Healthy` workloads.
-Browser/OpenLineage checks follow. `KEEP_ARGOCD_APP=true` skips cleanup.
+`TARGET_REVISION` defaults to `HEAD` and must resolve locally to commit available
+in configured repository. Helper enables local user creation, subject to
+migration failure limitation. Set `KEEP_ARGOCD_APP=true` to retain validation
+resources.
