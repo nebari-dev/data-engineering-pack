@@ -2,30 +2,30 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
     <url>
          <loc>https://nebari-dev.github.io/data-engineering-pack/docs/</loc>
-         <lastmod>2026-09-14</lastmod>
+         <lastmod>2026-12-01</lastmod>
     </url>
     <url>
          <loc>https://nebari-dev.github.io/data-engineering-pack/docs/airflow/</loc>
-         <lastmod>2026-09-14</lastmod>
+         <lastmod>2026-12-01</lastmod>
     </url>
     <url>
          <loc>https://nebari-dev.github.io/data-engineering-pack/docs/auth-flow/</loc>
-         <lastmod>2026-09-14</lastmod>
+         <lastmod>2026-12-01</lastmod>
     </url>
     <url>
          <loc>https://nebari-dev.github.io/data-engineering-pack/docs/deployment/</loc>
-         <lastmod>2026-09-14</lastmod>
+         <lastmod>2026-12-01</lastmod>
     </url>
     <url>
          <loc>https://nebari-dev.github.io/data-engineering-pack/docs/lineage/</loc>
-         <lastmod>2026-09-14</lastmod>
+         <lastmod>2026-12-01</lastmod>
     </url>
     <url>
          <loc>https://nebari-dev.github.io/data-engineering-pack/docs/operations/</loc>
-         <lastmod>2026-09-14</lastmod>
+         <lastmod>2026-12-01</lastmod>
     </url>
     <url>
          <loc>https://nebari-dev.github.io/data-engineering-pack/docs/troubleshooting/</loc>
-         <lastmod>2026-09-14</lastmod>
+         <lastmod>2026-12-01</lastmod>
     </url>
 </urlset>

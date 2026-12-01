@@ -179,44 +179,45 @@ live outside the release in production and should be protected by the managed
 database and secret-management systems that own them. The local backup helper is
 only for demo profiles that use chart-managed PostgreSQL.</p>
 <h2 id="argocd-gitops">ArgoCD / GitOps<a class="headerlink" href="#argocd-gitops" title="Permanent link">&para;</a></h2>
-<p>Use <code>examples/argocd/application.yaml</code> as the starting point. For deterministic
-rendering, layer <code>values-gitops.yaml</code> or <code>values-production.yaml</code> and create the
-referenced secrets out-of-band with External Secrets, Sealed Secrets, SOPS, or
-your cluster secret manager.</p>
-<p>The ArgoCD example:</p>
-<ul>
-<li>fixes <code>releaseName</code> to <code>data-eng</code></li>
-<li>labels the namespace with <code>nebari.dev/managed=true</code></li>
-<li>enables <code>ServerSideApply=true</code></li>
-</ul>
-<p>The example renders the chart from the pack's Git repository. Set
-<code>global.nebari.baseDomain</code> and provision the referenced database Secret before
-applying. DAG GitSync and connection bootstrap are disabled by default; configure
-them with your own repository and secrets when needed. See the
+<p>Load <code>values-argocd.yaml</code> after selected deployment profiles.
+Deterministic rendering also requires stable Secret references through
+<code>values-gitops.yaml</code>, <code>values-production.yaml</code> or deployment values. Before
+synchronization, provision Secrets referenced by selected configuration through
+External Secrets, Sealed Secrets, SOPS or cluster secret manager.</p>
+<p>Migration Job runs as <code>Sync</code> hook in wave <code>0</code>, alongside database resources.
+Optional user creation runs in wave <code>1</code>, after migration and workload readiness.
+Nebari SSO profile disables user creation. Both Jobs disable Helm hooks,
+Kubernetes TTL cleanup and shared environment injection.
+<code>BeforeHookCreation</code> deletes existing Job before creating its replacement.
+<code>HookSucceeded</code> deletes successful Jobs. Failed Jobs remain available for
+inspection until retry.</p>
+<p>Bootstrap Jobs omit <code>airflow.env</code>, <code>airflow.secret</code>, <code>airflow.extraEnv</code> and
+<code>airflow.extraEnvFrom</code>. Move required custom database settings into
+<code>airflow.migrateDatabaseJob.env</code> and <code>airflow.createUserJob.env</code> before loading
+<code>values-argocd.yaml</code>. Standard database and signing Secret references remain
+available. Use images containing required providers. Runtime pip installation
+through shared environment settings does not run inside bootstrap Jobs.</p>
+<p>After synchronization, verify successful Argo operation, matching <code>Synced</code>
+source revision and <code>Healthy</code> workloads. Confirm readiness after hook deletion
+and later reconciliation. Back up metadata before migrations. Job recreation
+provides no database rollback. Plain Helm deployments use selected profiles
+directly.</p>
+<p>Synchronize whole Application using hook strategy. Selecting individual
+resources or using <code>--strategy apply</code> skips migration and user creation hooks.</p>
+<p>With <code>airflow.createUserJob.enabled=true</code>, failed migration can leave Argo
+synchronization <code>Running</code>. Terminate stuck operation before retrying.</p>
+<p>For Application configuration and installation commands, see
 <a href="https://github.com/nebari-dev/data-engineering-pack/blob/main/examples/argocd/README.md">ArgoCD example instructions</a>.</p>
-<pre><code class="language-bash">kubectl apply -f examples/argocd/application.yaml
-</code></pre>
-<p>Common GitOps/production secrets:</p>
-<ul>
-<li><code>data-eng-airflow-fernet-key</code></li>
-<li><code>data-eng-airflow-api-secret-key</code></li>
-<li><code>data-eng-airflow-jwt-secret</code></li>
-<li><code>data-eng-airflow-metadata</code></li>
-<li><code>data-eng-airflow-result-backend</code></li>
-<li><code>data-eng-airflow-broker-url</code></li>
-<li><code>data-eng-airflow-redis</code></li>
-<li><code>data-eng-marquez-db</code></li>
-</ul>
-<p>Do not rely on Helm-generated random secrets for GitOps production installs.</p>
-<p>For production GitOps, include <code>values-production.yaml</code>, override the reference
-domain/database values, and pre-create every referenced secret before syncing.</p>
+<p>For production ArgoCD, load <code>values-production.yaml</code> then <code>values-argocd.yaml</code>.
+Configure domain, database endpoints and existing Secret references before sync.</p>
 <p>For a local ArgoCD smoke test against a Nebari/NIC cluster, use:</p>
 <pre><code class="language-bash">NEBARI_BASE_DOMAIN=&lt;nebari-base-domain&gt; \
 ./scripts/validate-local-argocd.sh
 </code></pre>
-<p>That helper creates a temporary ArgoCD Application, waits for <code>Synced</code> and
-<code>Healthy</code>, runs browser/OpenLineage validation, and deletes the Application
-unless <code>KEEP_ARGOCD_APP=true</code>.</p>
+<p><code>TARGET_REVISION</code> defaults to <code>HEAD</code> and must resolve locally to commit available
+in configured repository. Helper enables local user creation, subject to
+migration failure limitation. Set <code>KEEP_ARGOCD_APP=true</code> to retain validation
+resources.</p>
               
             </div>
           </div><footer>
