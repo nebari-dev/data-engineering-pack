@@ -29,9 +29,10 @@ airflow:
   pipPackages:
     installAtRuntime: false
 
-  webserver:
+  createUserJob:
+    enabled: true
+    useHelmHooks: false
     defaultUser:
-      enabled: true
       role: Admin
       username: admin
       email: admin@example.com
@@ -50,8 +51,6 @@ airflow:
     dag_processor:
       parsing_processes: "1"
 
-  createUserJob:
-    useHelmHooks: false
   migrateDatabaseJob:
     useHelmHooks: false
 

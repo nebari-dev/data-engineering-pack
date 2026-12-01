@@ -135,12 +135,17 @@ For ArgoCD deployment, use the [Application example](examples/argocd/README.md).
   limits.
 - `values-gitops.yaml` - deterministic GitOps values that rely on externally
   created secrets.
+- `values-argocd.yaml`: ArgoCD bootstrap Job lifecycle. Load after selected
+  deployment profiles.
 - `values-production.yaml` - production-oriented profile with digest-pinned
   images, external Airflow and Marquez state, and stricter validation.
 - `values-reference-production.yaml` - renderable production reference without
   local test values.
 - `values-ci-smoke.yaml` - CI-only k3d smoke-test profile.
 - `values-ci-integration.yaml` - operator integration overrides for the CI profiles.
+
+For ArgoCD bootstrap Job lifecycle and requirements, see
+[deployment guidance](docs/deployment.md#argocd--gitops).
 
 ## Documentation
 
