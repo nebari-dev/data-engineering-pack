@@ -14,6 +14,17 @@
     {"name": "data-eng-production", "args": ["-f", "values-production.yaml"]},
     {"name": "data-eng-reference-production", "args": ["-f", "values-reference-production.yaml"]},
     {"name": "data-eng-ci-smoke", "args": ["-f", "values-ci-smoke.yaml"]},
+    {
+      "name": "data-eng-argocd",
+      "args": ["-f", "values-ci-smoke.yaml", "-f", "values-argocd.yaml"],
+      "bootstrapJobs": {"run-airflow-migrations": 0, "create-user": 1}
+    },
+    {
+      "name": "data-eng-nebari-argocd",
+      "args": ["-f", "values-nebari.yaml", "-f", "values-argocd.yaml"],
+      "commonArgs": true,
+      "bootstrapJobs": {"run-airflow-migrations": 0}
+    },
     {"name": "data-eng-ci-integration", "args": ["-f", "values-nebari.yaml", "-f", "values-ci-smoke.yaml", "-f", "values-ci-integration.yaml"]},
     {
       "name": "data-eng-gitsync",
@@ -105,6 +116,7 @@
     {"name": "prod-missing-airflow-digest", "args": ["--set", "airflow.images.airflow.digest=", "--set", "airflow.defaultAirflowDigest="]},
     {"name": "prod-runtime-pip", "args": ["--set", "airflow.pipPackages.installAtRuntime=true"]},
     {"name": "prod-default-admin-user", "args": ["--set", "airflow.webserver.defaultUser.enabled=true"]},
+    {"name": "prod-bootstrap-user", "args": ["--set", "airflow.createUserJob.enabled=true"]},
     {"name": "prod-networkpolicy-disabled", "args": ["--set", "networkPolicy.enabled=false"]},
     {"name": "prod-broad-same-namespace", "args": ["--set", "networkPolicy.allowSameNamespace=true"]},
     {"name": "prod-incluster-marquez-db", "args": ["--set", "marquez.postgresql.enabled=true"]},

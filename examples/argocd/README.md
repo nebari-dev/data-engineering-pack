@@ -23,8 +23,8 @@ kubectl apply -f examples/argocd/application.yaml
 
 ## Notes
 
-- The app tracks `main` in the pack's Git repository and renders the chart root
-  with `values-nebari.yaml`. Set `targetRevision` to a release commit to pin it.
+- Application tracks `main` and renders chart root with `values-nebari.yaml`
+  followed by `values-argocd.yaml`. Pin `targetRevision` to reviewed release commit.
 - DAG GitSync and connection bootstrap are disabled to avoid requiring the
   demo repository and its secrets. Enable them with your own repository
   settings and connection Secret when needed.
@@ -32,9 +32,14 @@ kubectl apply -f examples/argocd/application.yaml
 - The destination namespace is labeled with `nebari.dev/managed=true` through ArgoCD managed namespace metadata.
 - Hostnames are derived as `airflow.<baseDomain>`, `lineage.<baseDomain>`, and
   `api.lineage.<baseDomain>` unless explicitly overridden.
-- Inline `helm.values` in the Application can override any values from `values-nebari.yaml`.
+- Inline `helm.values` overrides selected profile settings.
 - The Application uses sync wave `10`, matching the NIC software-pack ordering convention.
 - `ServerSideApply=true` is enabled to align with Nebari/NIC reconciliation patterns.
 - If your DAG repo is private, create and reference `airflow.dags.gitSync.credentialsSecret`.
   For private GitHub organizations that disable deploy keys, use HTTPS
   credentials from a fine-scoped token or GitHub App installation token.
+
+## Bootstrap Jobs
+
+For bootstrap Job lifecycle, environment requirements and recovery limits, see
+[ArgoCD deployment guidance](../../docs/deployment.md#argocd--gitops).

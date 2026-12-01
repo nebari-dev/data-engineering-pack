@@ -95,8 +95,8 @@ used to fail fast when value combinations would produce misleading manifests.
 {{- if eq (lower (toString (dig "config" "core" "load_examples" "False" .Values.airflow))) "true" -}}
 {{- fail "airflow.config.core.load_examples must be False when global.production=true" -}}
 {{- end -}}
-{{- if dig "webserver" "defaultUser" "enabled" false .Values.airflow -}}
-{{- fail "airflow.webserver.defaultUser.enabled must be false when global.production=true" -}}
+{{- if eq (include "createUserJob.isEnabled" .Subcharts.airflow) "true" -}}
+{{- fail "disable user creation when global.production=true using airflow.createUserJob.enabled=false and remove conflicting airflow.webserver.defaultUser settings" -}}
 {{- end -}}
 {{- if .Values.airflow.postgresql.enabled -}}
 {{- fail "airflow.postgresql.enabled must be false when global.production=true; use an externally managed metadata database" -}}

@@ -6,6 +6,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import yaml
+
 
 ROOT = Path(__file__).resolve().parents[1]
 RULES = ROOT / "ci" / "lint-rules.json"
@@ -43,6 +45,32 @@ def assert_not_contains(path, needles):
             raise AssertionError(f"{path} contained forbidden text: {needle!r}")
 
 
+def assert_bootstrap_jobs(path, release, expected):
+    jobs = {
+        doc["metadata"]["name"]: doc
+        for doc in yaml.safe_load_all(path.read_text())
+        if doc and doc["kind"] == "Job"
+        and doc["metadata"].get("labels", {}).get("component")
+        in ("run-airflow-migrations", "create-user-job")
+    }
+    expected = {f"{release}-{suffix}": str(wave) for suffix, wave in expected.items()}
+    if jobs.keys() != expected.keys():
+        raise AssertionError(f"{path}: expected bootstrap Jobs {sorted(expected)}, got {sorted(jobs)}")
+    for name, job in jobs.items():
+        annotations = job["metadata"].get("annotations", {})
+        if annotations.get("argocd.argoproj.io/hook") != "Sync":
+            raise AssertionError(f"{name}: expected Sync hook")
+        if annotations.get("argocd.argoproj.io/sync-wave") != expected[name]:
+            raise AssertionError(f"{name}: expected sync wave {expected[name]}")
+        policies = set(annotations.get("argocd.argoproj.io/hook-delete-policy", "").split(","))
+        if policies != {"BeforeHookCreation", "HookSucceeded"}:
+            raise AssertionError(f"{name}: cleanup must recreate hooks and retain failures until retry")
+        if "ttlSecondsAfterFinished" in job["spec"]:
+            raise AssertionError(f"{name}: TTL cleanup must be absent")
+        if any(key.startswith("helm.sh/hook") for key in annotations):
+            raise AssertionError(f"{name}: Helm hook annotations must be absent")
+
+
 def expect_failure(name, args, must_contain=()):
     out_path = Path(tempfile.gettempdir()) / f"{name}.yaml"
     err_path = Path(tempfile.gettempdir()) / f"{name}.err"
@@ -72,6 +100,8 @@ def main():
         output = Path(tempfile.gettempdir()) / f"{profile['name']}.yaml"
         helm_template(profile["name"], render_args(profile, common_args), output)
         run(["kubeconform", "-strict", "-ignore-missing-schemas", str(output)])
+        if "bootstrapJobs" in profile:
+            assert_bootstrap_jobs(output, profile["name"], profile["bootstrapJobs"])
 
     gitops_a = Path(tempfile.gettempdir()) / "gitops-a.yaml"
     gitops_b = Path(tempfile.gettempdir()) / "gitops-b.yaml"
