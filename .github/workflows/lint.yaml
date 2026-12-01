@@ -3,17 +3,24 @@ name: Lint
 on:
   push:
     branches: [main]
-    paths-ignore:
+    paths-ignore: &lint-ignored-paths
+      - 'README.md'
+      - 'docs/**'
+      - 'examples/**/README.md'
+      - 'mkdocs.yml'
+      - '.github/workflows/docs.yaml'
       - 'examples/ukeire/**'
       - '.github/workflows/ukeire.yaml'
   pull_request:
     branches: [main]
-    paths-ignore:
-      - 'examples/ukeire/**'
-      - '.github/workflows/ukeire.yaml'
+    paths-ignore: *lint-ignored-paths
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   script-tests:
