@@ -33,7 +33,27 @@
     },
     {
       "name": "data-eng-keycloak",
-      "args": ["-f", "values-nebari.yaml", "--set", "airflow.keycloakWebSSO.enabled=true", "--set", "airflow.keycloakWebSSO.oidcClientSecretName=data-eng-airflow-web-oidc-client"],
+      "args": ["-f", "values-nebari.yaml", "--set", "fullnameOverride=custom-pack", "--set", "airflow.keycloakWebSSO.oidcClientSecretName=custom-pack-airflow-oidc-client"],
+      "commonArgs": true
+    },
+    {
+      "name": "data-eng-keycloak-external",
+      "args": ["-f", "values-nebari.yaml", "--set", "nebariapp.airflow.auth.provisionClient=false"],
+      "commonArgs": true
+    },
+    {
+      "name": "data-eng-keycloak-gateway",
+      "args": ["-f", "values-nebari.yaml", "--set", "nebariapp.airflow.auth.enforceAtGateway=true", "--set", "nebariapp.airflow.auth.redirectURI=/oauth2/callback", "--set", "airflow.keycloakWebSSO.oidcClientSecretName=airflow-fab-oidc-client"],
+      "commonArgs": true
+    },
+    {
+      "name": "data-eng-keycloak-disabled",
+      "args": ["-f", "values-nebari.yaml", "--set", "fullnameOverride=custom-pack", "--set", "airflow.keycloakWebSSO.enabled=false"],
+      "commonArgs": true
+    },
+    {
+      "name": "data-eng-keycloak-own-client",
+      "args": ["-f", "values-nebari.yaml", "--set", "nebariapp.airflow.auth.enabled=false", "--set", "airflow.keycloakWebSSO.oidcClientSecretName=airflow-fab-oidc-client"],
       "commonArgs": true
     },
     {
@@ -56,6 +76,34 @@
     }
   ],
   "productionFailures": [
+    {
+      "name": "oidc-gateway-shared-secret",
+      "args": ["-f", "values-nebari.yaml", "--set", "nebariapp.airflow.auth.enforceAtGateway=true", "--set", "nebariapp.airflow.auth.redirectURI="],
+      "commonArgs": true,
+      "includeProductionValues": false,
+      "mustContain": ["airflow.keycloakWebSSO.oidcClientSecretName must reference separate Airflow client", "redirect \"/oauth2/callback\""]
+    },
+    {
+      "name": "nebari-data-engineering-pack",
+      "args": ["-f", "values-nebari.yaml"],
+      "commonArgs": true,
+      "includeProductionValues": false,
+      "mustContain": ["airflow.keycloakWebSSO.oidcClientSecretName must resolve to \"nebari-data-engineering-pack-airflow-oidc-client\""]
+    },
+    {
+      "name": "oidc-name-override",
+      "args": ["-f", "values-nebari.yaml", "--set", "nameOverride=custom-pack"],
+      "commonArgs": true,
+      "includeProductionValues": false,
+      "mustContain": ["airflow.keycloakWebSSO.oidcClientSecretName must resolve to \"oidc-name-override-custom-pack-airflow-oidc-client\""]
+    },
+    {
+      "name": "oidc-fullname-override",
+      "args": ["-f", "values-nebari.yaml", "--set", "fullnameOverride=custom-pack"],
+      "commonArgs": true,
+      "includeProductionValues": false,
+      "mustContain": ["airflow.keycloakWebSSO.oidcClientSecretName must resolve to \"custom-pack-airflow-oidc-client\""]
+    },
     {
       "name": "marquez-missing-database-credentials",
       "args": ["-f", "values-nebari.yaml", "--set", "global.nebari.baseDomain=nebari.example.com"],
