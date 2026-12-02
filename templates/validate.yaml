@@ -22,13 +22,14 @@ used to fail fast when value combinations would produce misleading manifests.
 {{- fail (printf "nebariapp.airflow.service.name must be set or the default Airflow service-name helper must be rechecked when the airflow chart dependency changes from %s to %s" $pinnedAirflowChartVersion ($airflowChartVersion | default "unknown")) -}}
 {{- end -}}
 
+{{- /*
+Nebari operator v0.1.0-alpha.19 uses canonical OIDC Secret naming, ignoring
+clientSecretRef, and registers only configured callback path for provisioned clients.
+Recheck these assumptions when upgrading operator.
+*/ -}}
 {{- $airflowAuth := .Values.nebariapp.airflow.auth | default dict -}}
 {{- if and $airflowEnabled .Values.airflow.keycloakWebSSO.enabled .Values.nebariapp.enabled .Values.nebariapp.airflow.enabled $airflowAuth (dig "enabled" true $airflowAuth) (dig "provisionClient" true $airflowAuth) -}}
 {{- $expectedSecret := include "nebari-data-engineering-pack.airflowOIDCSecretName" . -}}
-{{- $nebariAppSecret := $airflowAuth.clientSecretRef | default $expectedSecret -}}
-{{- if ne $nebariAppSecret $expectedSecret -}}
-{{- fail (printf "nebariapp.airflow.auth.clientSecretRef must be %q when NebariApp provisions Airflow client, got %q" $expectedSecret $nebariAppSecret) -}}
-{{- end -}}
 {{- $airflowSecret := tpl .Values.airflow.keycloakWebSSO.oidcClientSecretName .Subcharts.airflow -}}
 {{- $redirectURI := $airflowAuth.redirectURI | default "/oauth2/callback" -}}
 {{- if eq $redirectURI "/auth/oauth-authorized/keycloak" -}}
