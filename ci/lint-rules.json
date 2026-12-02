@@ -14,6 +14,17 @@
     {"name": "data-eng-production", "args": ["-f", "values-production.yaml"]},
     {"name": "data-eng-reference-production", "args": ["-f", "values-reference-production.yaml"]},
     {"name": "data-eng-ci-smoke", "args": ["-f", "values-ci-smoke.yaml"]},
+    {
+      "name": "data-eng-argocd",
+      "args": ["-f", "values-ci-smoke.yaml", "-f", "values-argocd.yaml"],
+      "bootstrapJobs": {"run-airflow-migrations": 0, "create-user": 1}
+    },
+    {
+      "name": "data-eng-nebari-argocd",
+      "args": ["-f", "values-nebari.yaml", "-f", "values-argocd.yaml"],
+      "commonArgs": true,
+      "bootstrapJobs": {"run-airflow-migrations": 0}
+    },
     {"name": "data-eng-ci-integration", "args": ["-f", "values-nebari.yaml", "-f", "values-ci-smoke.yaml", "-f", "values-ci-integration.yaml"]},
     {
       "name": "data-eng-gitsync",
@@ -22,7 +33,27 @@
     },
     {
       "name": "data-eng-keycloak",
-      "args": ["-f", "values-nebari.yaml", "--set", "airflow.keycloakWebSSO.enabled=true", "--set", "airflow.keycloakWebSSO.oidcClientSecretName=data-eng-airflow-web-oidc-client"],
+      "args": ["-f", "values-nebari.yaml", "--set", "fullnameOverride=custom-pack", "--set", "airflow.keycloakWebSSO.oidcClientSecretName=custom-pack-airflow-oidc-client"],
+      "commonArgs": true
+    },
+    {
+      "name": "data-eng-keycloak-external",
+      "args": ["-f", "values-nebari.yaml", "--set", "nebariapp.airflow.auth.provisionClient=false"],
+      "commonArgs": true
+    },
+    {
+      "name": "data-eng-keycloak-gateway",
+      "args": ["-f", "values-nebari.yaml", "--set", "nebariapp.airflow.auth.enforceAtGateway=true", "--set", "nebariapp.airflow.auth.redirectURI=/oauth2/callback", "--set", "airflow.keycloakWebSSO.oidcClientSecretName=airflow-fab-oidc-client"],
+      "commonArgs": true
+    },
+    {
+      "name": "data-eng-keycloak-disabled",
+      "args": ["-f", "values-nebari.yaml", "--set", "fullnameOverride=custom-pack", "--set", "airflow.keycloakWebSSO.enabled=false"],
+      "commonArgs": true
+    },
+    {
+      "name": "data-eng-keycloak-own-client",
+      "args": ["-f", "values-nebari.yaml", "--set", "nebariapp.airflow.auth.enabled=false", "--set", "airflow.keycloakWebSSO.oidcClientSecretName=airflow-fab-oidc-client"],
       "commonArgs": true
     },
     {
@@ -46,6 +77,34 @@
   ],
   "productionFailures": [
     {
+      "name": "oidc-gateway-shared-secret",
+      "args": ["-f", "values-nebari.yaml", "--set", "nebariapp.airflow.auth.enforceAtGateway=true", "--set", "nebariapp.airflow.auth.redirectURI="],
+      "commonArgs": true,
+      "includeProductionValues": false,
+      "mustContain": ["airflow.keycloakWebSSO.oidcClientSecretName must reference separate Airflow client", "redirect \"/oauth2/callback\""]
+    },
+    {
+      "name": "nebari-data-engineering-pack",
+      "args": ["-f", "values-nebari.yaml"],
+      "commonArgs": true,
+      "includeProductionValues": false,
+      "mustContain": ["airflow.keycloakWebSSO.oidcClientSecretName must resolve to \"nebari-data-engineering-pack-airflow-oidc-client\""]
+    },
+    {
+      "name": "oidc-name-override",
+      "args": ["-f", "values-nebari.yaml", "--set", "nameOverride=custom-pack"],
+      "commonArgs": true,
+      "includeProductionValues": false,
+      "mustContain": ["airflow.keycloakWebSSO.oidcClientSecretName must resolve to \"oidc-name-override-custom-pack-airflow-oidc-client\""]
+    },
+    {
+      "name": "oidc-fullname-override",
+      "args": ["-f", "values-nebari.yaml", "--set", "fullnameOverride=custom-pack"],
+      "commonArgs": true,
+      "includeProductionValues": false,
+      "mustContain": ["airflow.keycloakWebSSO.oidcClientSecretName must resolve to \"custom-pack-airflow-oidc-client\""]
+    },
+    {
       "name": "marquez-missing-database-credentials",
       "args": ["-f", "values-nebari.yaml", "--set", "global.nebari.baseDomain=nebari.example.com"],
       "includeProductionValues": false
@@ -55,6 +114,7 @@
     {"name": "prod-missing-airflow-digest", "args": ["--set", "airflow.images.airflow.digest=", "--set", "airflow.defaultAirflowDigest="]},
     {"name": "prod-runtime-pip", "args": ["--set", "airflow.pipPackages.installAtRuntime=true"]},
     {"name": "prod-default-admin-user", "args": ["--set", "airflow.webserver.defaultUser.enabled=true"]},
+    {"name": "prod-bootstrap-user", "args": ["--set", "airflow.createUserJob.enabled=true"]},
     {"name": "prod-networkpolicy-disabled", "args": ["--set", "networkPolicy.enabled=false"]},
     {"name": "prod-broad-same-namespace", "args": ["--set", "networkPolicy.allowSameNamespace=true"]},
     {"name": "prod-incluster-marquez-db", "args": ["--set", "marquez.postgresql.enabled=true"]},

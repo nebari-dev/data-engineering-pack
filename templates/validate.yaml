@@ -22,6 +22,25 @@ used to fail fast when value combinations would produce misleading manifests.
 {{- fail (printf "nebariapp.airflow.service.name must be set or the default Airflow service-name helper must be rechecked when the airflow chart dependency changes from %s to %s" $pinnedAirflowChartVersion ($airflowChartVersion | default "unknown")) -}}
 {{- end -}}
 
+{{- /*
+Nebari operator v0.1.0-alpha.19 uses canonical OIDC Secret naming, ignoring
+clientSecretRef, and registers only configured callback path for provisioned clients.
+Recheck these assumptions when upgrading operator.
+*/ -}}
+{{- $airflowAuth := .Values.nebariapp.airflow.auth | default dict -}}
+{{- if and $airflowEnabled .Values.airflow.keycloakWebSSO.enabled .Values.nebariapp.enabled .Values.nebariapp.airflow.enabled $airflowAuth (dig "enabled" true $airflowAuth) (dig "provisionClient" true $airflowAuth) -}}
+{{- $expectedSecret := include "nebari-data-engineering-pack.airflowOIDCSecretName" . -}}
+{{- $airflowSecret := tpl .Values.airflow.keycloakWebSSO.oidcClientSecretName .Subcharts.airflow -}}
+{{- $redirectURI := $airflowAuth.redirectURI | default "/oauth2/callback" -}}
+{{- if eq $redirectURI "/auth/oauth-authorized/keycloak" -}}
+{{- if ne $airflowSecret $expectedSecret -}}
+{{- fail (printf "airflow.keycloakWebSSO.oidcClientSecretName must resolve to %q when NebariApp provisions Airflow client, got %q" $expectedSecret $airflowSecret) -}}
+{{- end -}}
+{{- else if eq $airflowSecret $expectedSecret -}}
+{{- fail (printf "airflow.keycloakWebSSO.oidcClientSecretName must reference separate Airflow client when NebariApp client allows redirect %q, got %q" $redirectURI $airflowSecret) -}}
+{{- end -}}
+{{- end -}}
+
 {{- if and .Values.nebariapp.enabled .Values.nebariapp.marquez.enabled (not $marquezEnabled) (not .Values.nebariapp.marquez.service.name) -}}
 {{- fail "nebariapp.marquez.enabled=true requires marquez.enabled=true unless nebariapp.marquez.service.name points at an externally managed Marquez service" -}}
 {{- end -}}
@@ -77,8 +96,8 @@ used to fail fast when value combinations would produce misleading manifests.
 {{- if eq (lower (toString (dig "config" "core" "load_examples" "False" .Values.airflow))) "true" -}}
 {{- fail "airflow.config.core.load_examples must be False when global.production=true" -}}
 {{- end -}}
-{{- if dig "webserver" "defaultUser" "enabled" false .Values.airflow -}}
-{{- fail "airflow.webserver.defaultUser.enabled must be false when global.production=true" -}}
+{{- if eq (include "createUserJob.isEnabled" .Subcharts.airflow) "true" -}}
+{{- fail "disable user creation when global.production=true using airflow.createUserJob.enabled=false and remove conflicting airflow.webserver.defaultUser settings" -}}
 {{- end -}}
 {{- if .Values.airflow.postgresql.enabled -}}
 {{- fail "airflow.postgresql.enabled must be false when global.production=true; use an externally managed metadata database" -}}
