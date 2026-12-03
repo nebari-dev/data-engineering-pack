@@ -46,9 +46,12 @@ claims. Applications that need their own RBAC should use app-native OAuth.
 
 ## App-Native OAuth
 
-Some applications need their own OAuth integration for RBAC. In those cases, use
-the operator-created OIDC Secret as input to the app and decide whether gateway
-enforcement should also stay enabled.
+Applications with native OAuth can use operator credentials when provisioned
+client registers their callback. Airflow uses `/auth/oauth-authorized/keycloak`.
+With operator provisioning enabled, combining Airflow OAuth with gateway
+authentication requires distinct callbacks and separately provisioned Airflow
+client and Secret. See
+[Airflow Keycloak SSO](airflow.md#keycloak-sso) for configuration and ownership.
 
 Gateway-only auth:
 
