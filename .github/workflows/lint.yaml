@@ -72,7 +72,7 @@ jobs:
         env:
           AIRFLOW_HOME: ${{ runner.temp }}/airflow-examples
           AIRFLOW__CORE__LOAD_EXAMPLES: 'False'
-        run: python -W error::DeprecationWarning scripts/lint-examples.py
+        run: python -W error::DeprecationWarning scripts/lint-examples.py --skip-chart-dependencies
 
       - name: Package chart
         run: helm package .

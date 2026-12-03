@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Import the example DAGs and validate ArgoCD manifests and Helm inputs."""
 
+import argparse
 import importlib.metadata
 import subprocess
 import tempfile
@@ -53,9 +54,14 @@ def validate_integration_values():
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--skip-chart-dependencies", action="store_true")
+    args = parser.parse_args()
+
     validate_airflow_versions()
     validate_integration_values()
-    subprocess.run(["bash", str(ROOT / "scripts/build-chart-dependencies.sh")], check=True)
+    if not args.skip_chart_dependencies:
+        subprocess.run(["bash", str(ROOT / "scripts/build-chart-dependencies.sh")], check=True)
     dag_dir = ROOT / "examples/airflow-dags"
     dag_files = list(dag_dir.rglob("*.py"))
     if not dag_files:
