@@ -16,7 +16,10 @@ on:
       - files/**
       - scripts/build-chart-dependencies.sh
       - scripts/emit-openlineage-smoke.sh
+      - scripts/check-marquez-airflow-run.py
+      - scripts/validate-airflow-dag-lineage.sh
       - scripts/validate-ci-smoke.sh
+      - examples/airflow-dags/openlineage_smoke.py
       - .github/workflows/smoke.yaml
   pull_request:
     branches: [main]
