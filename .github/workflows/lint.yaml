@@ -33,6 +33,9 @@ jobs:
 
   lint:
     runs-on: ubuntu-latest
+    env:
+      KUBECONFORM_VERSION: v0.8.0
+      KUBECONFORM_LINUX_AMD64_SHA256: 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883
     steps:
       # actions/checkout v4.2.2
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -45,8 +48,11 @@ jobs:
 
       - name: Install kubeconform
         run: |
-          curl -sSL https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz | \
-            sudo tar -xz -C /usr/local/bin kubeconform
+          set -euo pipefail
+          archive="${RUNNER_TEMP}/kubeconform-linux-amd64.tar.gz"
+          curl -fsSLo "$archive" "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
+          printf '%s  %s\n' "$KUBECONFORM_LINUX_AMD64_SHA256" "$archive" | shasum -a 256 -c -
+          sudo tar -xzf "$archive" -C /usr/local/bin kubeconform
 
       - name: Set up Python for validation
         # actions/setup-python v6
