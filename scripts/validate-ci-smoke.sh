@@ -164,11 +164,13 @@ PY
 }
 
 helm_upgrade_chart() {
+  if (( ${#extra_args[@]} > 0 )); then
+    set -- "${extra_args[@]}" "$@"
+  fi
   helm upgrade --install "${release}" . \
     --namespace "${namespace}" \
     --timeout "${timeout}" \
     "${value_args[@]}" \
-    "${extra_args[@]}" \
     "$@"
 }
 
