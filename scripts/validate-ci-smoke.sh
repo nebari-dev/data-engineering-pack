@@ -222,8 +222,13 @@ if [[ -z "${lineage_namespace}" ]]; then
   lineage_namespace="$(kubectl -n "${namespace}" exec "deploy/${release}-api-server" -c api-server -- \
     airflow config get-value openlineage namespace)"
 fi
+remaining_seconds=$((deadline - SECONDS))
+if (( remaining_seconds <= 0 )); then
+  echo "Smoke validation exceeded ${timeout_seconds}s before DAG validation" >&2
+  exit 1
+fi
 NAMESPACE="${namespace}" RELEASE_NAME="${release}" \
-  OPENLINEAGE_NAMESPACE="${lineage_namespace}" TIMEOUT_SECONDS="${timeout_seconds}" \
+  OPENLINEAGE_NAMESPACE="${lineage_namespace}" TIMEOUT_SECONDS="${remaining_seconds}" \
   ./scripts/validate-airflow-dag-lineage.sh
 check_marquez_web
 

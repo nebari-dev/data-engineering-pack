@@ -32,6 +32,11 @@ dag_id="${DAG_ID:-openlineage_smoke}"
 openlineage_namespace="${OPENLINEAGE_NAMESPACE:-data-platform}"
 marquez_service="${MARQUEZ_SERVICE:-${release}-marquez}"
 timeout_seconds="${TIMEOUT_SECONDS:-600}"
+if [[ ! "${timeout_seconds}" =~ ^[1-9][0-9]*$ ]]; then
+  echo "TIMEOUT_SECONDS must be a positive integer" >&2
+  exit 2
+fi
+deadline=$((SECONDS + timeout_seconds))
 target_path="${AIRFLOW_DAG_TARGET_PATH:-/opt/airflow/dags/$(basename "${dag_file}")}"
 run_id="${AIRFLOW_DAG_RUN_ID:-nebari-pack-lineage-$(date -u +%Y%m%dT%H%M%SZ)}"
 
@@ -69,6 +74,16 @@ airflow_cli() {
   kubectl -n "${namespace}" exec "deploy/${release}-api-server" -c api-server -- airflow "$@"
 }
 
+wait_for_rollout() {
+  local remaining_seconds
+  remaining_seconds=$((deadline - SECONDS))
+  if (( remaining_seconds <= 0 )); then
+    echo "Timed out waiting for Airflow workloads" >&2
+    exit 1
+  fi
+  kubectl -n "${namespace}" rollout status "$1" --timeout="${remaining_seconds}s"
+}
+
 reserialize_dags() {
   # Airflow's DAG processor can take several minutes to notice files copied
   # into running pods. Reserialize forces the smoke DAG into the metadata DB so
@@ -77,9 +92,6 @@ reserialize_dags() {
 }
 
 wait_for_dag_import() {
-  local deadline
-  deadline=$((SECONDS + timeout_seconds))
-
   until airflow_cli dags list 2>/dev/null | grep -Eq "(^|[[:space:]])${dag_id}([[:space:]]|$)"; do
     if (( SECONDS >= deadline )); then
       echo "Timed out waiting for Airflow to import DAG ${dag_id}" >&2
@@ -91,8 +103,7 @@ wait_for_dag_import() {
 }
 
 wait_for_dag_success() {
-  local deadline state
-  deadline=$((SECONDS + timeout_seconds))
+  local state
 
   until false; do
     state="$(airflow_cli dags state "${dag_id}" "${run_id}" 2>/dev/null | tail -n 1 | tr -d '\r' || true)"
@@ -115,9 +126,6 @@ wait_for_dag_success() {
 }
 
 verify_marquez_lineage() {
-  local deadline
-  deadline=$((SECONDS + timeout_seconds))
-
   until kubectl -n "${namespace}" exec -i "deploy/${release}-api-server" -c api-server -- \
     python - "${marquez_service}" "${openlineage_namespace}" "${dag_id}" "${run_id}" \
     < "$(dirname "${BASH_SOURCE[0]}")/check-marquez-airflow-run.py"; do
@@ -136,10 +144,10 @@ if [[ ! -f "${dag_file}" ]]; then
   exit 2
 fi
 
-kubectl -n "${namespace}" rollout status "deployment/${release}-api-server" --timeout=2m
-kubectl -n "${namespace}" rollout status "deployment/${release}-dag-processor" --timeout=2m
-kubectl -n "${namespace}" rollout status "deployment/${release}-scheduler" --timeout=2m
-kubectl -n "${namespace}" rollout status "statefulset/${release}-worker" --timeout=2m
+wait_for_rollout "deployment/${release}-api-server"
+wait_for_rollout "deployment/${release}-dag-processor"
+wait_for_rollout "deployment/${release}-scheduler"
+wait_for_rollout "statefulset/${release}-worker"
 
 copy_dag_to_component api-server api-server
 copy_dag_to_component dag-processor dag-processor
