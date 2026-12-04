@@ -115,36 +115,18 @@ wait_for_dag_success() {
 }
 
 verify_marquez_lineage() {
-  kubectl -n "${namespace}" exec "deploy/${release}-api-server" -c api-server -- \
-    python - "${marquez_service}" "${openlineage_namespace}" "${dag_id}" "${run_id}" <<'PY'
-import json
-import sys
-import urllib.parse
-import urllib.request
+  local deadline
+  deadline=$((SECONDS + timeout_seconds))
 
-marquez_service, namespace, dag_id, run_id = sys.argv[1:]
-base = f"http://{marquez_service}:80"
-ns_path = urllib.parse.quote(namespace, safe="")
-
-with urllib.request.urlopen(f"{base}/api/v1/namespaces/{ns_path}/jobs?limit=1000", timeout=30) as resp:
-    body = json.loads(resp.read().decode())
-
-jobs = body.get("jobs") or []
-matches = [
-    job for job in jobs
-    if dag_id in str(job.get("name", "")) or dag_id in str(job.get("id", ""))
-]
-if not matches:
-    raise SystemExit(f"No Marquez jobs found for DAG {dag_id!r} in namespace {namespace!r}")
-
-print(json.dumps({
-    "status": "ok",
-    "namespace": namespace,
-    "dagId": dag_id,
-    "runId": run_id,
-    "matchedJobs": [job.get("name") or job.get("id") for job in matches],
-}, sort_keys=True))
-PY
+  until kubectl -n "${namespace}" exec -i "deploy/${release}-api-server" -c api-server -- \
+    python - "${marquez_service}" "${openlineage_namespace}" "${dag_id}" "${run_id}" \
+    < "$(dirname "${BASH_SOURCE[0]}")/check-marquez-airflow-run.py"; do
+    if (( SECONDS >= deadline )); then
+      echo "Timed out waiting for Marquez lineage from DAG ${dag_id} run ${run_id}" >&2
+      exit 1
+    fi
+    sleep 10
+  done
 }
 
 require_command kubectl

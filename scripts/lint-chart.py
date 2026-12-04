@@ -78,8 +78,11 @@ def expect_failure(name, args, must_contain=()):
         result = run(["helm", "template", name, "."] + args, stdout=out, stderr=err, check=False)
     if result.returncode == 0:
         raise AssertionError(f"Expected {name} to fail, but it rendered successfully")
-    assert_contains(err_path, must_contain)
-    print(err_path.read_text())
+    error = err_path.read_text()
+    for needle in must_contain:
+        if needle not in error:
+            raise AssertionError(f"{name}: expected Helm error containing {needle!r}, got:\n{error}")
+    print(error)
 
 
 def write_inline_values(name, values):
@@ -122,7 +125,7 @@ def main():
         args = list(failure["args"]) + ["-f", str(values_path)]
         if failure.get("commonArgs"):
             args.extend(common_args)
-        expect_failure(failure["name"], args)
+        expect_failure(failure["name"], args, failure.get("mustContain", []))
 
     for check in rules["renderChecks"]:
         output = Path(tempfile.gettempdir()) / f"{check['name']}.yaml"
