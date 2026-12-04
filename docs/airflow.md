@@ -186,20 +186,42 @@ airflow:
     defaultRole: Viewer
 ```
 
-By default, the Airflow NebariApp template sets `clientSecretRef` to the
-operator-created Airflow OIDC secret:
-`<release>-nebari-data-engineering-pack-airflow-oidc-client`. The
-`airflow.keycloakWebSSO.oidcClientSecretName` value in `values-nebari.yaml`
-uses the same release-derived name so installs do not depend on the Helm release
-being named `data-eng`.
+When NebariApp provisions client with `/auth/oauth-authorized/keycloak` callback,
+`airflow.keycloakWebSSO.oidcClientSecretName` must resolve to
+`<NebariApp name>-oidc-client`. Rendering rejects mismatched Airflow Secret
+references and reports expected name. Naming overrides, release names containing
+chart name, and fullname truncation can require explicit correction:
 
-The secret must contain:
+```yaml
+fullnameOverride: custom-pack
+airflow:
+  keycloakWebSSO:
+    oidcClientSecretName: custom-pack-airflow-oidc-client
+```
+
+For gateway authentication with operator provisioning, set
+`nebariapp.airflow.auth.redirectURI` to callback distinct from Airflow callback,
+typically `/oauth2/callback`. Operator registers only this callback path.
+Provision separate Airflow client and Secret through administrator access or
+external automation, then set `airflow.keycloakWebSSO.oidcClientSecretName` to
+that Secret. Neither chart nor operator creates this separate client or Secret.
+
+For independently managed Airflow authentication, set
+`nebariapp.airflow.auth.enabled=false` and keep
+`airflow.keycloakWebSSO.enabled=true`. This disables operator client provisioning
+and gateway authentication for Airflow. Supply existing credentials through
+`airflow.keycloakWebSSO.oidcClientSecretName`.
+
+With `provisionClient: false`, supply existing credentials in
+`<NebariApp name>-oidc-client` while NebariApp auth remains enabled.
+
+Airflow Secret must contain:
 
 - `client-id`
 - `client-secret`
 - `issuer-url`
 
-The Keycloak client redirect URI must include:
+Airflow client redirect URI must include:
 
 ```text
 https://<airflow-host>/auth/oauth-authorized/keycloak

@@ -21,3 +21,6 @@ From pack root, use `helm dependency build charts/marquez` to restore
 locked dependencies. For dependency upgrades, run
 `helm dependency update charts/marquez` and commit updated dependency
 declarations, lockfile and archives together.
+
+Database retention guard backported from [Marquez PR #3119](https://github.com/MarquezProject/marquez/pull/3119),
+commit `85d8845b6f3e4aefd45f83006b0b8f736402064a`.

@@ -68,10 +68,9 @@ airflow:
     existingSecretName: airflow-demo-connections
     entries: {}
 
-  # Production-ish safety defaults (adjust to your environment).
-  webserver:
-    defaultUser:
-      enabled: false
+  # Keycloak supplies user registration.
+  createUserJob:
+    enabled: false
 
   # Keep ingress off; NebariApp handles routing + auth.
   ingress:

@@ -1,0 +1,19 @@
+# Load after selected deployment profiles for ArgoCD reconciliation.
+# Database, Secret and user creation choices remain profile owned.
+airflow:
+  migrateDatabaseJob:
+    useHelmHooks: false
+    applyCustomEnv: false
+    ttlSecondsAfterFinished: null
+    jobAnnotations:
+      argocd.argoproj.io/hook: Sync
+      argocd.argoproj.io/sync-wave: "0"
+      argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+  createUserJob:
+    useHelmHooks: false
+    applyCustomEnv: false
+    ttlSecondsAfterFinished: null
+    jobAnnotations:
+      argocd.argoproj.io/hook: Sync
+      argocd.argoproj.io/sync-wave: "1"
+      argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
