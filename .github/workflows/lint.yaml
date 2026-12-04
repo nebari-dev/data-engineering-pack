@@ -6,11 +6,19 @@ on:
     paths-ignore:
       - 'examples/ukeire/**'
       - '.github/workflows/ukeire.yaml'
+      - 'docs/**'
+      - '**/*.md'
+      - 'mkdocs.yml'
+      - 'pack-metadata.yaml'
   pull_request:
     branches: [main]
     paths-ignore:
       - 'examples/ukeire/**'
       - '.github/workflows/ukeire.yaml'
+      - 'docs/**'
+      - '**/*.md'
+      - 'mkdocs.yml'
+      - 'pack-metadata.yaml'
 
 permissions:
   contents: read
