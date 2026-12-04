@@ -38,7 +38,7 @@ jobs:
     timeout-minutes: 30
     env:
       CLUSTER_NAME: pack-integration
-      OPERATOR_REF: v0.1.0
+      OPERATOR_REF: v0.1.0-alpha.19
     steps:
       - name: Checkout
         # actions/checkout v5
@@ -48,8 +48,8 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           repository: nebari-dev/nebari-operator
-          # v0.1.0, matching OPERATOR_REF
-          ref: 730b6c4ae3c21081082c6943203f17c456eb74f5
+          # v0.1.0-alpha.19, matching OPERATOR_REF and software-pack-template
+          ref: 9fa505ab0d35361b8ce856532e21532fd0d93373
           path: .worktrees/nebari-operator
 
       - name: Create kind cluster
