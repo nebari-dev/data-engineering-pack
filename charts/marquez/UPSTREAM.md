@@ -28,5 +28,9 @@ For dependency upgrades, run
 `helm dependency update charts/marquez` and commit updated dependency
 declarations, lockfile and archives together.
 
+The Marquez pod template has a `checksum/config` annotation with the SHA-256 of
+`config.yml`, so Marquez restarts when its configuration changes. Upstream has
+no such annotation.
+
 Database retention guard backported from [Marquez PR #3119](https://github.com/MarquezProject/marquez/pull/3119),
 commit `85d8845b6f3e4aefd45f83006b0b8f736402064a`.

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import hashlib
 import json
 import re
 import subprocess
@@ -29,6 +30,32 @@ def render_args(rule, common_args):
     if rule.get("commonArgs"):
         args.extend(common_args)
     return args
+
+
+def marquez_config_checksum(name, args):
+    output = Path(tempfile.gettempdir()) / f"{name}.yaml"
+    helm_template("checksum", args, output)
+    docs = [doc for doc in yaml.safe_load_all(output.read_text()) if doc]
+    config = next(doc for doc in docs if doc["kind"] == "ConfigMap"
+                  and doc["metadata"]["name"] == "checksum-marquez-config")["data"]["config.yml"]
+    deployment = next(doc for doc in docs if doc["kind"] == "Deployment"
+                      and doc["metadata"]["name"] == "checksum-marquez")
+    checksum = deployment["spec"]["template"]["metadata"].get("annotations", {}).get("checksum/config")
+    if checksum != hashlib.sha256(config.encode()).hexdigest():
+        raise AssertionError(f"{name}: Marquez checksum/config must be the SHA-256 of config.yml, got {checksum!r}")
+    return checksum
+
+
+def assert_marquez_config_checksum(common_args):
+    # Marquez reads config.yml only at startup: a config change must replace
+    # the pod, and an unchanged render must not.
+    def retention(enabled):
+        return ["--set", f"marquez.marquez.dbRetention.enabled={enabled}", *common_args]
+    disabled = marquez_config_checksum("checksum-retention-disabled", retention("false"))
+    if marquez_config_checksum("checksum-retention-disabled-again", retention("false")) != disabled:
+        raise AssertionError("Marquez checksum/config changed between identical renders")
+    if marquez_config_checksum("checksum-retention-enabled", retention("true")) == disabled:
+        raise AssertionError("Marquez checksum/config did not change with the retention setting")
 
 
 def assert_contains(path, needles):
@@ -138,6 +165,8 @@ def main():
         if failure.get("commonArgs"):
             args.extend(common_args)
         expect_failure(failure["name"], args, failure.get("mustContain", []))
+
+    assert_marquez_config_checksum(common_args)
 
     for check in rules["renderChecks"]:
         output = Path(tempfile.gettempdir()) / f"{check['name']}.yaml"
