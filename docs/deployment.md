@@ -98,7 +98,7 @@ only for demo profiles that use chart-managed PostgreSQL.
 Load `values-argocd.yaml` after selected deployment profiles.
 Deterministic rendering also requires stable Secret references through
 `values-gitops.yaml`, `values-production.yaml` or deployment values, as the
-[ArgoCD example](../examples/argocd/README.md) does. Without them, each new
+[ArgoCD example](https://github.com/nebari-dev/data-engineering-pack/blob/main/examples/argocd/README.md) does. Without them, each new
 revision replaces the Airflow Fernet key, Redis password and other signing
 Secrets with new random values. Before
 synchronization, provision Secrets referenced by selected configuration through
