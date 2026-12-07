@@ -52,6 +52,14 @@ def validate_integration_values():
             raise AssertionError(f"{name} must expose an empty existingSecret default")
 
 
+def rendered_secrets(manifests):
+    return {
+        doc["metadata"]["name"]: (doc.get("data"), doc.get("stringData"))
+        for doc in yaml.safe_load_all(manifests)
+        if isinstance(doc, dict) and doc.get("kind") == "Secret"
+    }
+
+
 def main():
     validate_airflow_versions()
     validate_integration_values()
@@ -116,6 +124,14 @@ def main():
                     subprocess.run(args, cwd=ROOT, stdout=output, check=True)
                 subprocess.run(["kubeconform", "-strict", "-ignore-missing-schemas",
                                 str(rendered)], check=True)
+                # Argo CD renders again for each new revision; random Secret
+                # values would replace keys and passwords in running installs.
+                rerendered = subprocess.run(args, cwd=ROOT, capture_output=True,
+                                            text=True, check=True).stdout
+                first, second = rendered_secrets(rendered.read_text()), rendered_secrets(rerendered)
+                changed = sorted(name for name in first if first[name] != second.get(name))
+                if changed:
+                    raise AssertionError(f"Example {path} renders random Secret values: {changed}")
             print(f"Validated {path.relative_to(ROOT)}", flush=True)
 
 
