@@ -57,10 +57,11 @@ def assert_bundled_dependencies(chart):
 
 
 def assert_bootstrap_jobs(path, release, expected):
+    docs = [doc for doc in yaml.safe_load_all(path.read_text()) if doc]
     jobs = {
         doc["metadata"]["name"]: doc
-        for doc in yaml.safe_load_all(path.read_text())
-        if doc and doc["kind"] == "Job"
+        for doc in docs
+        if doc["kind"] == "Job"
         and doc["metadata"].get("labels", {}).get("component")
         in ("run-airflow-migrations", "create-user-job")
     }
@@ -80,6 +81,24 @@ def assert_bootstrap_jobs(path, release, expected):
             raise AssertionError(f"{name}: TTL cleanup must be absent")
         if any(key.startswith("helm.sh/hook") for key in annotations):
             raise AssertionError(f"{name}: Helm hook annotations must be absent")
+
+    # Workloads that wait for migrations must sync after the migration hook.
+    # In the same wave, a failed migration leaves Argo waiting forever on
+    # StatefulSets that never become ready.
+    migration_wave = int(expected[f"{release}-run-airflow-migrations"])
+    waiting = [
+        doc for doc in docs
+        if doc["kind"] in ("Deployment", "StatefulSet")
+        and any(container["name"] == "wait-for-airflow-migrations"
+                for container in doc["spec"]["template"]["spec"].get("initContainers") or [])
+    ]
+    if not waiting:
+        raise AssertionError(f"{path}: expected workloads waiting for Airflow migrations")
+    for doc in waiting:
+        wave = int(doc["metadata"].get("annotations", {}).get("argocd.argoproj.io/sync-wave", "0"))
+        if wave <= migration_wave:
+            raise AssertionError(f"{doc['metadata']['name']}: waits for migrations, so its sync wave "
+                                 f"must be after the migration hook (wave {migration_wave}), got {wave}")
 
 
 def expect_failure(name, args, must_contain=()):

@@ -1,5 +1,10 @@
 # Load after selected deployment profiles for ArgoCD reconciliation.
 # Database, Secret and user creation choices remain profile owned.
+#
+# Sync waves: 0 = migration hook with databases and shared resources,
+# 1 = Airflow workloads that wait for migrations, 2 = optional user creation.
+# A failed migration then fails wave 0 instead of leaving the sync waiting on
+# workloads that can never become ready.
 airflow:
   migrateDatabaseJob:
     useHelmHooks: false
@@ -15,5 +20,20 @@ airflow:
     ttlSecondsAfterFinished: null
     jobAnnotations:
       argocd.argoproj.io/hook: Sync
-      argocd.argoproj.io/sync-wave: "1"
+      argocd.argoproj.io/sync-wave: "2"
       argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+  apiServer:
+    annotations:
+      argocd.argoproj.io/sync-wave: "1"
+  scheduler:
+    annotations:
+      argocd.argoproj.io/sync-wave: "1"
+  dagProcessor:
+    annotations:
+      argocd.argoproj.io/sync-wave: "1"
+  triggerer:
+    annotations:
+      argocd.argoproj.io/sync-wave: "1"
+  workers:
+    annotations:
+      argocd.argoproj.io/sync-wave: "1"
