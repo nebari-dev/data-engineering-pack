@@ -8,8 +8,10 @@ This folder contains a GitOps example for deploying `nebari-data-engineering-pac
 
 ## Usage
 
-1. Register the pack's Git repository with ArgoCD and allow it in your project's
-   source repositories. Supply repository credentials when required.
+1. Register the pack's Git repository with ArgoCD. Supply repository credentials
+   when required. The Application uses the `nebari-apps` AppProject, which NIC
+   creates for packs. NIC locks down the `default` project, so Applications in it
+   fail to sync.
 2. Set `global.nebari.baseDomain` in the inline `spec.source.helm.values` block.
 3. Create the `data-engineering` namespace and provision these Secrets there,
    using your secret manager. Keep their values stable across syncs.

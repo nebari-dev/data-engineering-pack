@@ -6,7 +6,8 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "10"
 spec:
-  project: default
+  # NIC locks the default AppProject down. Packs belong in nebari-apps.
+  project: nebari-apps
   destination:
     namespace: data-engineering
     server: https://kubernetes.default.svc
