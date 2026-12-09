@@ -102,5 +102,19 @@ scheduling:
 
 ## ArgoCD OutOfSync From Random Secrets
 
-Use `values-gitops.yaml` or `values-production.yaml` and reference existing
-secrets for Airflow Fernet/API/JWT/database/broker values.
+Without Secret names, the Airflow chart generates the Fernet key, API secret
+key, JWT secret, Redis password and broker URL with random values. Argo CD
+renders new values on every new revision. Symptoms after a sync:
+
+- `cryptography.fernet.InvalidToken` when Airflow reads saved connections or
+  variables.
+- Celery workers fail with `invalid username-password pair` for Redis. Redis
+  keeps its startup password, and restarted workers get the new one.
+- Pods that start during the sync fail with
+  `CreateContainerConfigError: secret "<release>-fernet-key" not found`.
+
+Use `values-gitops.yaml` or `values-production.yaml`, or set the Secret names
+as the [ArgoCD example](https://github.com/nebari-dev/data-engineering-pack/blob/main/examples/argocd/README.md) does, and reference
+existing Secrets for Airflow Fernet/API/JWT/database/broker values. To move an
+existing install, follow
+[Upgrading From Generated Secrets](https://github.com/nebari-dev/data-engineering-pack/blob/main/examples/argocd/README.md#upgrading-from-generated-secrets).

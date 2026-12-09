@@ -32,6 +32,15 @@ spec:
             baseDomain: nebari.example.com
 
         airflow:
+          # Reference pre-created Secrets. Without these names the Airflow
+          # chart generates new random values on every Argo CD render.
+          fernetKeySecretName: data-eng-airflow-fernet-key
+          apiSecretKeySecretName: data-eng-airflow-api-secret-key
+          jwtSecretName: data-eng-airflow-jwt-secret
+          data:
+            brokerUrlSecretName: data-eng-airflow-broker-url
+          redis:
+            passwordSecretName: data-eng-airflow-redis
           dags:
             gitSync:
               enabled: false
