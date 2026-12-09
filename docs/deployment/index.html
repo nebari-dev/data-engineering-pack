@@ -181,7 +181,10 @@ only for demo profiles that use chart-managed PostgreSQL.</p>
 <h2 id="argocd-gitops">ArgoCD / GitOps<a class="headerlink" href="#argocd-gitops" title="Permanent link">&para;</a></h2>
 <p>Load <code>values-argocd.yaml</code> after selected deployment profiles.
 Deterministic rendering also requires stable Secret references through
-<code>values-gitops.yaml</code>, <code>values-production.yaml</code> or deployment values. Before
+<code>values-gitops.yaml</code>, <code>values-production.yaml</code> or deployment values, as the
+<a href="https://github.com/nebari-dev/data-engineering-pack/blob/main/examples/argocd/README.md">ArgoCD example</a> does. Without them, each new
+revision replaces the Airflow Fernet key, Redis password and other signing
+Secrets with new random values. Before
 synchronization, provision Secrets referenced by selected configuration through
 External Secrets, Sealed Secrets, SOPS or cluster secret manager.</p>
 <p>Migration Job runs as <code>Sync</code> hook in wave <code>0</code>, alongside database resources.

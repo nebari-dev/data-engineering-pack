@@ -183,8 +183,22 @@ scheduling:</p>
 <pre><code class="language-bash">./scripts/emit-openlineage-smoke.sh
 </code></pre>
 <h2 id="argocd-outofsync-from-random-secrets">ArgoCD OutOfSync From Random Secrets<a class="headerlink" href="#argocd-outofsync-from-random-secrets" title="Permanent link">&para;</a></h2>
-<p>Use <code>values-gitops.yaml</code> or <code>values-production.yaml</code> and reference existing
-secrets for Airflow Fernet/API/JWT/database/broker values.</p>
+<p>Without Secret names, the Airflow chart generates the Fernet key, API secret
+key, JWT secret, Redis password and broker URL with random values. Argo CD
+renders new values on every new revision. Symptoms after a sync:</p>
+<ul>
+<li><code>cryptography.fernet.InvalidToken</code> when Airflow reads saved connections or
+  variables.</li>
+<li>Celery workers fail with <code>invalid username-password pair</code> for Redis. Redis
+  keeps its startup password, and restarted workers get the new one.</li>
+<li>Pods that start during the sync fail with
+  <code>CreateContainerConfigError: secret "&lt;release&gt;-fernet-key" not found</code>.</li>
+</ul>
+<p>Use <code>values-gitops.yaml</code> or <code>values-production.yaml</code>, or set the Secret names
+as the <a href="https://github.com/nebari-dev/data-engineering-pack/blob/main/examples/argocd/README.md">ArgoCD example</a> does, and reference
+existing Secrets for Airflow Fernet/API/JWT/database/broker values. To move an
+existing install, follow
+<a href="https://github.com/nebari-dev/data-engineering-pack/blob/main/examples/argocd/README.md#upgrading-from-generated-secrets">Upgrading From Generated Secrets</a>.</p>
               
             </div>
           </div><footer>
