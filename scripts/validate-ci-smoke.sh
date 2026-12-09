@@ -3,20 +3,21 @@ set -euo pipefail
 
 usage() {
   cat <<'EOF'
-Run a CI-safe smoke deployment without Nebari/NIC.
+Run CI smoke deployment without Nebari/NIC.
 
 Useful overrides:
   NAMESPACE=data-engineering-smoke
   RELEASE_NAME=data-eng
   VALUES_FILES="values-ci-smoke.yaml"
   HELM_EXTRA_ARGS="--set key=value ..."
+  OPENLINEAGE_NAMESPACE=<Airflow configured namespace>
   TIMEOUT_SECONDS=600
   CLEANUP=true
 
-The script builds chart dependencies, installs the chart with NebariApp disabled
-by the values file, waits for Airflow and Marquez workloads, checks service
-health from inside the cluster, emits an OpenLineage smoke event, and
-uninstalls unless CLEANUP=false.
+Script builds chart dependencies, installs chart with NebariApp disabled,
+waits for Airflow and Marquez workloads, checks service health, emits sample
+dataset lineage, runs sample Airflow DAG, verifies DAG lineage in Marquez,
+and uninstalls unless CLEANUP=false.
 EOF
 }
 
@@ -163,11 +164,13 @@ PY
 }
 
 helm_upgrade_chart() {
+  if (( ${#extra_args[@]} > 0 )); then
+    set -- "${extra_args[@]}" "$@"
+  fi
   helm upgrade --install "${release}" . \
     --namespace "${namespace}" \
     --timeout "${timeout}" \
     "${value_args[@]}" \
-    "${extra_args[@]}" \
     "$@"
 }
 
@@ -214,6 +217,19 @@ wait_for_workloads
 
 check_airflow_health
 NAMESPACE="${namespace}" RELEASE_NAME="${release}" ./scripts/emit-openlineage-smoke.sh
+lineage_namespace="${OPENLINEAGE_NAMESPACE:-}"
+if [[ -z "${lineage_namespace}" ]]; then
+  lineage_namespace="$(kubectl -n "${namespace}" exec "deploy/${release}-api-server" -c api-server -- \
+    airflow config get-value openlineage namespace)"
+fi
+remaining_seconds=$((deadline - SECONDS))
+if (( remaining_seconds <= 0 )); then
+  echo "Smoke validation exceeded ${timeout_seconds}s before DAG validation" >&2
+  exit 1
+fi
+NAMESPACE="${namespace}" RELEASE_NAME="${release}" \
+  OPENLINEAGE_NAMESPACE="${lineage_namespace}" TIMEOUT_SECONDS="${remaining_seconds}" \
+  ./scripts/validate-airflow-dag-lineage.sh
 check_marquez_web
 
 echo "CI smoke validation completed successfully for ${release} in ${namespace}."

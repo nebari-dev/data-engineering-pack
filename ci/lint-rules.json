@@ -107,23 +107,24 @@
     {
       "name": "marquez-missing-database-credentials",
       "args": ["-f", "values-nebari.yaml", "--set", "global.nebari.baseDomain=nebari.example.com"],
-      "includeProductionValues": false
+      "includeProductionValues": false,
+      "mustContain": ["/marquez/postgresql/auth"]
     },
-    {"name": "prod-placeholder-domain", "args": ["--set", "global.nebari.baseDomain=nebari.example.com"]},
-    {"name": "prod-placeholder-image", "args": ["--set", "airflow.images.airflow.repository=ghcr.io/your-org/airflow-data-engineering"]},
-    {"name": "prod-missing-airflow-digest", "args": ["--set", "airflow.images.airflow.digest=", "--set", "airflow.defaultAirflowDigest="]},
-    {"name": "prod-runtime-pip", "args": ["--set", "airflow.pipPackages.installAtRuntime=true"]},
-    {"name": "prod-default-admin-user", "args": ["--set", "airflow.webserver.defaultUser.enabled=true"]},
-    {"name": "prod-bootstrap-user", "args": ["--set", "airflow.createUserJob.enabled=true"]},
-    {"name": "prod-networkpolicy-disabled", "args": ["--set", "networkPolicy.enabled=false"]},
-    {"name": "prod-broad-same-namespace", "args": ["--set", "networkPolicy.allowSameNamespace=true"]},
-    {"name": "prod-incluster-marquez-db", "args": ["--set", "marquez.postgresql.enabled=true"]},
-    {"name": "prod-missing-marquez-db-secret", "args": ["--set", "marquez.marquez.existingSecretName="]},
-    {"name": "prod-missing-marquez-db-host", "args": ["--set", "marquez.marquez.db.host=localhost"]},
-    {"name": "prod-missing-marquez-api-digest", "args": ["--set", "marquez.marquez.image.digest="]},
-    {"name": "prod-missing-marquez-web-digest", "args": ["--set", "marquez.web.image.digest="]},
-    {"name": "prod-startup-migrations", "args": ["--set", "marquez.marquez.migrateOnStartup=true"]},
-    {"name": "no-marquez-without-lineage-backend", "args": ["-f", "values-nebari.yaml", "--set", "global.nebari.baseDomain=nebari.example.com", "--set", "marquez.enabled=false", "--set", "nebariapp.marquez.enabled=false"], "includeProductionValues": false}
+    {"name": "prod-placeholder-domain", "args": ["--set", "global.nebari.baseDomain=nebari.example.com"], "mustContain": ["replace placeholder global.nebari.baseDomain"]},
+    {"name": "prod-placeholder-image", "args": ["--set", "airflow.images.airflow.repository=ghcr.io/your-org/airflow-data-engineering"], "mustContain": ["set airflow.images.airflow.repository or airflow.defaultAirflowRepository"]},
+    {"name": "prod-missing-airflow-digest", "args": ["--set", "airflow.images.airflow.digest=", "--set", "airflow.defaultAirflowDigest="], "mustContain": ["set airflow.images.airflow.digest or airflow.defaultAirflowDigest"]},
+    {"name": "prod-runtime-pip", "args": ["--set", "airflow.pipPackages.installAtRuntime=true"], "mustContain": ["airflow.pipPackages.installAtRuntime must be false"]},
+    {"name": "prod-default-admin-user", "args": ["--set", "airflow.webserver.defaultUser.enabled=true"], "mustContain": ["remove conflicting airflow.webserver.defaultUser settings"]},
+    {"name": "prod-bootstrap-user", "args": ["--set", "airflow.createUserJob.enabled=true"], "mustContain": ["disable user creation when global.production=true using airflow.createUserJob.enabled=false"]},
+    {"name": "prod-networkpolicy-disabled", "args": ["--set", "networkPolicy.enabled=false"], "mustContain": ["networkPolicy.enabled must be true"]},
+    {"name": "prod-broad-same-namespace", "args": ["--set", "networkPolicy.allowSameNamespace=true"], "mustContain": ["networkPolicy.allowSameNamespace must be false"]},
+    {"name": "prod-incluster-marquez-db", "args": ["--set", "marquez.postgresql.enabled=true", "--set", "marquez.postgresql.auth.password=test-password"], "mustContain": ["marquez.postgresql.enabled must be false when global.production=true"]},
+    {"name": "prod-missing-marquez-db-secret", "args": ["--set", "marquez.marquez.existingSecretName="], "mustContain": ["/marquez/marquez/existingSecretName"]},
+    {"name": "prod-missing-marquez-db-host", "args": ["--set", "marquez.marquez.db.host=localhost"], "mustContain": ["marquez.marquez.db.host must point at managed PostgreSQL"]},
+    {"name": "prod-missing-marquez-api-digest", "args": ["--set", "marquez.marquez.image.digest="], "mustContain": ["marquez.marquez.image.digest is required"]},
+    {"name": "prod-missing-marquez-web-digest", "args": ["--set", "marquez.web.image.digest="], "mustContain": ["marquez.web.image.digest is required"]},
+    {"name": "prod-startup-migrations", "args": ["--set", "marquez.marquez.migrateOnStartup=true"], "mustContain": ["marquez.marquez.migrateOnStartup must be false"]},
+    {"name": "no-marquez-without-lineage-backend", "args": ["-f", "values-nebari.yaml", "--set", "global.nebari.baseDomain=nebari.example.com", "--set", "marquez.enabled=false", "--set", "nebariapp.marquez.enabled=false", "--set", "nebariapp.marquezApi.enabled=false"], "includeProductionValues": false, "mustContain": ["marquez.enabled=false with airflow.enabled=true requires airflow.openlineage.transport.url"]}
   ],
   "inlineFailureValues": [
     {
@@ -140,7 +141,8 @@
         }
       },
       "args": ["-f", "values-nebari.yaml"],
-      "commonArgs": true
+      "commonArgs": true,
+      "mustContain": ["airflow.connections.entries contains connection IDs"]
     }
   ],
   "renderChecks": [

@@ -3,30 +3,27 @@ name: Smoke
 on:
   push:
     branches: [main]
-    paths:
+    paths: &smoke-paths
       - Chart.yaml
       - Chart.lock
+      - .helmignore
       - charts/**
+      - '!charts/**/*.md'
       - templates/**
-      - values*.yaml
+      - values.yaml
+      - values-ci-smoke.yaml
       - values.schema.json
       - files/**
-      - examples/airflow-dags/**
-      - scripts/**
+      - scripts/build-chart-dependencies.sh
+      - scripts/emit-openlineage-smoke.sh
+      - scripts/check-marquez-airflow-run.py
+      - scripts/validate-airflow-dag-lineage.sh
+      - scripts/validate-ci-smoke.sh
+      - examples/airflow-dags/openlineage_smoke.py
       - .github/workflows/smoke.yaml
   pull_request:
     branches: [main]
-    paths:
-      - Chart.yaml
-      - Chart.lock
-      - charts/**
-      - templates/**
-      - values*.yaml
-      - values.schema.json
-      - files/**
-      - examples/airflow-dags/**
-      - scripts/**
-      - .github/workflows/smoke.yaml
+    paths: *smoke-paths
 
 permissions:
   contents: read
@@ -85,7 +82,7 @@ jobs:
           # The always-run cluster deletion below owns CI cleanup. Helm uninstall
           # otherwise waits for graceful pod termination before deleting it again.
           CLEANUP: 'false'
-          TIMEOUT_SECONDS: '420'
+          TIMEOUT_SECONDS: '540'
         run: scripts/validate-ci-smoke.sh
 
       - name: Show cluster diagnostics
