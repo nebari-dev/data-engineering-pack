@@ -45,6 +45,17 @@ def assert_not_contains(path, needles):
             raise AssertionError(f"{path} contained forbidden text: {needle!r}")
 
 
+def assert_bundled_dependencies(chart):
+    lock = yaml.safe_load((chart / "Chart.lock").read_text())
+    expected = sorted((dep["name"], str(dep["version"])) for dep in lock["dependencies"])
+    actual = []
+    for archive in sorted((chart / "charts").glob("*.tgz")):
+        metadata = yaml.safe_load(run(["helm", "show", "chart", str(archive)], stdout=subprocess.PIPE).stdout)
+        actual.append((metadata["name"], str(metadata["version"])))
+    if sorted(actual) != expected:
+        raise AssertionError(f"{chart}: bundled dependencies differ from Chart.lock: expected {expected}, got {sorted(actual)}")
+
+
 def assert_bootstrap_jobs(path, release, expected):
     jobs = {
         doc["metadata"]["name"]: doc
@@ -95,6 +106,7 @@ def main():
     rules = json.loads(RULES.read_text())
     common_args = rules["commonArgs"]
 
+    assert_bundled_dependencies(ROOT / "charts" / "marquez")
     run(["bash", "scripts/build-chart-dependencies.sh"])
     run([sys.executable, "-m", "py_compile", "files/airflow/api_server_config.py"])
     run(["helm", "lint", ".", *common_args])

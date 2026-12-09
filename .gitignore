@@ -4,6 +4,7 @@
 
 # Helm
 *.tgz
+!/charts/marquez/charts/*.tgz
 /site/
 
 # Python

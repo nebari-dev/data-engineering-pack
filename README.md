@@ -89,8 +89,6 @@ disabled, so it does not require the demo repository or its secrets.
 
 ```bash
 helm repo add apache-airflow https://airflow.apache.org
-helm repo add bitnami https://charts.bitnami.com/bitnami
-helm dependency build charts/marquez
 helm dependency build .
 
 kubectl create namespace data-engineering --dry-run=client -o yaml | kubectl apply -f -

@@ -47,14 +47,11 @@ jobs:
         with:
           version: v3.18.6
 
-      - name: Add Helm repositories
-        run: |
-          helm repo add apache-airflow https://airflow.apache.org
-          helm repo add bitnami https://charts.bitnami.com/bitnami
+      - name: Add Helm repository
+        run: helm repo add apache-airflow https://airflow.apache.org
 
       - name: Build dependencies
         run: |
-          helm dependency build "${CHART_PATH}/charts/marquez"
           helm dependency build "${CHART_PATH}"
 
       - name: Get chart version
