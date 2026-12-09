@@ -158,8 +158,11 @@ both keeps upgrades across git-sync/chart versions uneventful.</p>
       repo: https://github.com/YOUR-ORG/YOUR-AIRFLOW-DAGS.git
       credentialsSecret: airflow-git-https-secret
 </code></pre>
-<p><code>PYTHONPATH</code> is intentionally not set by default. If your DAG repository relies
-on custom local modules, configure <code>airflow.extraEnv</code> explicitly.</p>
+<p><code>PYTHONPATH</code> has no default. Configure custom module paths through
+<code>airflow.env</code>, which preserves pack settings in <code>airflow.extraEnv</code>.
+Before upgrading, move custom additions from <code>airflow.extraEnv</code> to <code>airflow.env</code>,
+or preserve pack entries including <code>AIRFLOW_KEYCLOAK_ENABLED</code> when overriding
+<code>airflow.extraEnv</code>. Missing mode flag prevents API startup.</p>
 <h2 id="runtime-packages">Runtime Packages<a class="headerlink" href="#runtime-packages" title="Permanent link">&para;</a></h2>
 <p>Runtime pip installs are useful for demos and local exploration only. Production
 installs should set <code>airflow.pipPackages.installAtRuntime=false</code> and use the
@@ -284,6 +287,13 @@ and gateway authentication for Airflow. Supply existing credentials through
 <li><code>client-secret</code></li>
 <li><code>issuer-url</code></li>
 </ul>
+<p>With SSO enabled, missing, empty or blank credentials fail API startup with
+missing setting names. OAuth Secret references remain optional for other
+Airflow components and bootstrap Jobs. After Secret provisioning, API startup
+recovers on container restart, subject to Kubernetes restart backoff. Helm supplies
+<code>AIRFLOW_KEYCLOAK_ENABLED</code> from <code>airflow.keycloakWebSSO.enabled</code>.
+Missing or invalid flag values fail API startup. Database authentication
+requires explicit <code>false</code>.</p>
 <p>Airflow client redirect URI must include:</p>
 <pre><code class="language-text">https://&lt;airflow-host&gt;/auth/oauth-authorized/keycloak
 </code></pre>
