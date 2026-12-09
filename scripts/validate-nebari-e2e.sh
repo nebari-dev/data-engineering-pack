@@ -226,7 +226,6 @@ kubectl create namespace "${namespace}" --dry-run=client -o yaml | kubectl apply
 kubectl label namespace "${namespace}" nebari.dev/managed=true --overwrite
 
 helm repo add apache-airflow https://airflow.apache.org >/dev/null 2>&1 || true
-helm repo add bitnami https://charts.bitnami.com/bitnami >/dev/null 2>&1 || true
 helm dependency build .
 
 uninstall_release
