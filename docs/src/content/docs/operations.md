@@ -1,4 +1,7 @@
-# Operations
+---
+title: Operations
+description: "Production checks, monitoring, backup, migration, upgrade, and rollback."
+---
 
 This page describes the production operating model for the pack. It is not a
 replacement for your platform runbooks, but it lists the service-specific checks

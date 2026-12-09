@@ -79,7 +79,7 @@ under `nebariapp.<component>.hostname`.
 - A checkout of this repository, Helm, and `kubectl` access to create resources
   in the target namespace.
 - A Marquez database password and a Keycloak user for validating access.
-  Review [Airflow role mapping](docs/airflow.md) before granting users access:
+  Review [Airflow role mapping](https://packs.nebari.dev/data-engineering-pack/airflow/) before granting users access:
   the demo profile assigns the Airflow Admin role by default.
 
 ### Install
@@ -118,12 +118,12 @@ For ArgoCD deployment, use the [Application example](examples/argocd/README.md).
 
 - The demo profile stores state in the cluster and is not a production setup.
   Production profiles require external databases, durable secrets, and backup
-  procedures; see [deployment profiles](docs/deployment.md).
+  procedures; see [deployment profiles](https://packs.nebari.dev/data-engineering-pack/deployment/).
 - Minimum cluster sizing has not been established. Resource needs depend on
   DAG concurrency, task memory, and metadata volume.
 - Operator CI covers resource reconciliation. Browser login and group-based
   access must still be verified in the target environment using the
-  [end-to-end validation procedure](docs/operations.md#local-e2e-validation).
+  [end-to-end validation procedure](https://packs.nebari.dev/data-engineering-pack/operations/#local-e2e-validation).
 - Airflow and Marquez are the current tool integrations. Adding another tool
   requires integration work around the shared platform and metadata contracts.
 
@@ -145,18 +145,22 @@ For ArgoCD deployment, use the [Application example](examples/argocd/README.md).
 - `values-ci-integration.yaml` - operator integration overrides for the CI profiles.
 
 For ArgoCD bootstrap Job lifecycle and requirements, see
-[deployment guidance](docs/deployment.md#argocd--gitops).
+[deployment guidance](https://packs.nebari.dev/data-engineering-pack/deployment/#argocd--gitops).
 
 ## Documentation
 
-[Pack documentation](https://nebari-dev.github.io/data-engineering-pack/docs/)
+[Pack documentation](https://packs.nebari.dev/data-engineering-pack/)
 
-- [Deployment profiles](docs/deployment.md)
-- [Airflow configuration](docs/airflow.md)
-- [Auth and NebariApp flow](docs/auth-flow.md)
-- [OpenLineage and Marquez](docs/lineage.md)
-- [Operations](docs/operations.md)
-- [Troubleshooting](docs/troubleshooting.md)
+- [Quickstart](https://packs.nebari.dev/data-engineering-pack/quickstart/)
+- [Installation](https://packs.nebari.dev/data-engineering-pack/installation/)
+- [Local development](https://packs.nebari.dev/data-engineering-pack/local-development/)
+- [Configuration reference](https://packs.nebari.dev/data-engineering-pack/configuration/)
+- [Deployment profiles](https://packs.nebari.dev/data-engineering-pack/deployment/)
+- [Airflow configuration](https://packs.nebari.dev/data-engineering-pack/airflow/)
+- [Auth and NebariApp flow](https://packs.nebari.dev/data-engineering-pack/auth-flow/)
+- [OpenLineage and Marquez](https://packs.nebari.dev/data-engineering-pack/lineage/)
+- [Operations](https://packs.nebari.dev/data-engineering-pack/operations/)
+- [Troubleshooting](https://packs.nebari.dev/data-engineering-pack/troubleshooting/)
 
 ## Contributing
 
@@ -167,5 +171,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for issue and pull request guidance.
 - `templates/` - chart-owned Kubernetes resources and helpers
 - `examples/` - ArgoCD, Airflow DAG and [data contract gated delivery](examples/ukeire/README.md) examples
 - `ci/` - lint rules and CI coverage documentation
+- `docs/` - Astro and Starlight source for the [docs site](https://packs.nebari.dev/data-engineering-pack/)
 - `scripts/` - chart and example lint, operator and workload validation, browser checks, and backup helpers
 - `values*.yaml` - install profiles and operational overlays

@@ -42,4 +42,4 @@ kubectl apply -f examples/argocd/application.yaml
 ## Bootstrap Jobs
 
 For bootstrap Job lifecycle, environment requirements and recovery limits, see
-[ArgoCD deployment guidance](../../docs/deployment.md#argocd--gitops).
+[ArgoCD deployment guidance](https://packs.nebari.dev/data-engineering-pack/deployment/#argocd--gitops).

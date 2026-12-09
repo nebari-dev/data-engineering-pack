@@ -1,4 +1,7 @@
-# Troubleshooting
+---
+title: Troubleshooting
+description: "Real failure modes with symptoms and fixes."
+---
 
 ## Namespace Is Not Managed By Nebari
 
@@ -100,7 +103,54 @@ scheduling:
 ./scripts/emit-openlineage-smoke.sh
 ```
 
-## ArgoCD OutOfSync From Random Secrets
+## Airflow Shows A Database Login Instead Of Keycloak
 
-Use `values-gitops.yaml` or `values-production.yaml` and reference existing
-secrets for Airflow Fernet/API/JWT/database/broker values.
+Symptom: SSO is enabled, but Airflow shows its username and password form
+instead of **Sign In with keycloak**.
+
+Cause: the API server started before the operator wrote the OIDC Secret, or the
+Secret was missing a key. Airflow then falls back to database login, and it
+does not pick up the Secret when it appears later. Tracked in
+[issue #19](https://github.com/nebari-dev/data-engineering-pack/issues/19).
+
+Fix: confirm the Secret has `client-id`, `client-secret`, and `issuer-url`, then
+restart the API server:
+
+```bash
+kubectl -n data-engineering get secret data-eng-nebari-data-engineering-pack-airflow-oidc-client -o jsonpath='{.data}'
+kubectl -n data-engineering rollout restart deploy/data-eng-api-server
+```
+
+## Marquez Ignores A Config Change
+
+Symptom: you changed a Marquez setting, such as retention, and upgraded, but
+Marquez still behaves the old way.
+
+Cause: Marquez reads its config only at startup, and the Deployment does not
+restart when its ConfigMap changes. Tracked in
+[issue #30](https://github.com/nebari-dev/data-engineering-pack/issues/30).
+
+Fix: restart Marquez after any config change:
+
+```bash
+kubectl -n data-engineering rollout restart deploy/data-eng-marquez
+```
+
+## Argo CD Regenerates Airflow Secrets
+
+Symptom: Argo CD shows Airflow Secrets as OutOfSync, or after a sync you see
+one of:
+
+- `cryptography.fernet.InvalidToken` when Airflow reads a saved connection
+- Celery workers in CrashLoopBackOff with `invalid username-password pair` for Redis
+- pods failing with `CreateContainerConfigError: secret "data-eng-fernet-key" not found`
+
+Cause: with no Secret names set, the Airflow chart generates the Fernet key,
+Redis password, and broker URL as hook Secrets. Argo CD recreates them with new
+values on every sync. The Argo CD example has this problem today. Tracked in
+[issue #28](https://github.com/nebari-dev/data-engineering-pack/issues/28).
+
+Fix: load `values-gitops.yaml` or `values-production.yaml` and pre-create the
+Secrets they reference for the Airflow Fernet, API, JWT, database, and broker
+values. Connections saved under the old Fernet key cannot be decrypted. Re-enter
+them after the fix.

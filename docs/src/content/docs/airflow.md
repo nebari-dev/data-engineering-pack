@@ -1,4 +1,7 @@
-# Airflow Configuration
+---
+title: Airflow
+description: "Airflow DAG delivery, packages, connections, image, logs, Keycloak SSO, and metrics."
+---
 
 Airflow is the current pipeline orchestration component in this pack. It can be
 disabled with:

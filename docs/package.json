@@ -1,0 +1,28 @@
+{
+  "name": "data-engineering-pack-docs",
+  "type": "module",
+  "version": "0.0.1",
+  "private": true,
+  "scripts": {
+    "dev": "astro dev",
+    "start": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "astro": "astro",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "^0.41.10",
+    "@nebari/starlight": "^1.1.0",
+    "astro": "^7.2.9",
+    "sharp": "^0.34.5"
+  },
+  "devDependencies": {
+    "remark": "^15.0.1",
+    "unist-util-visit": "^5.1.0",
+    "vitest": "^4.1.9"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

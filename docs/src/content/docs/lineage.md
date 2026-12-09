@@ -1,4 +1,7 @@
-# OpenLineage And Marquez
+---
+title: OpenLineage and Marquez
+description: "Lineage transport settings, Marquez routing, database, and retention."
+---
 
 OpenLineage is the lineage contract for this pack. Airflow is the current
 emitter, and Marquez is the current bundled lineage backend. Both can evolve
