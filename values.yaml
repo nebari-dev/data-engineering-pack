@@ -236,6 +236,8 @@ airflow:
     - name: _PIP_ADDITIONAL_REQUIREMENTS
       value: '{{ join " " (uniq $reqs) }}'
     {{- end }}
+    - name: AIRFLOW_KEYCLOAK_ENABLED
+      value: "{{ .Values.keycloakWebSSO.enabled }}"
     {{- if and .Values.keycloakWebSSO.enabled .Values.keycloakWebSSO.oidcClientSecretName }}
     - name: AIRFLOW_KEYCLOAK_CLIENT_ID
       valueFrom:
@@ -267,8 +269,7 @@ airflow:
         name: "{{ if .Values.connections.existingSecretName }}{{ .Values.connections.existingSecretName }}{{ else }}{{ .Release.Name }}-airflow-connections{{ end }}"
     {{- end }}
 
-  # Configure Airflow FAB auth manager for Keycloak OAuth SSO when OIDC
-  # credentials are available (from NebariApp-provisioned secret).
+  # Configure Airflow FAB authentication according to keycloakWebSSO.enabled.
   apiServer:
     apiServerConfig: ""
     apiServerConfigConfigMapName: "{{ .Release.Name }}-nebari-data-engineering-pack-airflow-api-server-config"
