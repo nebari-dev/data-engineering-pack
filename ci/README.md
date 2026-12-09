@@ -14,9 +14,11 @@ in the [lint workflow](../.github/workflows/lint.yaml) and
 [example validation script](../scripts/lint-examples.py).
 
 Workflows own checkout, tool installation, cluster creation, and teardown.
-Scripts own dependency setup and pack validation, so the checks can also run
-locally. The example linter builds its own chart dependencies and checks Airflow
-version consistency across profiles and the installed lint environment.
+Scripts own dependency setup and pack validation. Checks also run locally.
+Lint builds chart dependencies once in `scripts/lint-chart.py`. Example validation
+reuses them with `--skip-chart-dependencies`. Standalone example validation builds
+dependencies by default. It also checks Airflow version consistency across profiles
+and installed lint environment.
 
 The NebariApp integration setup follows the kind, MetalLB, gateway,
 cert-manager, and Keycloak setup in [software-pack-template](https://github.com/nebari-dev/software-pack-template/blob/4e50cd03439bceb0574c1cde7adf6bda8341ed66/.github/workflows/test-integration.yaml).
@@ -35,10 +37,11 @@ validation script. Integration failures print resource status, events, and opera
 logs before deleting the ephemeral cluster.
 
 The standalone smoke job uses one k3d node to avoid duplicate image storage and
-reserves runner disk space before creating it. Readiness waits share a deadline
-and stop early for node pressure, failed jobs, or exceeded deployment deadlines.
+reserves runner disk space before creating it. Deployment, readiness, DAG execution
+and Marquez lineage polling share configured `TIMEOUT_SECONDS` deadline. Readiness
+waits stop early for node pressure, failed jobs, or exceeded deployment deadlines.
 Superseded smoke and operator runs are cancelled when a newer commit arrives.
 CI deletes the disposable cluster directly instead of waiting for a redundant Helm
-uninstall first; the script still cleans up its release when used locally. The CI
-readiness deadline is seven minutes, with a twelve-minute overall job limit for
-setup, diagnostics, and teardown.
+uninstall first; the script still cleans up its release when used locally.
+Overall job limit, including setup, diagnostics and teardown, is configured in
+[Smoke workflow](../.github/workflows/smoke.yaml).

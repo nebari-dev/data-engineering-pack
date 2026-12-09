@@ -82,7 +82,7 @@ jobs:
           # The always-run cluster deletion below owns CI cleanup. Helm uninstall
           # otherwise waits for graceful pod termination before deleting it again.
           CLEANUP: 'false'
-          TIMEOUT_SECONDS: '420'
+          TIMEOUT_SECONDS: '540'
         run: scripts/validate-ci-smoke.sh
 
       - name: Show cluster diagnostics
