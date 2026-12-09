@@ -12,12 +12,15 @@ spec:
     namespace: data-engineering
     server: https://kubernetes.default.svc
   ignoreDifferences:
-    # Kubernetes can write PVC template status into StatefulSet specs; Helm
-    # never renders that generated field, so ArgoCD should not treat it as drift.
+    # Kubernetes adds apiVersion, kind and status to StatefulSet PVC templates.
+    # Charts that do not render them (Marquez's bundled PostgreSQL) would stay
+    # OutOfSync, and self-heal would re-sync them every few minutes.
     - group: apps
       kind: StatefulSet
-      jsonPointers:
-        - /spec/volumeClaimTemplates/0/status
+      jqPathExpressions:
+        - .spec.volumeClaimTemplates[]?.apiVersion
+        - .spec.volumeClaimTemplates[]?.kind
+        - .spec.volumeClaimTemplates[]?.status
   source:
     repoURL: https://github.com/nebari-dev/data-engineering-pack.git
     targetRevision: main
