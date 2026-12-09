@@ -138,19 +138,19 @@ kubectl -n data-engineering rollout restart deploy/data-eng-marquez
 
 ## Argo CD Regenerates Airflow Secrets
 
-Symptom: Argo CD shows Airflow Secrets as OutOfSync, or after a sync you see
-one of:
+Without Secret names, the Airflow chart generates the Fernet key, API secret
+key, JWT secret, Redis password and broker URL with random values. Argo CD
+renders new values on every new revision. Symptoms after a sync:
 
-- `cryptography.fernet.InvalidToken` when Airflow reads a saved connection
-- Celery workers in CrashLoopBackOff with `invalid username-password pair` for Redis
-- pods failing with `CreateContainerConfigError: secret "data-eng-fernet-key" not found`
+- `cryptography.fernet.InvalidToken` when Airflow reads saved connections or
+  variables.
+- Celery workers fail with `invalid username-password pair` for Redis. Redis
+  keeps its startup password, and restarted workers get the new one.
+- Pods that start during the sync fail with
+  `CreateContainerConfigError: secret "<release>-fernet-key" not found`.
 
-Cause: with no Secret names set, the Airflow chart generates the Fernet key,
-Redis password, and broker URL as hook Secrets. Argo CD recreates them with new
-values on every sync. The Argo CD example has this problem today. Tracked in
-[issue #28](https://github.com/nebari-dev/data-engineering-pack/issues/28).
-
-Fix: load `values-gitops.yaml` or `values-production.yaml` and pre-create the
-Secrets they reference for the Airflow Fernet, API, JWT, database, and broker
-values. Connections saved under the old Fernet key cannot be decrypted. Re-enter
-them after the fix.
+Use `values-gitops.yaml` or `values-production.yaml`, or set the Secret names
+as the [ArgoCD example](https://github.com/nebari-dev/data-engineering-pack/blob/main/examples/argocd/README.md) does, and reference
+existing Secrets for Airflow Fernet/API/JWT/database/broker values. To move an
+existing install, follow
+[Upgrading From Generated Secrets](https://github.com/nebari-dev/data-engineering-pack/blob/main/examples/argocd/README.md#upgrading-from-generated-secrets).

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Import the example DAGs and validate ArgoCD manifests and Helm inputs."""
 
+import argparse
 import importlib.metadata
 import subprocess
 import tempfile
@@ -52,10 +53,23 @@ def validate_integration_values():
             raise AssertionError(f"{name} must expose an empty existingSecret default")
 
 
+def rendered_secrets(manifests):
+    return {
+        doc["metadata"]["name"]: (doc.get("data"), doc.get("stringData"))
+        for doc in yaml.safe_load_all(manifests)
+        if isinstance(doc, dict) and doc.get("kind") == "Secret"
+    }
+
+
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--skip-chart-dependencies", action="store_true")
+    args = parser.parse_args()
+
     validate_airflow_versions()
     validate_integration_values()
-    subprocess.run(["bash", str(ROOT / "scripts/build-chart-dependencies.sh")], check=True)
+    if not args.skip_chart_dependencies:
+        subprocess.run(["bash", str(ROOT / "scripts/build-chart-dependencies.sh")], check=True)
     dag_dir = ROOT / "examples/airflow-dags"
     dag_files = list(dag_dir.rglob("*.py"))
     if not dag_files:
@@ -116,6 +130,14 @@ def main():
                     subprocess.run(args, cwd=ROOT, stdout=output, check=True)
                 subprocess.run(["kubeconform", "-strict", "-ignore-missing-schemas",
                                 str(rendered)], check=True)
+                # Argo CD renders again for each new revision; random Secret
+                # values would replace keys and passwords in running installs.
+                rerendered = subprocess.run(args, cwd=ROOT, capture_output=True,
+                                            text=True, check=True).stdout
+                first, second = rendered_secrets(rendered.read_text()), rendered_secrets(rerendered)
+                changed = sorted(name for name in first if first[name] != second.get(name))
+                if changed:
+                    raise AssertionError(f"Example {path} renders random Secret values: {changed}")
             print(f"Validated {path.relative_to(ROOT)}", flush=True)
 
 

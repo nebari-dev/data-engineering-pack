@@ -45,6 +45,17 @@ def assert_not_contains(path, needles):
             raise AssertionError(f"{path} contained forbidden text: {needle!r}")
 
 
+def assert_bundled_dependencies(chart):
+    lock = yaml.safe_load((chart / "Chart.lock").read_text())
+    expected = sorted((dep["name"], str(dep["version"])) for dep in lock["dependencies"])
+    actual = []
+    for archive in sorted((chart / "charts").glob("*.tgz")):
+        metadata = yaml.safe_load(run(["helm", "show", "chart", str(archive)], stdout=subprocess.PIPE).stdout)
+        actual.append((metadata["name"], str(metadata["version"])))
+    if sorted(actual) != expected:
+        raise AssertionError(f"{chart}: bundled dependencies differ from Chart.lock: expected {expected}, got {sorted(actual)}")
+
+
 def assert_bootstrap_jobs(path, release, expected):
     jobs = {
         doc["metadata"]["name"]: doc
@@ -78,8 +89,11 @@ def expect_failure(name, args, must_contain=()):
         result = run(["helm", "template", name, "."] + args, stdout=out, stderr=err, check=False)
     if result.returncode == 0:
         raise AssertionError(f"Expected {name} to fail, but it rendered successfully")
-    assert_contains(err_path, must_contain)
-    print(err_path.read_text())
+    error = err_path.read_text()
+    for needle in must_contain:
+        if needle not in error:
+            raise AssertionError(f"{name}: expected Helm error containing {needle!r}, got:\n{error}")
+    print(error)
 
 
 def write_inline_values(name, values):
@@ -92,6 +106,7 @@ def main():
     rules = json.loads(RULES.read_text())
     common_args = rules["commonArgs"]
 
+    assert_bundled_dependencies(ROOT / "charts" / "marquez")
     run(["bash", "scripts/build-chart-dependencies.sh"])
     run([sys.executable, "-m", "py_compile", "files/airflow/api_server_config.py"])
     run(["helm", "lint", ".", *common_args])
@@ -122,7 +137,7 @@ def main():
         args = list(failure["args"]) + ["-f", str(values_path)]
         if failure.get("commonArgs"):
             args.extend(common_args)
-        expect_failure(failure["name"], args)
+        expect_failure(failure["name"], args, failure.get("mustContain", []))
 
     for check in rules["renderChecks"]:
         output = Path(tempfile.gettempdir()) / f"{check['name']}.yaml"

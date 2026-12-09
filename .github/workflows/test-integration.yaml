@@ -6,12 +6,19 @@ on:
     paths: &integration-paths
       - Chart.yaml
       - Chart.lock
+      - .helmignore
       - charts/**
+      - '!charts/**/*.md'
       - templates/**
-      - values*.yaml
+      - values.yaml
+      - values-nebari.yaml
+      - values-ci-smoke.yaml
+      - values-ci-integration.yaml
       - values.schema.json
       - files/**
-      - scripts/**
+      - scripts/build-chart-dependencies.sh
+      - scripts/setup-ci-nebariapp.sh
+      - scripts/validate-ci-nebariapp.py
       - .github/workflows/test-integration.yaml
   pull_request:
     branches: [main]

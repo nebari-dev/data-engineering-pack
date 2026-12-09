@@ -150,9 +150,10 @@ There are two migration paths to account for:
   requires `marquez.marquez.migrateOnStartup=false` so migrations happen during
   an explicit release window after a managed PostgreSQL backup.
 
-The CI smoke validator exercises the install path against a temporary k3d
-cluster. It installs the chart, verifies Airflow and Marquez, emits an
-OpenLineage event, and checks Marquez Web:
+CI smoke validator exercises install path against temporary k3d cluster.
+It installs chart, checks Airflow and Marquez health, emits sample dataset
+lineage, runs sample Airflow DAG, verifies completed DAG lineage in Marquez,
+and checks Marquez Web:
 
 ```bash
 scripts/validate-ci-smoke.sh
