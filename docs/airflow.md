@@ -65,6 +65,9 @@ airflow:
 
 `PYTHONPATH` has no default. Configure custom module paths through
 `airflow.env`, which preserves pack settings in `airflow.extraEnv`.
+Before upgrading, move custom additions from `airflow.extraEnv` to `airflow.env`,
+or preserve pack entries including `AIRFLOW_KEYCLOAK_ENABLED` when overriding
+`airflow.extraEnv`. Missing mode flag prevents API startup.
 
 ## Runtime Packages
 
@@ -221,17 +224,13 @@ Airflow Secret must contain:
 - `client-secret`
 - `issuer-url`
 
-With SSO enabled, Airflow containers wait for required Secret keys. Empty or
-blank credentials fail API startup with missing setting names. Helm supplies
+With SSO enabled, missing, empty or blank credentials fail API startup with
+missing setting names. OAuth Secret references remain optional for other
+Airflow components and bootstrap Jobs. After Secret provisioning, API startup
+recovers on container restart, subject to Kubernetes restart backoff. Helm supplies
 `AIRFLOW_KEYCLOAK_ENABLED` from `airflow.keycloakWebSSO.enabled`.
 Missing or invalid flag values fail API startup. Database authentication
 requires explicit `false`.
-
-Bootstrap Jobs omit `airflow.env`, `airflow.secret`, `airflow.extraEnv`, and
-`airflow.extraEnvFrom`. Before upgrading, move settings required by those Jobs
-into `airflow.migrateDatabaseJob.env` or `airflow.createUserJob.env`.
-Images must already contain required providers. Standard chart database Secret
-references remain available.
 
 Airflow client redirect URI must include:
 

@@ -244,19 +244,19 @@ airflow:
         secretKeyRef:
           name: "{{ tpl .Values.keycloakWebSSO.oidcClientSecretName . }}"
           key: client-id
-          optional: false
+          optional: true
     - name: AIRFLOW_KEYCLOAK_CLIENT_SECRET
       valueFrom:
         secretKeyRef:
           name: "{{ tpl .Values.keycloakWebSSO.oidcClientSecretName . }}"
           key: client-secret
-          optional: false
+          optional: true
     - name: AIRFLOW_KEYCLOAK_ISSUER_URL
       valueFrom:
         secretKeyRef:
           name: "{{ tpl .Values.keycloakWebSSO.oidcClientSecretName . }}"
           key: issuer-url
-          optional: false
+          optional: true
     - name: AIRFLOW_AUTH_DEFAULT_ROLE
       value: "{{ .Values.keycloakWebSSO.defaultRole }}"
     - name: AIRFLOW_KEYCLOAK_INTERNAL_ISSUER_URL
@@ -283,10 +283,8 @@ airflow:
   # controller-driven deployers; create normal K8s jobs instead.
   createUserJob:
     useHelmHooks: false
-    applyCustomEnv: false
   migrateDatabaseJob:
     useHelmHooks: false
-    applyCustomEnv: false
 
 # =============================================================================
 # Kubernetes Policy Controls

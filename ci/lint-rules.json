@@ -145,16 +145,18 @@
   ],
   "renderChecks": [
     {
-      "name": "oidc-required",
+      "name": "oidc-enabled",
       "args": ["-f", "values-nebari.yaml", "--show-only", "charts/airflow/templates/api-server/api-server-deployment.yaml"],
       "commonArgs": true,
       "mustContain": [
         "name: AIRFLOW_KEYCLOAK_ENABLED\n              value: \"true\"",
         "name: AIRFLOW_KEYCLOAK_CLIENT_ID",
         "name: AIRFLOW_KEYCLOAK_CLIENT_SECRET",
-        "name: AIRFLOW_KEYCLOAK_ISSUER_URL"
-      ],
-      "mustNotContain": ["optional: true"]
+        "name: AIRFLOW_KEYCLOAK_ISSUER_URL",
+        "key: client-id\n                  optional: true",
+        "key: client-secret\n                  optional: true",
+        "key: issuer-url\n                  optional: true"
+      ]
     },
     {
       "name": "oidc-disabled",
@@ -165,17 +167,27 @@
     },
     {
       "name": "oidc-migration",
-      "args": ["-f", "values-nebari.yaml", "--show-only", "charts/airflow/templates/jobs/migrate-database-job.yaml"],
+      "args": ["-f", "values-nebari.yaml", "--set", "airflow.env[0].name=BOOTSTRAP_ENV_CHECK", "--set", "airflow.env[0].value=preserved", "--show-only", "charts/airflow/templates/jobs/migrate-database-job.yaml"],
       "commonArgs": true,
-      "mustContain": ["kind: Job"],
-      "mustNotContain": ["name: AIRFLOW_KEYCLOAK_"]
+      "mustContain": [
+        "kind: Job",
+        "name: BOOTSTRAP_ENV_CHECK",
+        "key: client-id\n                  optional: true",
+        "key: client-secret\n                  optional: true",
+        "key: issuer-url\n                  optional: true"
+      ]
     },
     {
       "name": "oidc-user",
-      "args": ["-f", "values-ci-smoke.yaml", "--set", "airflow.keycloakWebSSO.enabled=true", "--set", "airflow.keycloakWebSSO.oidcClientSecretName=oidc-user-client", "--show-only", "charts/airflow/templates/jobs/create-user-job.yaml"],
+      "args": ["-f", "values-ci-smoke.yaml", "--set", "airflow.keycloakWebSSO.enabled=true", "--set", "airflow.keycloakWebSSO.oidcClientSecretName=oidc-user-client", "--set", "airflow.env[0].name=BOOTSTRAP_ENV_CHECK", "--set", "airflow.env[0].value=preserved", "--show-only", "charts/airflow/templates/jobs/create-user-job.yaml"],
       "commonArgs": true,
-      "mustContain": ["kind: Job"],
-      "mustNotContain": ["name: AIRFLOW_KEYCLOAK_"]
+      "mustContain": [
+        "kind: Job",
+        "name: BOOTSTRAP_ENV_CHECK",
+        "key: client-id\n                  optional: true",
+        "key: client-secret\n                  optional: true",
+        "key: issuer-url\n                  optional: true"
+      ]
     },
     {
       "name": "customrel",
