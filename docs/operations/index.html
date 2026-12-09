@@ -230,9 +230,10 @@ procedures in production.</p>
   requires <code>marquez.marquez.migrateOnStartup=false</code> so migrations happen during
   an explicit release window after a managed PostgreSQL backup.</li>
 </ul>
-<p>The CI smoke validator exercises the install path against a temporary k3d
-cluster. It installs the chart, verifies Airflow and Marquez, emits an
-OpenLineage event, and checks Marquez Web:</p>
+<p>CI smoke validator exercises install path against temporary k3d cluster.
+It installs chart, checks Airflow and Marquez health, emits sample dataset
+lineage, runs sample Airflow DAG, verifies completed DAG lineage in Marquez,
+and checks Marquez Web:</p>
 <pre><code class="language-bash">scripts/validate-ci-smoke.sh
 </code></pre>
 <h2 id="upgrade-procedure">Upgrade Procedure<a class="headerlink" href="#upgrade-procedure" title="Permanent link">&para;</a></h2>
