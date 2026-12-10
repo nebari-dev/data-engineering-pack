@@ -138,8 +138,9 @@ nebariapp:
 # =============================================================================
 airflow:
   enabled: true
-  # Pin Airflow image tag explicitly for predictable upgrades.
-  defaultAirflowTag: "3.2.1"
+  # Chart feature selection must match image release version.
+  airflowVersion: "3.4.0"
+  defaultAirflowTag: "3.4.0-python3.12"
   openlineage:
     # First-class lineage namespace for event grouping in Marquez.
     namespace: "default"
@@ -163,6 +164,8 @@ airflow:
     # Runtime pip installs are convenient for demos and local exploration, but
     # production profiles should set this to false and use a prebuilt image.
     installAtRuntime: true
+    # Match Python version and providers in selected image.
+    constraints: https://raw.githubusercontent.com/apache/airflow/65a8f021e9a2e07784f4589f0c8919b6bc69a6b4/constraints-3.12.txt
     # Base pip requirements installed at pod start.
     base:
       - apache-airflow-providers-openlineage
@@ -234,7 +237,7 @@ airflow:
     {{- $reqs = concat $reqs (index $.Values.pipPackages.profiles $profile | default (list)) -}}
     {{- end }}
     - name: _PIP_ADDITIONAL_REQUIREMENTS
-      value: '{{ join " " (uniq $reqs) }}'
+      value: 'apache-airflow=={{ .Values.defaultAirflowTag | splitList "-python" | first }} --constraint {{ .Values.pipPackages.constraints }} {{ join " " (uniq $reqs) }}'
     {{- end }}
     - name: AIRFLOW_KEYCLOAK_ENABLED
       value: "{{ .Values.keycloakWebSSO.enabled }}"

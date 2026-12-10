@@ -116,8 +116,8 @@ render fails if two IDs normalize to the same variable name, such as `db-1` and
 
 ## Production Image
 
-The production profiles use the official `apache/airflow:3.2.1` image pinned by
-digest. That image includes:
+Production profiles use official Python 3.12 Airflow image pinned by digest.
+Image includes:
 
 - `apache-airflow-providers-openlineage`
 - `apache-airflow-providers-fab`
@@ -130,21 +130,12 @@ production Airflow image should include:
   warehouse providers
 - any organization-standard Python libraries imported by DAG code
 
-Configure the image with:
+Copy image settings from `values-production.yaml`. Keep default image settings
+and `airflow.images.airflow` overrides aligned. Migration containers can use
+default image independently of component overrides.
 
-```yaml
-airflow:
-  defaultAirflowRepository: apache/airflow
-  defaultAirflowTag: "3.2.1"
-  defaultAirflowDigest: sha256:069285a766069fc32c6c3a6d6dafc3838936d8b9e71e9e2184126d96b2b8452a
-  images:
-    airflow:
-      repository: apache/airflow
-      tag: "3.2.1"
-      digest: sha256:069285a766069fc32c6c3a6d6dafc3838936d8b9e71e9e2184126d96b2b8452a
-  pipPackages:
-    installAtRuntime: false
-```
+`airflow.airflowVersion` selects chart features using release SemVer.
+Image tags include explicit Python version.
 
 When `global.production=true`, the chart rejects runtime pip installs and
 missing Airflow image digests.
