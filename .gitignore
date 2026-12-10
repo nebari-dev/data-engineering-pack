@@ -7,6 +7,11 @@
 !/charts/marquez/charts/*.tgz
 /site/
 
+# Docs (Astro)
+docs/node_modules/
+docs/dist/
+docs/.astro/
+
 # Python
 __pycache__/
 *.pyc

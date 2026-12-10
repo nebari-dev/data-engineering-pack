@@ -1,4 +1,7 @@
-# Operations
+---
+title: Operations
+description: "Production checks, monitoring, backup, migration, upgrade, and rollback."
+---
 
 This page describes the production operating model for the pack. It is not a
 replacement for your platform runbooks, but it lists the service-specific checks
@@ -166,7 +169,7 @@ scripts/validate-ci-smoke.sh
    using the Marquez image version being deployed.
 5. Upgrade the release.
 6. Wait for Airflow, Marquez, and NebariApp readiness.
-7. Run the browser validation wrapper or the equivalent staging gate.
+7. Run `scripts/validate-nebari-browser.cjs` or the equivalent staging gate.
 8. Verify dashboards and logs.
 
 ## Rollback Procedure

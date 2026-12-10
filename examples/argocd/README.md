@@ -91,4 +91,4 @@ no longer used. Delete them after the sync.
 ## Bootstrap Jobs
 
 For bootstrap Job lifecycle, environment requirements and recovery limits, see
-[ArgoCD deployment guidance](../../docs/deployment.md#argocd--gitops).
+[ArgoCD deployment guidance](https://packs.nebari.dev/data-engineering-pack/deployment/#argocd--gitops).

@@ -12,5 +12,5 @@ Never commit credentials or local cluster configuration. Remove secrets and
 private data from shared logs and manifests.
 
 See [CI coverage](ci/README.md) and
-[local development validation](docs/operations.md#local-e2e-validation) for
+[local development](https://packs.nebari.dev/data-engineering-pack/local-development/) for
 setup and check details.
