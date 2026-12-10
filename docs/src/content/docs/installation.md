@@ -85,15 +85,6 @@ Layer one or more profile files from the repository root. Profiles are
 described in [Deployment Profiles](/deployment/) and listed in
 [Configuration](/configuration/#profiles).
 
-```bash
-helm upgrade --install data-eng . \
-  --namespace data-engineering \
-  -f values-nebari.yaml \
-  -f values-hardened.yaml \
-  --set global.nebari.baseDomain=<nebari-base-domain> \
-  --set marquez.postgresql.auth.password=<marquez-password>
-```
-
 ## NebariApp integration
 
 The chart creates three `NebariApp` resources. The operator turns each into an

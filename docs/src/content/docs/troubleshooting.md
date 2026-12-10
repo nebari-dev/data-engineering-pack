@@ -103,18 +103,19 @@ scheduling:
 ./scripts/emit-openlineage-smoke.sh
 ```
 
-## Airflow Shows A Database Login Instead Of Keycloak
+## Airflow API Server Fails To Start With SSO Enabled
 
-Symptom: SSO is enabled, but Airflow shows its username and password form
-instead of **Sign In with keycloak**.
+Symptom: SSO is enabled and the API server pod restarts in a loop. Its log
+shows `Airflow Keycloak SSO requires nonempty credentials` followed by the
+missing setting names.
 
 Cause: the API server started before the operator wrote the OIDC Secret, or the
-Secret was missing a key. Airflow then falls back to database login, and it
-does not pick up the Secret when it appears later. Tracked in
-[issue #19](https://github.com/nebari-dev/data-engineering-pack/issues/19).
+Secret is missing a key or has a blank value. The API server refuses to start
+instead of falling back to database login.
 
-Fix: confirm the Secret has `client-id`, `client-secret`, and `issuer-url`, then
-restart the API server:
+Fix: confirm the Secret has `client-id`, `client-secret`, and `issuer-url`. The
+API server recovers on its next container restart. Restart it yourself to skip
+the Kubernetes restart backoff:
 
 ```bash
 kubectl -n data-engineering get secret data-eng-nebari-data-engineering-pack-airflow-oidc-client -o jsonpath='{.data}'

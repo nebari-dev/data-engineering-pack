@@ -4,6 +4,7 @@
 ci/
 tests/
 examples/
+/docs/
 scripts/lint-*.py
 scripts/*-ci-*
 scripts/build-chart-dependencies.sh

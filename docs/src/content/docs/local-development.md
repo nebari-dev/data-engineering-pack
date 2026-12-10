@@ -14,7 +14,9 @@ themselves live in `scripts/`, so you can run each one locally.
 - [k3d](https://k3d.io) for the standalone smoke test, or
   [kind](https://kind.sigs.k8s.io) for the NebariApp integration test
 - Python 3.12 with `PyYAML` for the lint scripts
-- Node.js 22 or later for the docs site and the browser check
+- [kubeconform](https://github.com/yannh/kubeconform) for the chart and
+  example lint scripts
+- Node.js 22.23.4 or later for the docs site and the browser check
 - Docker with about 20 GiB free disk for a full Airflow and Marquez install
 
 ## Build chart dependencies
@@ -130,10 +132,9 @@ The dev server runs at `http://localhost:4321/`. Pages live in
 Before you push, run the same checks CI runs:
 
 ```bash
-npm test
 BASE=/data-engineering-pack/ npm run build
 BASE=/data-engineering-pack/ SKIP_BUILD=1 bash ../scripts/check-links.sh
 ```
 
-Write internal links as root-relative paths such as `/airflow/`. A remark
-plugin adds the `/data-engineering-pack/` prefix in production builds.
+Write internal links as root-relative paths such as `/airflow/`. Starlight
+adds the `/data-engineering-pack/` prefix in production builds.

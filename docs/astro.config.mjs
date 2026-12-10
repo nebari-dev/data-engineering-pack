@@ -1,7 +1,6 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import { nebari } from '@nebari/starlight';
-import remarkBaseLinks from './src/plugins/remark-base-links';
 
 // Deploy conventions, set by .github/workflows/docs.yml (PACK_SLUG: data-engineering-pack):
 //
@@ -68,7 +67,4 @@ export default defineConfig({
       ],
     }),
   ],
-  markdown: {
-    remarkPlugins: [[remarkBaseLinks, { base: BASE }]],
-  },
 });

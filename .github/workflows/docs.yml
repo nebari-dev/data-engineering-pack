@@ -31,10 +31,6 @@ jobs:
         working-directory: docs
         run: npm ci
 
-      - name: Unit tests
-        working-directory: docs
-        run: npm test
-
       - name: Compute site, base, and deploy branch
         id: base
         env:
