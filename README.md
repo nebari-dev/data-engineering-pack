@@ -69,8 +69,9 @@ under `nebariapp.<component>.hostname`.
 ### Prerequisites
 
 - A Nebari/NIC cluster with the Nebari operator, gateway, cert-manager, and
-  Keycloak configured. The [integration workflow](.github/workflows/test-integration.yaml)
-  records the operator compatibility target.
+  Keycloak configured. A fresh install is tested on NIC v0.19.0
+  (nebari-operator v0.2.0). The [integration workflow](.github/workflows/test-integration.yaml)
+  records the operator version CI runs against.
 - DNS for the Airflow, Marquez UI, and Marquez API hostnames pointing to the
   gateway, with the operator configured to issue TLS certificates for them.
 - A default StorageClass for persistent volumes and capacity for Airflow,

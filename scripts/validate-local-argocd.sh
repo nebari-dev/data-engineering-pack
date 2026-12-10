@@ -10,6 +10,7 @@ Required:
 
 Useful overrides:
   ARGOCD_NAMESPACE=argocd
+  ARGOCD_PROJECT=nebari-apps
   ARGOCD_APP_NAME=nebari-data-engineering-pack-local
   NAMESPACE=data-engineering-argocd
   RELEASE_NAME=data-eng-argocd
@@ -46,6 +47,7 @@ if [[ -z "${base_domain}" ]]; then
 fi
 
 argocd_namespace="${ARGOCD_NAMESPACE:-argocd}"
+argocd_project="${ARGOCD_PROJECT:-nebari-apps}"
 app_name="${ARGOCD_APP_NAME:-nebari-data-engineering-pack-local}"
 namespace="${NAMESPACE:-data-engineering-argocd}"
 release="${RELEASE_NAME:-data-eng-argocd}"
@@ -234,15 +236,17 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
-  project: default
+  project: ${argocd_project}
   destination:
     server: https://kubernetes.default.svc
     namespace: ${namespace}
   ignoreDifferences:
     - group: apps
       kind: StatefulSet
-      jsonPointers:
-        - /spec/volumeClaimTemplates/0/status
+      jqPathExpressions:
+        - .spec.volumeClaimTemplates[]?.apiVersion
+        - .spec.volumeClaimTemplates[]?.kind
+        - .spec.volumeClaimTemplates[]?.status
   source:
     repoURL: ${repo_url}
     targetRevision: ${target_revision}
