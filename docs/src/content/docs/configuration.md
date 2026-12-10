@@ -54,7 +54,8 @@ These keys are added by this chart, or have defaults this chart depends on.
 | Key | Default | Description |
 | --- | --- | --- |
 | `airflow.enabled` | `true` | Install Airflow. |
-| `airflow.defaultAirflowTag` | `3.2.1` | Airflow image tag. Production profiles also pin a digest. |
+| `airflow.airflowVersion` | `3.4.0` | Airflow release SemVer. Selects chart features and must match image tag release. |
+| `airflow.defaultAirflowTag` | `3.4.0-python3.12` | Airflow image tag with explicit Python version. Production profiles also pin digest. |
 | `airflow.openlineage.namespace` | `default` | OpenLineage namespace for emitted events. |
 | `airflow.openlineage.transport.url` | `""` | Lineage API base URL. Empty means the in-cluster Marquez API. |
 | `airflow.openlineage.transport.endpoint` | `api/v1/lineage` | Path appended to the URL. |
@@ -63,6 +64,7 @@ These keys are added by this chart, or have defaults this chart depends on.
 | `airflow.connections.existingSecretName` | `""` | Use an existing Secret instead. Preferred in production. |
 | `airflow.connections.entries` | `{}` | Map of connection ID to URI. |
 | `airflow.pipPackages.installAtRuntime` | `true` | Install packages at pod start. Production requires `false`. |
+| `airflow.pipPackages.constraints` | Airflow 3.4.0 constraints for Python 3.12 | Constraints URL for runtime installs. Must match image Airflow and Python versions. |
 | `airflow.pipPackages.base` | OpenLineage and FAB providers | Always-installed packages when runtime installs are on. |
 | `airflow.pipPackages.enabledProfiles` | `[]` | Extra bundles: `trino-iceberg`, `s3-object-store`, `pandas`. |
 | `airflow.keycloakWebSSO.enabled` | `false` | Airflow's own Keycloak OAuth login. |
