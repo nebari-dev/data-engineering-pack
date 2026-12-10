@@ -1,4 +1,7 @@
-# Troubleshooting
+---
+title: Troubleshooting
+description: "Real failure modes with symptoms and fixes."
+---
 
 ## Namespace Is Not Managed By Nebari
 
@@ -100,7 +103,41 @@ scheduling:
 ./scripts/emit-openlineage-smoke.sh
 ```
 
-## ArgoCD OutOfSync From Random Secrets
+## Airflow API Server Fails To Start With SSO Enabled
+
+Symptom: SSO is enabled and the API server pod restarts in a loop. Its log
+shows `Airflow Keycloak SSO requires nonempty credentials` followed by the
+missing setting names.
+
+Cause: the API server started before the operator wrote the OIDC Secret, or the
+Secret is missing a key or has a blank value. The API server refuses to start
+instead of falling back to database login.
+
+Fix: confirm the Secret has `client-id`, `client-secret`, and `issuer-url`. The
+API server recovers on its next container restart. Restart it yourself to skip
+the Kubernetes restart backoff:
+
+```bash
+kubectl -n data-engineering get secret data-eng-nebari-data-engineering-pack-airflow-oidc-client -o jsonpath='{.data}'
+kubectl -n data-engineering rollout restart deploy/data-eng-api-server
+```
+
+## Marquez Ignores A Config Change
+
+Symptom: you changed a Marquez setting, such as retention, and upgraded, but
+Marquez still behaves the old way.
+
+Cause: Marquez reads its config only at startup, and the Deployment does not
+restart when its ConfigMap changes. Tracked in
+[issue #30](https://github.com/nebari-dev/data-engineering-pack/issues/30).
+
+Fix: restart Marquez after any config change:
+
+```bash
+kubectl -n data-engineering rollout restart deploy/data-eng-marquez
+```
+
+## Argo CD Regenerates Airflow Secrets
 
 Without Secret names, the Airflow chart generates the Fernet key, API secret
 key, JWT secret, Redis password and broker URL with random values. Argo CD

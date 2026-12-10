@@ -1,4 +1,7 @@
-# Deployment Profiles
+---
+title: Deployment Profiles
+description: "Demo, hardened, production, and Argo CD install profiles for the pack."
+---
 
 This chart is meant to support a few deployment shapes without changing the
 core install workflow.

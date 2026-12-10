@@ -1,4 +1,7 @@
-# Auth And NebariApp Flow
+---
+title: Auth Flow
+description: "How NebariApp routing, gateway auth, and app-native Keycloak OAuth fit together."
+---
 
 The chart uses NebariApp resources for user-facing endpoints. For each enabled
 endpoint, nebari-operator reconciles route, TLS, Launchpad metadata, and
@@ -51,7 +54,7 @@ client registers their callback. Airflow uses `/auth/oauth-authorized/keycloak`.
 With operator provisioning enabled, combining Airflow OAuth with gateway
 authentication requires distinct callbacks and separately provisioned Airflow
 client and Secret. See
-[Airflow Keycloak SSO](airflow.md#keycloak-sso) for configuration and ownership.
+[Airflow Keycloak SSO](/airflow/#keycloak-sso) for configuration and ownership.
 
 Gateway-only auth:
 
