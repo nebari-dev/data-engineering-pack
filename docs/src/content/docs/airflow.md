@@ -259,11 +259,13 @@ For HTTPS discovery, token and userinfo calls, set
 `airflow.keycloakWebSSO.internalIssuerURL` to HTTPS issuer or `""` to use public
 issuer. Endpoint must resolve and route from API pod.
 
-Restart API server Deployment after trust bundle changes to refresh TLS clients:
+After trust bundle changes, find API server Deployment by release label.
+Use its name to restart API server and refresh TLS clients.
 
 ```bash
-kubectl -n <pack-namespace> rollout restart deployment/<release>-api-server
-kubectl -n <pack-namespace> rollout status deployment/<release>-api-server
+kubectl -n <pack-namespace> get deployment -l 'component=api-server,release=<release>'
+kubectl -n <pack-namespace> rollout restart deployment/<api-server-deployment>
+kubectl -n <pack-namespace> rollout status deployment/<api-server-deployment>
 ```
 
 ## Metrics
