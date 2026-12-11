@@ -245,6 +245,27 @@ With `enforceAtGateway=false`, Airflow is still protected by Keycloak through
 Airflow's OAuth login, but the gateway does not perform a separate OIDC flow in
 front of Airflow.
 
+## Private CA trust
+
+Add `values-nebari-ca.yaml` after deployment profiles in Helm `-f` arguments
+or Argo CD `valueFiles`. Merge existing `apiServer.env`, `extraVolumes` and
+`extraVolumeMounts` entries when supplying custom lists. Helm replaces lists.
+
+NIC must provide `nebari-trust-bundle` ConfigMap with `ca-certificates.crt`
+in pack namespace. Bundle must contain public roots and required private CAs.
+Missing ConfigMap or required key blocks API pod startup until available.
+
+For HTTPS discovery, token and userinfo calls, set
+`airflow.keycloakWebSSO.internalIssuerURL` to HTTPS issuer or `""` to use public
+issuer. Endpoint must resolve and route from API pod.
+
+Restart API server Deployment after trust bundle changes to refresh TLS clients:
+
+```bash
+kubectl -n <pack-namespace> rollout restart deployment/<release>-api-server
+kubectl -n <pack-namespace> rollout status deployment/<release>-api-server
+```
+
 ## Metrics
 
 Metrics are enabled through the upstream chart's StatsD exporter. Keep
