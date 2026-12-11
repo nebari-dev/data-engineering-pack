@@ -155,3 +155,13 @@ For a full browser check against a real cluster, see
   access still need checking in your environment.
 - Airflow and Marquez are the only integrated tools today. Adding another tool
   needs integration work around the shared platform and metadata contracts.
+- Keycloak groups do not grant Airflow roles yet. The operator sends full group
+  paths such as `/airflow-admin`, so every user gets `defaultRole`
+  ([#26](https://github.com/nebari-dev/data-engineering-pack/issues/26)).
+- Airflow does not trust private or self-signed certificate authorities. On
+  such clusters, for example NIC with `certificate.type: selfsigned`, Airflow
+  login fails with `CERTIFICATE_VERIFY_FAILED`
+  ([#24](https://github.com/nebari-dev/data-engineering-pack/issues/24)).
+- The gateway must serve HTTPS on port 443. nebari-operator v0.2.0 creates
+  per-app listeners on 443 and Keycloak redirect URIs without a port. On other
+  ports, the pack hostnames return 404 and login fails.

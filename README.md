@@ -125,6 +125,19 @@ For ArgoCD deployment, use the [Application example](examples/argocd/README.md).
   [end-to-end validation procedure](https://packs.nebari.dev/data-engineering-pack/operations/#local-e2e-validation).
 - Airflow and Marquez are the current tool integrations. Adding another tool
   requires integration work around the shared platform and metadata contracts.
+- Every user who signs in to Airflow through Keycloak gets the `Admin` role in
+  `values-nebari.yaml` (`airflow.keycloakWebSSO.defaultRole`). Keycloak group
+  mappings do not narrow it yet, because the operator sends full group paths
+  such as `/airflow-admin`
+  ([#26](https://github.com/nebari-dev/data-engineering-pack/issues/26)).
+  Set `defaultRole: Viewer` for shared clusters.
+- Airflow does not trust private or self-signed certificate authorities by
+  default. On such clusters, for example NIC with `certificate.type: selfsigned`,
+  Airflow login fails with `CERTIFICATE_VERIFY_FAILED`
+  ([#24](https://github.com/nebari-dev/data-engineering-pack/issues/24)).
+- nebari-operator v0.2.0 creates per-app gateway listeners on port 443 and
+  Keycloak redirect URIs without a port. On clusters whose gateway serves
+  HTTPS on another port, the pack hostnames return 404 and login fails.
 
 ## Profiles
 
