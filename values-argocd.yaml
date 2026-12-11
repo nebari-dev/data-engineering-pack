@@ -35,5 +35,6 @@ airflow:
     annotations:
       argocd.argoproj.io/sync-wave: "1"
   workers:
-    annotations:
-      argocd.argoproj.io/sync-wave: "1"
+    celery:
+      annotations:
+        argocd.argoproj.io/sync-wave: "1"
