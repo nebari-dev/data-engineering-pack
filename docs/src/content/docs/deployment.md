@@ -108,8 +108,9 @@ synchronization, provision Secrets referenced by selected configuration through
 External Secrets, Sealed Secrets, SOPS or cluster secret manager.
 
 Migration Job runs as `Sync` hook in wave `0`, alongside database resources.
-Optional user creation runs in wave `1`, after migration and workload readiness.
-Nebari SSO profile disables user creation. Both Jobs disable Helm hooks,
+Airflow API server, scheduler, DAG processor, triggerer and workers sync in
+wave `1`, after migration succeeds. Optional user creation runs in wave `2`,
+after workload readiness. Nebari SSO profile disables user creation. Both Jobs disable Helm hooks,
 Kubernetes TTL cleanup and shared environment injection.
 `BeforeHookCreation` deletes existing Job before creating its replacement.
 `HookSucceeded` deletes successful Jobs. Failed Jobs remain available for
@@ -131,8 +132,12 @@ directly.
 Synchronize whole Application using hook strategy. Selecting individual
 resources or using `--strategy apply` skips migration and user creation hooks.
 
-With `airflow.createUserJob.enabled=true`, failed migration can leave Argo
-synchronization `Running`. Terminate stuck operation before retrying.
+Failed migration fails wave `0`. Argo retries the operation according to its
+retry policy, then reports `Failed`. Airflow workloads keep their previous
+version, because wave `1` never starts. Push corrected configuration and Argo
+synchronizes it. Operations started before this ordering, when workloads shared
+wave `0`, can stay `Running`: terminate them with `argocd app terminate-op`.
+Argo CD `controller.sync.timeout.seconds` adds a platform-wide sync timeout.
 
 For Application configuration and installation commands, see
 [ArgoCD example instructions](https://github.com/nebari-dev/data-engineering-pack/blob/main/examples/argocd/README.md).
