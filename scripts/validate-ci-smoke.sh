@@ -163,6 +163,34 @@ with urllib.request.urlopen(f"http://{service}:80/", timeout=30) as resp:
 PY
 }
 
+marquez_pod_uids() {
+  kubectl -n "${namespace}" get pods \
+    -l "app.kubernetes.io/instance=${release},app.kubernetes.io/component=marquez" -o json |
+    jq -r '[.items[] | select(.metadata.deletionTimestamp == null) | .metadata.uid] | sort | join(",")'
+}
+
+# Marquez reads config.yml only at startup, so its pod must be replaced when
+# the config changes and kept when an upgrade changes nothing.
+check_marquez_config_rollout() {
+  local before
+  before="$(marquez_pod_uids)"
+
+  helm_upgrade_chart
+  wait_for_resource deployment "${release}-marquez"
+  if [[ "$(marquez_pod_uids)" != "${before}" ]]; then
+    echo "Marquez pod was replaced by an unchanged upgrade" >&2
+    exit 1
+  fi
+
+  helm_upgrade_chart --set marquez.marquez.dbRetention.enabled=true
+  wait_for_resource deployment "${release}-marquez"
+  if [[ "$(marquez_pod_uids)" == "${before}" ]]; then
+    echo "Marquez pod was not replaced after its config changed" >&2
+    exit 1
+  fi
+  echo "Marquez pod kept after an unchanged upgrade and replaced after a config change."
+}
+
 helm_upgrade_chart() {
   if (( ${#extra_args[@]} > 0 )); then
     set -- "${extra_args[@]}" "$@"
@@ -231,5 +259,6 @@ NAMESPACE="${namespace}" RELEASE_NAME="${release}" \
   OPENLINEAGE_NAMESPACE="${lineage_namespace}" TIMEOUT_SECONDS="${remaining_seconds}" \
   ./scripts/validate-airflow-dag-lineage.sh
 check_marquez_web
+check_marquez_config_rollout
 
 echo "CI smoke validation completed successfully for ${release} in ${namespace}."

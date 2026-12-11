@@ -21,6 +21,10 @@ spec:
   replicas: {{ default 1 .Values.marquez.replicaCount }}
   template:
     metadata:
+      annotations:
+        # Marquez reads config.yml only at startup. Hash config.yml alone, not
+        # the whole ConfigMap, so chart version labels don't restart Marquez.
+        checksum/config: {{ index (include (print $.Template.BasePath "/marquez/configmap.yaml") . | fromYaml).data "config.yml" | sha256sum | quote }}
       labels: {{- include "common.labels.standard" . | nindent 8 }}
         {{- if .Values.commonLabels }}
         {{- include "common.tplvalues.render" (dict "value" .Values.commonLabels "context" $) | nindent 8 }}
