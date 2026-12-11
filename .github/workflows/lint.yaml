@@ -84,11 +84,10 @@ jobs:
 
       - name: Install example dependencies
         run: |
-          airflow_version=$(python -c 'import yaml; print(yaml.safe_load(open("values.yaml"))["airflow"]["defaultAirflowTag"])')
-          python_version=$(python -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')
-          # Immutable commit behind the matching Airflow constraints release.
+          airflow_version=$(python -c 'import yaml; print(yaml.safe_load(open("values.yaml"))["airflow"]["defaultAirflowTag"].split("-python")[0])')
+          constraints=$(python -c 'import yaml; print(yaml.safe_load(open("values.yaml"))["airflow"]["pipPackages"]["constraints"])')
           python -m pip install "apache-airflow==${airflow_version}" apache-airflow-providers-standard PyYAML jsonschema \
-            --constraint "https://raw.githubusercontent.com/apache/airflow/1a719b70c12cd0ba666dfa407d7989d83ba535d2/constraints-${python_version}.txt"
+            --constraint "$constraints"
 
       - name: Validate current examples
         env:
