@@ -43,6 +43,8 @@ def test_dagster_contract_blocks_publication(runtime_database, source_admin_data
         assert not held.success
         (check,) = held.get_asset_check_evaluations()
         assert not check.passed
+        assert check.metadata["checked_orders"].value == 176
+        assert check.metadata["failed_orders"].value == 1
         assert not held.asset_materializations_for_node("accepted_orders")
         assert published() == initial
         execute(source_admin_database, "deploy/sql/apply_line_change.sql")

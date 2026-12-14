@@ -39,12 +39,15 @@ def staged_orders(context: dg.AssetExecutionContext) -> dg.MaterializeResult:
 def order_contract(context: dg.AssetCheckExecutionContext) -> dg.AssetCheckResult:
     delivery = validate_delivery(delivery_request(context))
     evidence = delivery["evidence"] or {}
+    checked = evidence.get("checked_orders")
+    failed = evidence.get("failed_orders")
     return dg.AssetCheckResult(
         passed=delivery["status"] in {"validated", "published"},
         metadata={
             "delivery_id": str(delivery["delivery_id"]),
             "status": delivery["status"],
-            "failed_orders": evidence.get("failed_orders"),
+            "checked_orders": checked if isinstance(checked, int) else None,
+            "failed_orders": failed if isinstance(failed, int) else None,
         },
     )
 
