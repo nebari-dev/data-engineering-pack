@@ -143,13 +143,16 @@ case "$mode" in
             exit 1
         fi
         if [ -z "$existing_job" ]; then
-            airflow_image=$("${kubectl_cmd[@]}" -n "$AIRFLOW_NAMESPACE" get statefulsets,deployments \
-                -l "tier=airflow,component=worker,release=$AIRFLOW_RELEASE" \
-                -o 'jsonpath={range .items[*].spec.template.spec.containers[?(@.name=="worker")]}{.image}{"\n"}{end}' |
-                sort -u)
-            if [[ -z "$airflow_image" || "$airflow_image" == *$'\n'* ]]; then
-                printf 'Expected one distinct Airflow worker image for release %s\n' "$AIRFLOW_RELEASE" >&2
-                exit 1
+            init_image=${STORE_INIT_IMAGE:-}
+            if [ -z "$init_image" ]; then
+                init_image=$("${kubectl_cmd[@]}" -n "$AIRFLOW_NAMESPACE" get statefulsets,deployments \
+                    -l "tier=airflow,component=worker,release=$AIRFLOW_RELEASE" \
+                    -o 'jsonpath={range .items[*].spec.template.spec.containers[?(@.name=="worker")]}{.image}{"\n"}{end}' |
+                    sort -u)
+                if [[ -z "$init_image" || "$init_image" == *$'\n'* ]]; then
+                    printf 'Expected one distinct Airflow worker image for release %s\n' "$AIRFLOW_RELEASE" >&2
+                    exit 1
+                fi
             fi
             source_revision=${UKEIRE_SOURCE_REVISION:-HEAD}
             if ! revision=$(git rev-parse --quiet --verify --end-of-options "${source_revision}^{commit}"); then
@@ -169,7 +172,7 @@ case "$mode" in
                 --from-file=bootstrap.tar.gz="$bundle_dir/bootstrap.tar.gz" \
                 --dry-run=client -o yaml | "${store[@]}" apply --server-side -f -
             "${store[@]}" set image --local -f deploy/init-job.yaml -o yaml \
-                source="$POSTGRES_IMAGE" initialize="$airflow_image" |
+                source="$POSTGRES_IMAGE" initialize="$init_image" |
                 "${store[@]}" create -f -
             printf 'Initializing Ukeire store from %s\n' "$revision"
         fi

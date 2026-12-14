@@ -23,7 +23,7 @@ This setup uses Connections from Airflow UI. GitSync delivers DAG, Python source
 
 ## Local demo store
 
-Run from `examples/ukeire` with Bash, GNU Make, Git and kubectl. Store initialization and Airflow tasks use the deployed worker image. Both need Python 3.12 or newer, uv and access to a Python package index. Workers also need network access to PostgreSQL.
+Run from `examples/ukeire` with Bash, GNU Make, Git and kubectl. Store initialization uses the deployed worker image by default. Set `STORE_INIT_IMAGE` to initialize without Airflow. Both paths require Python 3.12 or newer, uv and access to a Python package index. Workers also need network access to PostgreSQL.
 
 ```bash
 export KUBE_CONTEXT='<local-context>'
