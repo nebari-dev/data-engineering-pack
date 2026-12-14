@@ -48,7 +48,6 @@ airflow:
   keycloakWebSSO:
     enabled: true
     oidcClientSecretName: "{{ .Release.Name }}-nebari-data-engineering-pack-airflow-oidc-client"
-    defaultRole: Viewer
 
   config:
     core:
