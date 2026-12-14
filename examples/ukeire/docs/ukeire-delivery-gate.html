@@ -850,11 +850,11 @@ order total must equal sum of its line amounts</pre>
     </div>
     <div class="table-wrap">
       <table class="tasks">
-        <thead><tr><th>Task</th><th>Secret</th><th>Credentials present</th><th>Permitted action</th><th>Cannot do alone</th></tr></thead>
+        <thead><tr><th>Task</th><th>Connections</th><th>Credentials present</th><th>Permitted action</th><th>Cannot do alone</th></tr></thead>
         <tbody>
-          <tr><td><code>prepare_delivery</code></td><td><code>ukeire-runtime</code></td><td>source reader<br>publisher</td><td>read source rows, stage rows, register and bind delivery</td><td>record decision</td></tr>
-          <tr><td><code>validate_delivery</code></td><td><code>ukeire-validator</code></td><td>reader<br>validator</td><td>run checks and diagnostics as reader, record decision as validator</td><td>stage rows or publish</td></tr>
-          <tr><td><code>publish_delivery</code></td><td><code>ukeire-runtime</code></td><td>source reader<br>publisher</td><td>move pointer through guarded function</td><td>record passing decision</td></tr>
+          <tr><td><code>prepare_delivery</code></td><td><code>ukeire_source</code><br><code>ukeire_publisher</code></td><td>source reader<br>publisher</td><td>read source rows, stage rows, register and bind delivery</td><td>record decision</td></tr>
+          <tr><td><code>validate_delivery</code></td><td><code>ukeire_reader</code><br><code>ukeire_validator</code></td><td>reader<br>validator</td><td>run checks and diagnostics as reader, record decision as validator</td><td>stage rows or publish</td></tr>
+          <tr><td><code>publish_delivery</code></td><td><code>ukeire_publisher</code></td><td>publisher</td><td>move pointer through guarded function</td><td>record passing decision</td></tr>
         </tbody>
       </table>
     </div>
@@ -867,48 +867,37 @@ order total must equal sum of its line amounts</pre>
     <div class="section-head">
       <div class="for">For engineers</div>
       <h2>Where it runs</h2>
-      <p>Kubernetes handles execution and credential distribution. Business correctness stays with the gate. DAG defines prepare, validate and publish tasks. Each executed task attempt runs in its own pod with credentials from its Secret, and publish runs only after validation succeeds. Prepare and publish share one Secret, and validate has its own. PostgreSQL keeps deliveries and decisions after the pods end. Marquez records lineage and has no say in publication.</p>
+      <p>GitSync delivers Ukeire code to Airflow. Celery workers run prepare, validate and publish in isolated Python environments using Airflow Connections. Publish runs only after validation succeeds. PostgreSQL keeps deliveries and decisions. Marquez records lineage.</p>
     </div>
     <figure>
       <div class="scroll">
-        <svg viewBox="0 0 960 330" role="img" aria-label="Four responsibilities. Airflow runs prepare, validate and publish in order, and publish runs only after validation succeeds. Each task runs in its own pod with credentials from its Secret. PostgreSQL store keeps deliveries and decisions after pods end. Marquez records lineage, and publication works without it.">
+        <svg viewBox="0 0 960 330" role="img" aria-label="Four responsibilities. Airflow runs prepare, validate and publish in order, and publish runs only after validation succeeds. Celery workers use Airflow Connections. PostgreSQL keeps deliveries and decisions. Marquez records lineage, and publication works without it.">
 <defs><marker id="f8-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="mk"/></marker></defs>
-<rect x="20" y="16" width="380" height="298" rx="8" class="band"/>
-<text x="36" y="38" class="tm">namespace <tspan class="mono">AIRFLOW_NAMESPACE</tspan></text>
-<rect x="480" y="16" width="460" height="298" rx="8" class="band"/>
-<text x="496" y="38" class="tm">namespace <tspan class="mono">ukeire</tspan></text>
-<rect x="40" y="56" width="340" height="76" rx="6" class="box"/>
-<text x="56" y="81" class="tb">Airflow</text>
-<text x="56" y="100" class="tm">runs prepare, validate, publish in order</text>
-<text x="56" y="116" class="tm">publish only after validation succeeds</text>
-<rect x="40" y="222" width="340" height="76" rx="6" class="box"/>
+<rect x="20" y="16" width="530" height="298" rx="8" class="band"/>
+<text x="36" y="38" class="tm">DE Pack</text>
+<rect x="40" y="56" width="490" height="76" rx="6" class="box"/>
+<text x="56" y="81" class="tb">Airflow Celery workers</text>
+<text x="56" y="100" class="tm">GitSync delivers DAG, code and contract</text>
+<text x="56" y="116" class="tm">Workers run tasks with Airflow Connections and locked Python packages</text>
+<rect x="40" y="222" width="490" height="76" rx="6" class="box"/>
 <text x="56" y="247" class="tb">Marquez</text>
-<text x="56" y="266" class="tm">records lineage events</text>
-<text x="56" y="282" class="tm">publication works without it</text>
-<rect x="500" y="56" width="420" height="76" rx="6" class="box"/>
-<text x="516" y="81" class="tb">Task pods</text>
-<text x="516" y="100" class="tm">one pod per executed task attempt</text>
-<text x="516" y="116" class="tm">removed when done</text>
-<rect x="500" y="162" width="196" height="40" rx="5" class="box"/><text x="510" y="179" class="mono" style="font-size:11px">Secret ukeire-runtime</text><text x="510" y="194" class="tm">publisher, source reader</text>
-<rect x="724" y="162" width="196" height="40" rx="5" class="box"/><text x="734" y="179" class="mono" style="font-size:11px">Secret ukeire-validator</text><text x="734" y="194" class="tm">validator, reader</text>
-<rect x="500" y="222" width="420" height="76" rx="6" class="box"/>
-<text x="516" y="247" class="tb">PostgreSQL store</text>
-<text x="516" y="266" class="tm">keeps deliveries and decisions after pods end</text>
-<text x="516" y="282" class="tm">source database and target database</text>
-<line x1="382" y1="94" x2="498" y2="94" class="arr" marker-end="url(#f8-arrow)"/>
-<text x="440" y="86" text-anchor="middle" class="lbl">starts pods</text>
-<line x1="598" y1="160" x2="598" y2="134" class="arr" marker-end="url(#f8-arrow)"/>
-<line x1="822" y1="160" x2="822" y2="134" class="arr" marker-end="url(#f8-arrow)"/>
-<line x1="710" y1="134" x2="710" y2="220" class="arr" marker-end="url(#f8-arrow)"/>
-<text x="716" y="150" class="lbl">SQL</text>
-<line x1="498" y1="124" x2="382" y2="250" class="arr" marker-end="url(#f8-arrow)"/>
-<text x="452" y="206" text-anchor="middle" class="lbl">lineage events</text>
+<text x="56" y="266" class="tm">Records lineage events</text>
+<rect x="645" y="16" width="295" height="154" rx="8" class="band"/>
+<text x="661" y="38" class="tm">Business data</text>
+<rect x="665" y="56" width="255" height="95" rx="6" class="box"/>
+<text x="681" y="81" class="tb">PostgreSQL</text>
+<text x="681" y="100" class="tm">Source and target databases</text>
+<text x="681" y="116" class="tm">Deliveries, decisions and publication</text>
+<line x1="532" y1="94" x2="663" y2="94" class="arr" marker-end="url(#f8-arrow)"/>
+<text x="598" y="86" text-anchor="middle" class="lbl">SQL</text>
+<line x1="285" y1="134" x2="285" y2="220" class="arr" marker-end="url(#f8-arrow)"/>
+<text x="298" y="182" class="lbl">lineage events</text>
 </svg>
       </div>
-      <figcaption><b>Figure 8.</b> Deployment on the kind-ukeire cluster.</figcaption>
+      <figcaption><b>Figure 8.</b> Ukeire on DE Pack.</figcaption>
     </figure>
 
-    <p>Airflow and Marquez come from Data Engineering Pack. The example adds one namespace for its store and task pods, and keeps business data out of Airflow and Marquez metadata databases. <code>dag-deploy</code> writes DAG ConfigMap and identity Variable, <code>store-up</code> and <code>store-init</code> build <code>ukeire</code> namespace, and <code>source-*</code> commands change <code>tpch_current</code> to stage the demo. Role <code>ukeire-launcher</code> lets Airflow worker create task pods in that namespace.</p>
+    <p>Existing DE Pack provides Airflow and Marquez. Ukeire stores business data in separate PostgreSQL databases. <code>source-*</code> commands change source data for the demo. Use this deployment with trusted DAG authors who can access Airflow Connections.</p>
   </section>
 
   <section id="role-config">
@@ -916,16 +905,16 @@ order total must equal sum of its line amounts</pre>
       <div class="for">Appendix · configuration</div>
       <h2>Role names in configuration</h2>
     </div>
-    <p>Role names come from settings. <code>make store-up</code> rejects any two logins that share a username or password and an owner name equal to any login, then writes each name into a task Secret, <code>make store-init</code> creates the role through its SQL placeholder, and each task pod connects with the login its Secret provides under a generic variable. <code>TARGET_DB_USER</code> is the publisher in <code>ukeire-runtime</code> and the validator in <code>ukeire-validator</code>.</p>
+    <p><code>make store-up</code> checks separate logins and passwords, and <code>make store-init</code> creates the roles. Configure Airflow Connections for those roles. <code>TARGET_DB_USER</code> identifies the publisher or validator, depending on the task.</p>
     <div class="table-wrap">
       <table class="tasks">
-        <thead><tr><th>Role</th><th>Settings</th><th>SQL placeholder</th><th>Task pod variable</th></tr></thead>
+        <thead><tr><th>Role</th><th>Settings</th><th>SQL placeholder</th><th>Task variable</th></tr></thead>
         <tbody>
           <tr><td>owner</td><td><code>TARGET_DB_OWNER_ROLE</code></td><td><code>{target_owner}</code></td><td>none, <code>NOLOGIN</code></td></tr>
-          <tr><td>publisher</td><td><code>TARGET_PUBLISHER_USER</code><br><code>TARGET_PUBLISHER_PASSWORD</code></td><td><code>{target_publisher}</code></td><td><code>TARGET_DB_USER</code> in <code>ukeire-runtime</code></td></tr>
-          <tr><td>validator</td><td><code>TARGET_VALIDATOR_USER</code><br><code>TARGET_VALIDATOR_PASSWORD</code></td><td><code>{target_validator}</code></td><td><code>TARGET_DB_USER</code> in <code>ukeire-validator</code></td></tr>
-          <tr><td>reader</td><td><code>TARGET_READER_USER</code><br><code>TARGET_READER_PASSWORD</code></td><td><code>{target_reader}</code></td><td><code>DATACONTRACT_POSTGRES_USERNAME</code> in <code>ukeire-validator</code></td></tr>
-          <tr><td>source reader</td><td><code>SOURCE_DB_USER</code><br><code>SOURCE_DB_PASSWORD</code></td><td><code>{source_user}</code></td><td><code>SOURCE_DB_USER</code> in <code>ukeire-runtime</code></td></tr>
+          <tr><td>publisher</td><td><code>TARGET_PUBLISHER_USER</code><br><code>TARGET_PUBLISHER_PASSWORD</code></td><td><code>{target_publisher}</code></td><td><code>TARGET_DB_USER</code></td></tr>
+          <tr><td>validator</td><td><code>TARGET_VALIDATOR_USER</code><br><code>TARGET_VALIDATOR_PASSWORD</code></td><td><code>{target_validator}</code></td><td><code>TARGET_DB_USER</code></td></tr>
+          <tr><td>reader</td><td><code>TARGET_READER_USER</code><br><code>TARGET_READER_PASSWORD</code></td><td><code>{target_reader}</code></td><td><code>DATACONTRACT_POSTGRES_USERNAME</code></td></tr>
+          <tr><td>source reader</td><td><code>SOURCE_DB_USER</code><br><code>SOURCE_DB_PASSWORD</code></td><td><code>{source_user}</code></td><td><code>SOURCE_DB_USER</code></td></tr>
         </tbody>
       </table>
     </div>
@@ -935,7 +924,7 @@ order total must equal sum of its line amounts</pre>
     <div class="section-head">
       <div class="for">Appendix · engineering</div>
       <h2>Database guards</h2>
-      <p>Every guard below lives in the target or source database, or in the session settings of task pods. In bundled store one superuser, <code>STORE_ADMIN_USER</code>, administers both databases and can bypass all of them. With separate source and target instances, each administrator can bypass the guards in its own database.</p>
+      <p>Every guard below lives in the target or source database, or in the session settings of Airflow tasks. In bundled store one superuser, <code>STORE_ADMIN_USER</code>, administers both databases and can bypass all of them. With separate source and target instances, each administrator can bypass the guards in its own database.</p>
     </div>
     <h3>Ownership and grants</h3>
     <div class="table-wrap">
@@ -999,7 +988,7 @@ order total must equal sum of its line amounts</pre>
         <thead><tr><th>Guard</th><th>Defined in</th><th>Enforces</th></tr></thead>
         <tbody>
           <tr><td>PostgreSQL advisory lock, cooperative</td><td><code>sql/lock.sql</code></td><td>each application task takes <code>pg_advisory_lock(hashtextextended(TARGET_DB_SCHEMA, 0))</code> for its phase, serializing gate phases across months and requests, direct database calls do not take it, and database does not enforce it</td></tr>
-          <tr><td>time limits</td><td><code>ukeire-settings</code> ConfigMap</td><td><code>PGOPTIONS</code> sets <code>statement_timeout</code> (<code>DB_STATEMENT_TIMEOUT_MS</code>) and <code>lock_timeout</code> (<code>DB_LOCK_TIMEOUT_MS</code>) for every task session</td></tr>
+          <tr><td>time limits</td><td>Publisher and validator Connections</td><td><code>PGOPTIONS</code> sets statement and lock timeouts for PostgreSQL sessions</td></tr>
           <tr><td>source snapshot</td><td><code>src/contract_delivery/delivery.py</code></td><td>prepare reads source in one <code>REPEATABLE READ</code> transaction, input digest and staged copy see same rows</td></tr>
         </tbody>
       </table>

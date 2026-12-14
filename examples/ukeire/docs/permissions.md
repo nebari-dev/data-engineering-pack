@@ -4,13 +4,13 @@ Four login roles take part. The critical separation is between validator role, w
 
 ## Tasks
 
-| Task | Secret | Credentials present | Permitted action | Cannot do alone |
-|---|---|---|---|---|
-| prepare_delivery | ukeire-runtime | source reader, publisher | read source rows, stage rows, register and bind delivery | record decision |
-| validate_delivery | ukeire-validator | reader, validator | run checks and diagnostics as reader, record decision as validator | stage rows or publish |
-| publish_delivery | ukeire-runtime | source reader, publisher | move pointer through guarded function | record passing decision |
+| Task | Connections | Permitted action | Cannot do alone |
+|---|---|---|---|
+| prepare_delivery | `ukeire_source`, `ukeire_publisher` | read source rows, stage rows, register and bind delivery | record decision |
+| validate_delivery | `ukeire_reader`, `ukeire_validator` | run checks and diagnostics as reader, record decision as validator | stage rows or publish |
+| publish_delivery | `ukeire_publisher` | move pointer through guarded function | record passing decision |
 
-Prepare and publish share one Secret. The publish pod receives the source reader credential without using it. Splitting that Secret would give each task only the credentials it uses.
+Airflow tasks request only the Connections they use. Use this deployment with trusted DAG authors because other DAGs in the same Airflow instance can retrieve these Connections.
 
 ## Roles
 
@@ -28,15 +28,15 @@ Grants live in [sql/setup/target_access.sql](../sql/setup/target_access.sql) and
 
 Each role name is a setting in the environment file passed with ENV_FILE.
 
-TARGET_DB_USER always means the login of the pod that reads it: publisher in ukeire-runtime, validator in ukeire-validator.
+TARGET_DB_USER identifies publisher or validator, depending on the phase.
 
-| Role | Settings | SQL placeholder | Task pod variable |
+| Role | Settings | SQL placeholder | Task variable |
 |---|---|---|---|
 | owner | TARGET_DB_OWNER_ROLE | {target_owner} | none |
-| publisher | TARGET_PUBLISHER_USER, TARGET_PUBLISHER_PASSWORD | {target_publisher} | TARGET_DB_USER in ukeire-runtime |
-| validator | TARGET_VALIDATOR_USER, TARGET_VALIDATOR_PASSWORD | {target_validator} | TARGET_DB_USER in ukeire-validator |
-| reader | TARGET_READER_USER, TARGET_READER_PASSWORD | {target_reader} | DATACONTRACT_POSTGRES_USERNAME in ukeire-validator |
-| source reader | SOURCE_DB_USER, SOURCE_DB_PASSWORD | {source_user} | SOURCE_DB_USER in ukeire-runtime |
+| publisher | TARGET_PUBLISHER_USER, TARGET_PUBLISHER_PASSWORD | {target_publisher} | TARGET_DB_USER |
+| validator | TARGET_VALIDATOR_USER, TARGET_VALIDATOR_PASSWORD | {target_validator} | TARGET_DB_USER |
+| reader | TARGET_READER_USER, TARGET_READER_PASSWORD | {target_reader} | DATACONTRACT_POSTGRES_USERNAME |
+| source reader | SOURCE_DB_USER, SOURCE_DB_PASSWORD | {source_user} | SOURCE_DB_USER |
 
 `make store-up` rejects any two logins, store administrator included, that share a username or password, and an owner name equal to any login.
 
@@ -62,7 +62,7 @@ These guards apply beyond role grants. Store administrator can bypass all of the
 | delivery_request and publication keys | sql/setup/publication.sql | one binding per request, one pointer per month |
 | decision and publication functions | sql/setup/decision_function.sql, sql/setup/delivery_functions.sql | record_decision() accepts only pending, validated or held, only from pending and only with report. publish_delivery() accepts only validated delivery with passed report |
 | pinned search path | sql/setup/delivery_functions.sql, sql/setup/decision_function.sql | owner functions run with `search_path = pg_catalog, pg_temp`, caller objects cannot be substituted |
-| session time limits | ukeire-settings ConfigMap | PGOPTIONS sets statement_timeout and lock_timeout from DB_STATEMENT_TIMEOUT_MS and DB_LOCK_TIMEOUT_MS |
+| session time limits | Publisher and validator Connections | PGOPTIONS sets statement and lock timeouts for PostgreSQL sessions |
 
 ## Consumer access
 

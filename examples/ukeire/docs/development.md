@@ -11,7 +11,7 @@ make ENV_FILE=local.env setup
 
 Creates .venv from uv.lock with Python PYTHON_VERSION. Tool and image versions are Make parameters in example.env.
 
-uv manages Python PYTHON_VERSION. Locked Python dependencies must support host OS and architecture. Application containers use the configured Debian based Python image independently of host distribution.
+uv manages Python PYTHON_VERSION. Locked Python dependencies must support host OS and architecture. The database initialization image uses Debian based Python. Airflow tasks use the Python interpreter in the worker image.
 
 ## Checks
 
@@ -23,7 +23,7 @@ uv manages Python PYTHON_VERSION. Locked Python dependencies must support host O
 | `make ENV_FILE=local.env integration` | integration tests against one disposable Postgres container holding source and target |
 | `make ENV_FILE=local.env integration-separate` | same tests with source and target in two containers |
 | `make ENV_FILE=local.env contract-check` | parses contracts/orders.yaml and checks gate rule requirements, without running rules against data |
-| `make ENV_FILE=local.env image` | contract check, then application image APP_IMAGE |
+| `make ENV_FILE=local.env image` | contract check, then database initialization image APP_IMAGE |
 
 Integration targets generate source rows, prepare source schemas, provision roles and run tests marked integration. Containers stop on exit.
 

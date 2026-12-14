@@ -34,4 +34,4 @@ Replacing Data Contract CLI affects load_contract(), validate(), decision(), fai
 
 ## Production differences
 
-The demo keeps source and target in one Postgres instance with one superuser, bakes the contract into the image and changes source data with demo commands. Store targets in scripts/cluster.sh accept only the bundled store. Connecting another source requires adapting PostgreSQL source queries, row hashing, grants and deployment. Changing SOURCE_DB_\* settings alone is insufficient. A production deployment provides its own database administration, consumer access, retention and teardown independently from the pack release.
+The demo keeps source and target in one Postgres instance with one superuser, delivers the contract through GitSync and changes source data with demo commands. Store targets in scripts/cluster.sh accept only the bundled store. Connecting another source requires adapting PostgreSQL source queries, row hashing, grants and deployment. Changing SOURCE_DB_\* settings alone is insufficient. A production deployment provides its own database administration, consumer access, retention and teardown independently from the pack release.

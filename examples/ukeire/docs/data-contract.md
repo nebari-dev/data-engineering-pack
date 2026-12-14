@@ -73,13 +73,7 @@ The contract declares exactly one server. Its connection values come from TARGET
 
 ## Changing rules
 
-The contract is copied into the application image. A change reaches task pods through a rebuilt image:
-
-```bash
-make ENV_FILE=local.env contract-check
-make ENV_FILE=local.env image image-load
-make ENV_FILE=local.env airflow-run
-```
+Run `make contract-check` locally, then update GitSync revision in DE Pack deployment values. Start a new DAG run to validate using the changed rules.
 
 ## What the contract does not solve
 

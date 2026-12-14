@@ -21,13 +21,13 @@ Source rows never reach readers directly. Every run produces or reuses a **deliv
 
 ## Request
 
-DAG ukeire_orders defines three tasks: prepare_delivery, validate_delivery and publish_delivery. Airflow hosts DAG, while each executed task attempt runs in its own pod in configured STORE_NAMESPACE. Publish runs only after validation succeeds. Each task starts the application image with one command and the same request:
+DAG ukeire_orders defines three tasks: prepare_delivery, validate_delivery and publish_delivery. Celery workers run each phase in an isolated Python environment. Publish runs only after validation succeeds. All three tasks use the same request:
 
 ```json
 {"reporting_month": "1995-09", "airflow_instance_id": "<uuid>", "request_key": "[\"ukeire_orders\", \"<run_id>\"]"}
 ```
 
-airflow_instance_id comes from Airflow Variable ukeire_airflow_instance_id, created by `make dag-deploy`. Instance id, request key and month identify one request. Table delivery_request binds each request to exactly one delivery. Retries of the same run return that binding even after source data changes.
+airflow_instance_id comes from Airflow Variable ukeire_airflow_instance_id, created on first `make airflow-run`. Instance id, request key and month identify one request. Table delivery_request binds each request to exactly one delivery. Retries of the same run return that binding even after source data changes.
 
 ## Phases
 

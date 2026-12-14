@@ -2,7 +2,7 @@
 
 ## Held delivery
 
-validate_delivery fails with exit code 3. Airflow shows its termination message, for example:
+validate_delivery fails with exit code 3. Read the hold message in Airflow task logs:
 
 ```text
 Contract held for 1995-09: contract=contracts/orders.yaml rules=order-charge-match. 1 of 176 orders violate order-charge-match. Example order 1575. Publication unchanged. Delivery <delivery id>.
@@ -48,7 +48,7 @@ prepare_delivery, validate_delivery or publish_delivery fails with `Registered d
 ## Identity rotation
 
 ```bash
-make ENV_FILE=local.env airflow-identity-rotate CONFIRM_IDENTITY_ROTATE=kind-ukeire
+make ENV_FILE=local.env airflow-identity-rotate CONFIRM_IDENTITY_ROTATE='<context>'
 ```
 
 Rotation replaces Airflow Variable ukeire_airflow_instance_id with a new UUID and pauses DAG. It refuses while runs are queued or running. Later runs bind under the new identity and cannot collide with bindings from earlier run ids, for example after Airflow metadata database was recreated. `make airflow-run` unpauses DAG.
@@ -60,8 +60,8 @@ Rotation replaces Airflow Variable ukeire_airflow_instance_id with a new UUID an
 Changes to deploy/sql/generate_tpch_source.sql or deploy/sql/prepare_tpch_source.sql also require reset. Completed initialization Job does not rerun them. If target initialization SQL under sql/setup/ changed, run `make ENV_FILE=local.env image image-load` before resetting. Target initialization reads those files from the application image.
 
 ```bash
-make ENV_FILE=local.env store-delete CONFIRM_STORE_DELETE=kind-ukeire:ukeire
-make ENV_FILE=local.env store-up store-init dag-deploy
+make ENV_FILE=local.env store-delete CONFIRM_STORE_DELETE='<context>:<store-namespace>'
+make ENV_FILE=local.env store-up store-init
 ```
 
 Reset removes every delivery and publication.
@@ -70,6 +70,5 @@ Reset removes every delivery and publication.
 
 | Change | Command |
 |---|---|
-| Application code or contract | `make ENV_FILE=local.env image image-load` |
-| DAG file or APP_IMAGE setting | `make ENV_FILE=local.env dag-deploy` |
+| DAG, application code or contract | Update GitSync revision in DE Pack deployment values |
 | Demo source data | `make ENV_FILE=local.env source-apply-total-change`, `make ENV_FILE=local.env source-apply-line-change`, `make ENV_FILE=local.env source-reset` |

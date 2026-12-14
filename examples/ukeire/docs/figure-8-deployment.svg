@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="330" viewBox="0 0 960 330" role="img" aria-label="Four responsibilities. Airflow runs prepare, validate and publish in order, and publish runs only after validation succeeds. Each task runs in its own pod with credentials from its Secret. PostgreSQL store keeps deliveries and decisions after pods end. Marquez records lineage, and publication works without it.">
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="330" viewBox="0 0 960 330" role="img" aria-label="Four responsibilities. Airflow runs prepare, validate and publish in order, and publish runs only after validation succeeds. Celery workers use Airflow Connections. PostgreSQL keeps deliveries and decisions. Marquez records lineage, and publication works without it.">
 <style>
 svg { color: #17202a; }
 .bg { fill: #ffffff; }
@@ -75,34 +75,23 @@ text { font-family: "Source Sans 3", "Segoe UI", Arial, sans-serif; font-size: 1
 </style>
 <rect class="bg" x="0" y="0" width="960" height="330"/>
 <defs><marker id="f8-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="mk"/></marker></defs>
-<rect x="20" y="16" width="380" height="298" rx="8" class="band"/>
-<text x="36" y="38" class="tm">namespace <tspan class="mono">AIRFLOW_NAMESPACE</tspan></text>
-<rect x="480" y="16" width="460" height="298" rx="8" class="band"/>
-<text x="496" y="38" class="tm">namespace <tspan class="mono">ukeire</tspan></text>
-<rect x="40" y="56" width="340" height="76" rx="6" class="box"/>
-<text x="56" y="81" class="tb">Airflow</text>
-<text x="56" y="100" class="tm">runs prepare, validate, publish in order</text>
-<text x="56" y="116" class="tm">publish only after validation succeeds</text>
-<rect x="40" y="222" width="340" height="76" rx="6" class="box"/>
+<rect x="20" y="16" width="530" height="298" rx="8" class="band"/>
+<text x="36" y="38" class="tm">DE Pack</text>
+<rect x="40" y="56" width="490" height="76" rx="6" class="box"/>
+<text x="56" y="81" class="tb">Airflow Celery workers</text>
+<text x="56" y="100" class="tm">GitSync delivers DAG, code and contract</text>
+<text x="56" y="116" class="tm">Workers run tasks with Airflow Connections and locked Python packages</text>
+<rect x="40" y="222" width="490" height="76" rx="6" class="box"/>
 <text x="56" y="247" class="tb">Marquez</text>
-<text x="56" y="266" class="tm">records lineage events</text>
-<text x="56" y="282" class="tm">publication works without it</text>
-<rect x="500" y="56" width="420" height="76" rx="6" class="box"/>
-<text x="516" y="81" class="tb">Task pods</text>
-<text x="516" y="100" class="tm">one pod per executed task attempt</text>
-<text x="516" y="116" class="tm">removed when done</text>
-<rect x="500" y="162" width="196" height="40" rx="5" class="box"/><text x="510" y="179" class="mono" style="font-size:11px">Secret ukeire-runtime</text><text x="510" y="194" class="tm">publisher, source reader</text>
-<rect x="724" y="162" width="196" height="40" rx="5" class="box"/><text x="734" y="179" class="mono" style="font-size:11px">Secret ukeire-validator</text><text x="734" y="194" class="tm">validator, reader</text>
-<rect x="500" y="222" width="420" height="76" rx="6" class="box"/>
-<text x="516" y="247" class="tb">PostgreSQL store</text>
-<text x="516" y="266" class="tm">keeps deliveries and decisions after pods end</text>
-<text x="516" y="282" class="tm">source database and target database</text>
-<line x1="382" y1="94" x2="498" y2="94" class="arr" marker-end="url(#f8-arrow)"/>
-<text x="440" y="86" text-anchor="middle" class="lbl">starts pods</text>
-<line x1="598" y1="160" x2="598" y2="134" class="arr" marker-end="url(#f8-arrow)"/>
-<line x1="822" y1="160" x2="822" y2="134" class="arr" marker-end="url(#f8-arrow)"/>
-<line x1="710" y1="134" x2="710" y2="220" class="arr" marker-end="url(#f8-arrow)"/>
-<text x="716" y="150" class="lbl">SQL</text>
-<line x1="498" y1="124" x2="382" y2="250" class="arr" marker-end="url(#f8-arrow)"/>
-<text x="452" y="206" text-anchor="middle" class="lbl">lineage events</text>
+<text x="56" y="266" class="tm">Records lineage events</text>
+<rect x="645" y="16" width="295" height="154" rx="8" class="band"/>
+<text x="661" y="38" class="tm">Business data</text>
+<rect x="665" y="56" width="255" height="95" rx="6" class="box"/>
+<text x="681" y="81" class="tb">PostgreSQL</text>
+<text x="681" y="100" class="tm">Source and target databases</text>
+<text x="681" y="116" class="tm">Deliveries, decisions and publication</text>
+<line x1="532" y1="94" x2="663" y2="94" class="arr" marker-end="url(#f8-arrow)"/>
+<text x="598" y="86" text-anchor="middle" class="lbl">SQL</text>
+<line x1="285" y1="134" x2="285" y2="220" class="arr" marker-end="url(#f8-arrow)"/>
+<text x="298" y="182" class="lbl">lineage events</text>
 </svg>

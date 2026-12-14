@@ -11,7 +11,7 @@ export PYTHONPATH := $(CURDIR)/src
 
 UV_SYNC_FLAGS ?= --quiet
 
-CLUSTER_MODES := image-load store-up store-init store-delete dag-bootstrap dag-deploy \
+CLUSTER_MODES := image-load store-up store-init store-delete \
 	airflow-run airflow-identity-rotate source-apply-total-change source-apply-line-change source-reset
 
 .PHONY: setup lint format test prepare-source integration integration-separate contract-check image
@@ -53,5 +53,4 @@ image: contract-check
 $(CLUSTER_MODES):
 	bash scripts/cluster.sh $@
 
-include deploy/cluster.mk
 include deploy/ports.mk

@@ -1,15 +1,14 @@
+import hashlib
+import os
+import subprocess
+import sys
 from datetime import timedelta
 from pathlib import Path
+from tempfile import gettempdir
 
-from airflow.providers.cncf.kubernetes.operators.pod import KubernetesPodOperator
-from airflow.sdk import DAG, Param
-from kubernetes.client import models as k8s
-
-DEPLOYMENT_DIR = Path(__file__).parent
-POD_IMAGE = (DEPLOYMENT_DIR / "image").read_text().strip()
-POD_NAMESPACE = (DEPLOYMENT_DIR / "namespace").read_text().strip()
-if not POD_IMAGE or not POD_NAMESPACE:
-    raise ValueError("Deployment image and namespace must be set")
+from airflow.providers.openlineage import conf as lineage_conf
+from airflow.providers.standard.operators.python import PythonOperator
+from airflow.sdk import DAG, Connection, Param
 
 REQUEST_TEMPLATE = (
     "{{ {"
@@ -18,6 +17,94 @@ REQUEST_TEMPLATE = (
     "'request_key': [dag.dag_id, run_id] | tojson"
     "} | tojson }}"
 )
+PARENT_TEMPLATE = "{{ macros.OpenLineageProviderPlugin.lineage_parent_id(task_instance) }}"
+
+
+def database_env(connection: Connection, prefix: str) -> dict[str, str]:
+    if not all((connection.host, connection.schema, connection.login, connection.password)):
+        raise ValueError(f"{connection.conn_id} requires host, database, login and password")
+    schema = connection.extra_dejson.get("schema")
+    if not schema:
+        raise ValueError(f"{connection.conn_id} requires PostgreSQL schema in Extra")
+    return {
+        f"{prefix}_DB_HOST": connection.host,
+        f"{prefix}_DB_PORT": str(connection.port or 5432),
+        f"{prefix}_DB_NAME": connection.schema,
+        f"{prefix}_DB_USER": connection.login,
+        f"{prefix}_DB_PASSWORD": connection.password,
+        f"{prefix}_DB_SCHEMA": schema,
+    }
+
+
+def run_delivery(command: str, request: str, parent: str) -> None:
+    root = Path(__file__).resolve().parents[1]
+    lock_digest = hashlib.sha256((root / "uv.lock").read_bytes()).hexdigest()
+    venv = Path(gettempdir()) / f"ukeire-venv-{lock_digest}"
+    env = {
+        key: os.environ[key]
+        for key in ("PATH", "HOME", "SSL_CERT_FILE", "REQUESTS_CA_BUNDLE", "UV_DEFAULT_INDEX")
+        if key in os.environ
+    }
+    subprocess.run(
+        [
+            "uv",
+            "sync",
+            "--locked",
+            "--no-dev",
+            "--no-install-project",
+            "--no-python-downloads",
+            "--no-build",
+            "--python",
+            sys.executable,
+        ],
+        cwd=root,
+        env=env | {"UV_PROJECT_ENVIRONMENT": str(venv)},
+        check=True,
+    )
+
+    role = "validator" if command == "validate" else "publisher"
+    target = Connection.get(f"ukeire_{role}")
+    target_settings = target.extra_dejson
+    env.update(database_env(target, "TARGET"))
+    env.update(
+        PYTHONPATH=str(root / "src"),
+        PGCONNECT_TIMEOUT=str(target_settings.get("connect_timeout", 10)),
+        PGOPTIONS=target_settings.get("options", "-c statement_timeout=30000 -c lock_timeout=5000"),
+    )
+    if command == "prepare":
+        env.update(database_env(Connection.get("ukeire_source"), "SOURCE"))
+    elif command == "validate":
+        reader = Connection.get("ukeire_reader")
+        if (reader.host, reader.port or 5432, reader.schema) != (
+            target.host,
+            target.port or 5432,
+            target.schema,
+        ):
+            raise ValueError("ukeire_reader and ukeire_validator must use the same database")
+        if not reader.login or not reader.password:
+            raise ValueError("ukeire_reader requires login and password")
+        env.update(
+            DATACONTRACT_POSTGRES_USERNAME=reader.login,
+            DATACONTRACT_POSTGRES_PASSWORD=reader.password,
+        )
+
+    if not lineage_conf.is_disabled():
+        transport = lineage_conf.transport()
+        if transport.get("type") != "http":
+            raise ValueError("Ukeire requires Airflow OpenLineage HTTP transport")
+        env.update(OPENLINEAGE_PARENT_ID=parent, OPENLINEAGE_URL=transport["url"])
+        if endpoint := transport.get("endpoint"):
+            env["OPENLINEAGE_ENDPOINT"] = endpoint
+        if api_key := (transport.get("auth") or {}).get("apiKey"):
+            env["OPENLINEAGE_API_KEY"] = api_key
+
+    subprocess.run(
+        [str(venv / "bin/python"), "-m", "contract_delivery", command, request],
+        cwd=root,
+        env=env,
+        check=True,
+    )
+
 
 with DAG(
     "ukeire_orders",
@@ -31,41 +118,17 @@ with DAG(
     params={
         "reporting_month": Param("1995-09", type="string", pattern="^[0-9]{4}-(0[1-9]|1[0-2])$"),
     },
-) as dag:
+):
 
-    def delivery_task(task_id, command, secret="ukeire-runtime", *, retries=1):
-        return KubernetesPodOperator(
+    def delivery_task(task_id: str, command: str, *, retries: int = 1) -> PythonOperator:
+        return PythonOperator(
             task_id=task_id,
+            python_callable=run_delivery,
+            op_args=[command, REQUEST_TEMPLATE, PARENT_TEMPLATE],
             retries=retries,
-            namespace=POD_NAMESPACE,
-            image=POD_IMAGE,
-            arguments=[
-                command,
-                REQUEST_TEMPLATE,
-            ],
-            env_vars={
-                "OPENLINEAGE_PARENT_ID": (
-                    "{{ macros.OpenLineageProviderPlugin.lineage_parent_id(task_instance) }}"
-                ),
-            },
-            env_from=[
-                k8s.V1EnvFromSource(
-                    config_map_ref=k8s.V1ConfigMapEnvSource(name="ukeire-settings")
-                ),
-                k8s.V1EnvFromSource(secret_ref=k8s.V1SecretEnvSource(name=secret)),
-            ],
-            in_cluster=True,
-            automount_service_account_token=False,
-            deferrable=False,
-            log_pod_spec_on_failure=False,
-            termination_message_policy="FallbackToLogsOnError",
-            container_resources=k8s.V1ResourceRequirements(
-                requests={"cpu": "250m", "memory": "512Mi"},
-                limits={"cpu": "1", "memory": "1Gi"},
-            ),
         )
 
     prepare = delivery_task("prepare_delivery", "prepare")
-    validate = delivery_task("validate_delivery", "validate", "ukeire-validator", retries=0)
+    validate = delivery_task("validate_delivery", "validate", retries=0)
     publish = delivery_task("publish_delivery", "publish")
     prepare >> validate >> publish
