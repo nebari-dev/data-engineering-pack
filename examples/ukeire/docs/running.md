@@ -1,6 +1,6 @@
 # Running demo
 
-Use an existing DE Pack release with Celery workers and GitSync. Airflow image must include Python 3.12 or newer and uv. Workers need access to the Git source, a Python package index and the demo databases. Run commands from `examples/ukeire` with `KUBE_CONTEXT` set to your local context.
+Use an existing DE Pack release with Celery workers and GitSync. Worker image must include Python 3.12 or newer and uv. Workers need access to Git source, a Python package index and the demo databases. Run commands from `examples/ukeire` with `KUBE_CONTEXT` set to your local context.
 
 ## DAG delivery
 
@@ -23,10 +23,11 @@ Use your deployment's Git credentials when required. Pause Ukeire and wait for a
 Use separate source and target databases with Ukeire's roles and schema. For a disposable local store, set credentials in `local.env` and match `AIRFLOW_NAMESPACE` and `AIRFLOW_RELEASE` to the installed pack.
 
 ```bash
-make ENV_FILE=local.env setup image image-load store-up store-init
+make ENV_FILE=local.env store-up
+make ENV_FILE=local.env store-init UKEIRE_SOURCE_REVISION='<commit-sha>'
 ```
 
-These commands use local Kind for the initialization image. The Airflow tasks run on existing workers.
+Use the DE Pack commit containing the source used by GitSync. The commit must exist in the local checkout. For local validation from current checkout, omit `UKEIRE_SOURCE_REVISION` to use `HEAD`. Initialization uses the deployed worker image and needs access to a Python package index.
 
 Create PostgreSQL Connections in Airflow. Use the Kubernetes service DNS name reachable from workers when using the bundled store. Set Airflow Connection **Schema** to the database name. For source, publisher and validator, put the PostgreSQL schema in **Extra** as `{"schema": "<postgres-schema>"}`.
 

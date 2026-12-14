@@ -11,10 +11,10 @@ export PYTHONPATH := $(CURDIR)/src
 
 UV_SYNC_FLAGS ?= --quiet
 
-CLUSTER_MODES := image-load store-up store-init store-delete \
+CLUSTER_MODES := store-up store-init store-delete \
 	airflow-run airflow-identity-rotate source-apply-total-change source-apply-line-change source-reset
 
-.PHONY: setup lint format test prepare-source integration integration-separate contract-check image
+.PHONY: setup lint format test prepare-source integration integration-separate contract-check
 .PHONY: $(CLUSTER_MODES)
 
 setup:
@@ -46,9 +46,6 @@ integration-separate:
 
 contract-check:
 	.venv/bin/python -m contract_delivery check-contract
-
-image: contract-check
-	docker build --build-arg PYTHON_VERSION="$(PYTHON_VERSION)" --build-arg UV_VERSION="$(UV_VERSION)" -t "$(APP_IMAGE)" .
 
 $(CLUSTER_MODES):
 	bash scripts/cluster.sh $@

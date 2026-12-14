@@ -7,6 +7,7 @@ spec:
   activeDeadlineSeconds: 300
   template:
     spec:
+      automountServiceAccountToken: false
       restartPolicy: Never
       initContainers:
         - name: source
@@ -30,14 +31,19 @@ spec:
                 echo 'Bundled source setup requires tpch_current schema' >&2
                 exit 1
               fi
+              work_dir=$(mktemp -d)
+              tar -xzf /source/bootstrap.tar.gz -C "$work_dir" \
+                deploy/sql/generate_tpch_source.sql deploy/sql/prepare_tpch_source.sql
               createdb "$TARGET_DB_NAME"
               source_cmd() {
                 PGHOST="$SOURCE_DB_HOST" PGPORT="$SOURCE_DB_PORT" \
                   PGUSER="$SOURCE_ADMIN_USER" PGPASSWORD="$SOURCE_ADMIN_PASSWORD" "$@"
               }
               source_cmd createdb "$SOURCE_DB_NAME"
-              source_cmd psql -X --single-transaction -v ON_ERROR_STOP=1 -d "$SOURCE_DB_NAME" -f /source/generate_tpch_source.sql
-              source_cmd psql -X --single-transaction -v ON_ERROR_STOP=1 -d "$SOURCE_DB_NAME" -f /source/prepare_tpch_source.sql
+              source_cmd psql -X --single-transaction -v ON_ERROR_STOP=1 \
+                -d "$SOURCE_DB_NAME" -f "$work_dir/deploy/sql/generate_tpch_source.sql"
+              source_cmd psql -X --single-transaction -v ON_ERROR_STOP=1 \
+                -d "$SOURCE_DB_NAME" -f "$work_dir/deploy/sql/prepare_tpch_source.sql"
           envFrom:
             - secretRef:
                 name: ukeire-store-admin
@@ -51,9 +57,23 @@ spec:
               readOnly: true
       containers:
         - name: initialize
-          image: ukeire:dev
+          image: apache/airflow
           imagePullPolicy: IfNotPresent
-          args: ["init"]
+          command:
+            - sh
+            - -ec
+            - |
+              work_dir=$(mktemp -d)
+              tar -xzf /source/bootstrap.tar.gz -C "$work_dir"
+              cd "$work_dir"
+              unset VIRTUAL_ENV
+              uv sync --locked --no-dev --no-install-project --no-python-downloads \
+                --no-build --python "$(command -v python)"
+              PYTHONPATH="$work_dir/src" exec .venv/bin/python -m contract_delivery init
+          volumeMounts:
+            - name: source
+              mountPath: /source
+              readOnly: true
           envFrom:
             - configMapRef:
                 name: ukeire-settings

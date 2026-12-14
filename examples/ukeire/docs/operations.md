@@ -57,7 +57,7 @@ Rotation replaces Airflow Variable ukeire_airflow_instance_id with a new UUID an
 
 `make store-init` runs once per store. `make store-up` refuses Secrets that differ from current settings. Changed passwords, role names, database names or initialization SQL need a disposable store reset.
 
-Changes to deploy/sql/generate_tpch_source.sql or deploy/sql/prepare_tpch_source.sql also require reset. Completed initialization Job does not rerun them. If target initialization SQL under sql/setup/ changed, run `make ENV_FILE=local.env image image-load` before resetting. Target initialization reads those files from the application image.
+Changes to source fixture SQL or target setup SQL require reset. Set `UKEIRE_SOURCE_REVISION` to the same commit used by GitSync when creating a fresh store.
 
 ```bash
 make ENV_FILE=local.env store-delete CONFIRM_STORE_DELETE='<context>:<store-namespace>'

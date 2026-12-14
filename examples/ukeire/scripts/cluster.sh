@@ -216,8 +216,6 @@ case "$mode" in
         ;;
     store-init)
         check_bundled_store
-        generate_sql=deploy/sql/generate_tpch_source.sql
-        prepare_sql=deploy/sql/prepare_tpch_source.sql
         if ! existing_job=$("${kubectl_cmd[@]}" -n "$STORE_NAMESPACE" get job ukeire-init \
             -o name --ignore-not-found); then
             printf 'Cannot inspect initialization Job.\n' >&2
@@ -239,20 +237,37 @@ case "$mode" in
                     ;;
             esac
         else
-            for input in "$generate_sql" "$prepare_sql" deploy/init-job.yaml; do
-                if [ ! -f "$input" ]; then
-                    printf 'Missing initialization input: %s\n' "$input" >&2
-                    exit 1
-                fi
-            done
+            if ! airflow_image=$("${kubectl_cmd[@]}" -n "$AIRFLOW_NAMESPACE" \
+                get statefulset "$AIRFLOW_RELEASE-worker" \
+                -o 'jsonpath={.spec.template.spec.containers[?(@.name=="worker")].image}'); then
+                printf 'Cannot read Airflow worker image. Check DE Pack deployment.\n' >&2
+                exit 1
+            fi
+            if [ -z "$airflow_image" ]; then
+                printf 'Airflow worker container has no configured image.\n' >&2
+                exit 1
+            fi
+            source_revision=${UKEIRE_SOURCE_REVISION:-HEAD}
+            if ! revision=$(git rev-parse --quiet --verify --end-of-options "${source_revision}^{commit}"); then
+                printf 'UKEIRE_SOURCE_REVISION=%s is not a commit in the local DE Pack checkout.\n' \
+                    "$source_revision" >&2
+                exit 1
+            fi
+            example_path=$(git rev-parse --show-prefix)
+            repo_root=$(git rev-parse --show-toplevel)
+            bundle_dir=$(mktemp -d "${TMPDIR:-/tmp}/ukeire-init.XXXXXX")
+            trap 'rm -f -- "$bundle_dir/bootstrap.tar.gz"; rmdir -- "$bundle_dir"' EXIT
+            git -C "$repo_root" archive --format=tar.gz --output="$bundle_dir/bootstrap.tar.gz" \
+                "$revision:${example_path%/}" pyproject.toml uv.lock src sql contracts \
+                deploy/sql/generate_tpch_source.sql deploy/sql/prepare_tpch_source.sql
             "${kubectl_cmd[@]}" -n "$STORE_NAMESPACE" rollout status statefulset/ukeire-store --timeout="$STORE_OPERATION_TIMEOUT"
             "${kubectl_cmd[@]}" -n "$STORE_NAMESPACE" create configmap ukeire-source \
-                --from-file=generate_tpch_source.sql="$generate_sql" \
-                --from-file=prepare_tpch_source.sql="$prepare_sql" \
+                --from-file=bootstrap.tar.gz="$bundle_dir/bootstrap.tar.gz" \
                 --dry-run=client -o yaml | "${kubectl_cmd[@]}" -n "$STORE_NAMESPACE" apply --server-side -f -
             render_images deploy/init-job.yaml \
-                source="$POSTGRES_IMAGE" initialize="$APP_IMAGE" |
+                source="$POSTGRES_IMAGE" initialize="$airflow_image" |
                 "${kubectl_cmd[@]}" -n "$STORE_NAMESPACE" create -f -
+            printf 'Initializing Ukeire store from %s\n' "$revision"
         fi
         init_wait_deadline=$((SECONDS + 330))
         while :; do
@@ -295,12 +310,6 @@ case "$mode" in
             secret/ukeire-runtime secret/ukeire-validator \
             rolebinding/ukeire-launcher role/ukeire-launcher \
             --ignore-not-found
-        ;;
-    image-load)
-        case "$KUBE_CONTEXT" in
-            kind-*) kind load docker-image "$APP_IMAGE" --name "${KUBE_CONTEXT#kind-}" ;;
-            *) printf 'image-load requires kind context\n' >&2; exit 1 ;;
-        esac
         ;;
     airflow-identity-rotate)
         if [ "${CONFIRM_IDENTITY_ROTATE:-}" != "$KUBE_CONTEXT" ]; then
