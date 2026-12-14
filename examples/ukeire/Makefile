@@ -11,11 +11,12 @@ export PYTHONPATH := $(CURDIR)/src
 export PGOPTIONS := -c statement_timeout=$(DB_STATEMENT_TIMEOUT_MS) -c lock_timeout=$(DB_LOCK_TIMEOUT_MS)
 
 UV_SYNC_FLAGS ?= --quiet
+DAGSTER_IMAGE ?= ukeire-dagster:$(shell git rev-parse --short=12 HEAD)
 
 STORE_COMMANDS := store-up store-init store-delete store-port-forward \
 	source-apply-total-change source-apply-line-change source-reset
 
-.PHONY: setup lint format test integration integration-separate contract-check $(STORE_COMMANDS)
+.PHONY: setup lint format test integration integration-separate contract-check dagster-image $(STORE_COMMANDS)
 
 setup:
 	uv sync $(UV_SYNC_FLAGS) --locked --python "$(PYTHON_VERSION)"
@@ -41,6 +42,10 @@ integration integration-separate:
 
 contract-check:
 	.venv/bin/python -m contract_delivery check-contract
+
+dagster-image:
+	docker build -f deploy/dagster/Dockerfile -t "$(DAGSTER_IMAGE)" \
+		--build-arg PYTHON_VERSION="$(PYTHON_VERSION)" --build-arg UV_VERSION="$(UV_VERSION)" .
 
 $(STORE_COMMANDS):
 	bash scripts/store.sh $@
