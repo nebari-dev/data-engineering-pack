@@ -28,13 +28,11 @@ Grants live in [sql/setup/target_access.sql](../sql/setup/target_access.sql) and
 
 Each role name is a setting in the environment file passed with ENV_FILE.
 
-TARGET_DB_USER identifies publisher or validator, depending on the phase.
-
 | Role | Settings | SQL placeholder | Task variable |
 |---|---|---|---|
 | owner | TARGET_DB_OWNER_ROLE | {target_owner} | none |
-| publisher | TARGET_PUBLISHER_USER, TARGET_PUBLISHER_PASSWORD | {target_publisher} | TARGET_DB_USER |
-| validator | TARGET_VALIDATOR_USER, TARGET_VALIDATOR_PASSWORD | {target_validator} | TARGET_DB_USER |
+| publisher | TARGET_PUBLISHER_USER, TARGET_PUBLISHER_PASSWORD | {target_publisher} | TARGET_PUBLISHER_USER |
+| validator | TARGET_VALIDATOR_USER, TARGET_VALIDATOR_PASSWORD | {target_validator} | TARGET_VALIDATOR_USER |
 | reader | TARGET_READER_USER, TARGET_READER_PASSWORD | {target_reader} | DATACONTRACT_POSTGRES_USERNAME |
 | source reader | SOURCE_DB_USER, SOURCE_DB_PASSWORD | {source_user} | SOURCE_DB_USER |
 

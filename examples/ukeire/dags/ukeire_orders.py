@@ -22,7 +22,7 @@ PARENT_TEMPLATE = (
 )
 
 
-def database_env(connection: Connection, prefix: str) -> dict[str, str]:
+def database_env(connection: Connection, prefix: str, credentials: str) -> dict[str, str]:
     if not all((connection.host, connection.schema, connection.login, connection.password)):
         raise ValueError(f"{connection.conn_id} requires host, database, login and password")
     schema = connection.extra_dejson.get("schema")
@@ -32,8 +32,8 @@ def database_env(connection: Connection, prefix: str) -> dict[str, str]:
         f"{prefix}_DB_HOST": connection.host,
         f"{prefix}_DB_PORT": str(connection.port or 5432),
         f"{prefix}_DB_NAME": connection.schema,
-        f"{prefix}_DB_USER": connection.login,
-        f"{prefix}_DB_PASSWORD": connection.password,
+        f"{credentials}_USER": connection.login,
+        f"{credentials}_PASSWORD": connection.password,
         f"{prefix}_DB_SCHEMA": schema,
     }
 
@@ -57,14 +57,14 @@ def run_delivery(command: str, request: str, parent: str) -> None:
     role = "validator" if command == "validate" else "publisher"
     target = Connection.get(f"ukeire_{role}")
     target_settings = target.extra_dejson
-    env.update(database_env(target, "TARGET"))
+    env.update(database_env(target, "TARGET", f"TARGET_{role.upper()}"))
     env.update(
         PYTHONPATH=str(root / "src"),
         PGCONNECT_TIMEOUT=str(target_settings.get("connect_timeout", 10)),
         PGOPTIONS=target_settings.get("options", "-c statement_timeout=30000 -c lock_timeout=5000"),
     )
     if command == "prepare":
-        env.update(database_env(Connection.get("ukeire_source"), "SOURCE"))
+        env.update(database_env(Connection.get("ukeire_source"), "SOURCE", "SOURCE_DB"))
     elif command == "validate":
         reader = Connection.get("ukeire_reader")
         if (reader.host, reader.port or 5432, reader.schema) != (

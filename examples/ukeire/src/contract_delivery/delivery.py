@@ -134,7 +134,7 @@ def prepare_delivery(
 
 
 def validate_delivery(request: DeliveryRequest, contract_path: Path = CONTRACT_PATH) -> DeliveryRow:
-    with connect_target(autocommit=True, row_factory=dict_row) as target:
+    with connect_target(role="TARGET_VALIDATOR", autocommit=True, row_factory=dict_row) as target:
         _lock(target)
         contract, existing = _registered(target, request, contract_path)
         if existing["status"] != "pending":

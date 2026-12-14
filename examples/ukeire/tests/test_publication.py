@@ -42,16 +42,9 @@ def state(connection, month="1995-09"):
     ).fetchone()
 
 
-def validate_as_validator(delivery_request, contract_path=CONTRACT_PATH):
-    with pytest.MonkeyPatch.context() as credentials:
-        credentials.setenv("TARGET_DB_USER", os.environ["TARGET_VALIDATOR_USER"])
-        credentials.setenv("TARGET_DB_PASSWORD", os.environ["TARGET_VALIDATOR_PASSWORD"])
-        return validate_delivery(delivery_request, contract_path)
-
-
 def run_delivery(delivery_request, contract_path=CONTRACT_PATH):
     prepare_delivery(delivery_request, contract_path=contract_path)
-    checked = validate_as_validator(delivery_request, contract_path)
+    checked = validate_delivery(delivery_request, contract_path)
     if checked["status"] != "validated":
         return checked
     return publish_delivery(delivery_request, contract_path)
@@ -165,7 +158,7 @@ def test_source_observation_hold_correction_and_reversion(
 
     with monkeypatch.context() as patched:
         patched.setattr(validation, "evidence_statement", unexpected_evidence)
-        replayed_hold = validate_as_validator(held_request)
+        replayed_hold = validate_delivery(held_request)
     assert replayed_hold["status"] == "held"
     assert replayed_hold["evidence"] == held["evidence"]
 
@@ -197,7 +190,7 @@ def test_new_request_resumes_pending_delivery(runtime_database):
     resumed = prepare_delivery(resumed_request)
     assert resumed["delivery_id"] == first["delivery_id"]
     assert resumed["delivery_created"] is False
-    assert validate_as_validator(resumed_request)["status"] == "validated"
+    assert validate_delivery(resumed_request)["status"] == "validated"
     assert publish_delivery(resumed_request)["publication_changed"] is True
     assert state(runtime_database)[0] == first["delivery_id"]
 
@@ -237,7 +230,7 @@ def test_changed_executable_contract_rejects_old_request(runtime_database, tmp_p
     with pytest.raises(ValueError, match="different executable contract"):
         prepare_delivery(first, contract_path=contract)
     with pytest.raises(ValueError, match="different executable contract"):
-        validate_as_validator(first, contract)
+        validate_delivery(first, contract)
     changed = prepare_delivery(request("changed-policy"), contract_path=contract)
     assert changed["delivery_id"] != original["delivery_id"]
     assert changed["input_digest"] == original["input_digest"]
@@ -320,7 +313,7 @@ def test_publisher_cannot_change_staging_or_approve_itself(runtime_database):
             },
         )
     assert state(runtime_database)[0] is None
-    assert validate_as_validator(first)["status"] == "validated"
+    assert validate_delivery(first)["status"] == "validated"
     assert publish_delivery(first)["publication_changed"] is True
 
 
@@ -367,7 +360,7 @@ def test_reconciliation_evidence_is_scoped_and_not_used_for_other_rules(
     execute(source_state, "deploy/sql/apply_total_change.sql")
     second = prepare_delivery(request("faulty"))
     empty = prepare_delivery(request("empty", "2100-01"))
-    empty_decision = validate_as_validator(request("empty", "2100-01"))
+    empty_decision = validate_delivery(request("empty", "2100-01"))
     assert empty_decision["status"] == "held"
     assert empty_decision["evidence"]["failed_rules"] == [{"rule": "nonempty"}]
     assert empty_decision["evidence"]["checked_orders"] is None
@@ -413,7 +406,7 @@ def test_changed_contract_predicate_changes_check_and_evidence(
     )
     incoming = request()
     prepared = prepare_delivery(incoming, contract_path=contract_path)
-    assert validate_as_validator(incoming, contract_path)["status"] == "validated"
+    assert validate_delivery(incoming, contract_path)["status"] == "validated"
     _, contract = load_contract(contract_path)
     bind_contract(contract, prepared["delivery_id"])
     report = SimpleNamespace(
@@ -480,8 +473,8 @@ def test_delayed_valid_observation_cannot_replace_newer_one(runtime_database, so
     execute(source_state, "deploy/sql/apply_total_change.sql")
     execute(source_state, "deploy/sql/apply_line_change.sql")
     second = prepare_delivery(later)
-    assert validate_as_validator(earlier)["status"] == "validated"
-    assert validate_as_validator(later)["status"] == "validated"
+    assert validate_delivery(earlier)["status"] == "validated"
+    assert validate_delivery(later)["status"] == "validated"
     assert publish_delivery(later)["publication_changed"] is True
     stale = publish_delivery(earlier)
     assert stale["status"] == "stale"
@@ -490,16 +483,13 @@ def test_delayed_valid_observation_cannot_replace_newer_one(runtime_database, so
     assert state(runtime_database)[0] == second["delivery_id"]
 
 
-def test_validator_cannot_publish(runtime_database, monkeypatch):
+def test_validator_cannot_publish(runtime_database):
     first = request()
     prepared = prepare_delivery(first)
-    with monkeypatch.context() as environment:
-        environment.setenv("TARGET_DB_USER", os.environ["TARGET_VALIDATOR_USER"])
-        environment.setenv("TARGET_DB_PASSWORD", os.environ["TARGET_VALIDATOR_PASSWORD"])
-        with connect_target(autocommit=True) as validator:
-            with pytest.raises(psycopg.errors.InsufficientPrivilege):
-                execute(validator, "sql/publish.sql", {"delivery_id": prepared["delivery_id"]})
-    assert validate_as_validator(first)["status"] == "validated"
+    with connect_target(role="TARGET_VALIDATOR", autocommit=True) as validator:
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            execute(validator, "sql/publish.sql", {"delivery_id": prepared["delivery_id"]})
+    assert validate_delivery(first)["status"] == "validated"
     assert publish_delivery(first)["status"] == "published"
 
 
@@ -519,7 +509,7 @@ def test_source_snapshot_starts_after_target_lock(runtime_database, source_state
             execute(source_state, "deploy/sql/apply_total_change.sql")
             blocker.close()
             prepared = pending.result(timeout=20)
-        assert validate_as_validator(request())["status"] == "held"
+        assert validate_delivery(request())["status"] == "held"
         assert prepared["delivery_created"] is True
     finally:
         blocker.close()
@@ -554,8 +544,8 @@ def test_serialized_observations_keep_last_known_good(runtime_database, source_s
         old_delivery = earlier.result(timeout=20)
         new_delivery = later.result(timeout=20)
     assert old_delivery["observation_sequence"] < new_delivery["observation_sequence"]
-    assert validate_as_validator(second)["status"] == "held"
-    assert validate_as_validator(first)["status"] == "validated"
+    assert validate_delivery(second)["status"] == "held"
+    assert validate_delivery(first)["status"] == "validated"
     assert publish_delivery(first)["publication_changed"] is True
     assert state(runtime_database)[0] == old_delivery["delivery_id"]
 
