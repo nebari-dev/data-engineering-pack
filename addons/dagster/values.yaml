@@ -17,8 +17,16 @@ dagster:
     enableSubchart: false
     imagePullSecrets: []
     deployments: []
+  dagsterWebserver:
+    image: &controlImage
+      repository: docker.io/dagster/dagster-k8s
+  dagsterDaemon:
+    image: *controlImage
   runLauncher:
     type: K8sRunLauncher
+    config:
+      k8sRunLauncher:
+        failPodOnRunFailure: true
   concurrency:
     enabled: true
     runs:
