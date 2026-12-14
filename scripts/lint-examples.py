@@ -11,7 +11,7 @@ from pathlib import Path
 
 import jsonschema
 import yaml
-from airflow.dag_processing.dagbag import DagBag
+from airflow.dag_processing.dagbag import BundleDagBag
 
 ROOT = Path(__file__).resolve().parents[1]
 APPLICATION_CRD = (
@@ -61,23 +61,14 @@ def rendered_secrets(manifests):
     }
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--skip-chart-dependencies", action="store_true")
-    args = parser.parse_args()
-
-    validate_airflow_versions()
-    validate_integration_values()
-    if not args.skip_chart_dependencies:
-        subprocess.run(["bash", str(ROOT / "scripts/build-chart-dependencies.sh")], check=True)
-    dag_dir = ROOT / "examples/airflow-dags"
+def validate_dags(dag_dir):
     dag_files = list(dag_dir.rglob("*.py"))
     if not dag_files:
-        raise AssertionError("No example DAG files found")
+        raise AssertionError(f"No example DAG files found in {dag_dir}")
     with warnings.catch_warnings():
         # Airflow also emits deprecated operator aliases as UserWarning.
         warnings.filterwarnings("error", message=".*deprecated.*", category=UserWarning)
-        bag = DagBag(dag_folder=str(dag_dir), include_examples=False, safe_mode=False)
+        bag = BundleDagBag(dag_folder=dag_dir, bundle_path=dag_dir, safe_mode=False)
     if bag.import_errors:
         raise AssertionError(f"Example DAG import errors: {bag.import_errors}")
     loaded_files = {Path(dag.fileloc).resolve() for dag in bag.dags.values()}
@@ -88,6 +79,19 @@ def main():
         if not dag.tasks:
             raise AssertionError(f"Example DAG {dag.dag_id} has no tasks")
         dag.validate()
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--skip-chart-dependencies", action="store_true")
+    args = parser.parse_args()
+
+    validate_airflow_versions()
+    validate_integration_values()
+    if not args.skip_chart_dependencies:
+        subprocess.run(["bash", str(ROOT / "scripts/build-chart-dependencies.sh")], check=True)
+    validate_dags(ROOT / "examples/airflow-dags")
+    validate_dags(ROOT / "examples/ukeire/dags")
 
     with urllib.request.urlopen(APPLICATION_CRD, timeout=30) as response:
         crd = yaml.safe_load(response)

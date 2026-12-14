@@ -50,7 +50,7 @@ load_contract() rejects a contract that is not active, does not declare exactly 
 make ENV_FILE=local.env contract-check
 ```
 
-The contract declares exactly one server. Its connection values come from TARGET_DB_\* environment variables. Credentials come from DATACONTRACT_POSTGRES_USERNAME and DATACONTRACT_POSTGRES_PASSWORD, set to reader role (TARGET_READER_USER) in validator Secret.
+The contract declares exactly one server. Its connection values come from TARGET_DB_\* environment variables. Validation reads credentials from Airflow Connection `ukeire_reader` and passes them to Data Contract CLI as `DATACONTRACT_POSTGRES_USERNAME` and `DATACONTRACT_POSTGRES_PASSWORD`.
 
 ## Fingerprints
 

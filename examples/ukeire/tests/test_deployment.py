@@ -13,30 +13,34 @@ from contract_delivery.models import DeliveryRequest
 EXAMPLE = Path(__file__).resolve().parents[1]
 
 
-def test_request_template_renders_trusted_request():
+def dag_template(name):
     tree = ast.parse((EXAMPLE / "dags/ukeire_orders.py").read_text())
     template = next(
         ast.literal_eval(node.value)
         for node in tree.body
         if isinstance(node, ast.Assign)
-        and any(
-            isinstance(target, ast.Name) and target.id == "REQUEST_TEMPLATE"
-            for target in node.targets
-        )
+        and any(isinstance(target, ast.Name) and target.id == name for target in node.targets)
     )
-    rendered = (
-        Environment(undefined=StrictUndefined)
-        .from_string(template)
-        .render(
-            params={
-                "reporting_month": "1995-09",
-                "airflow_instance_id": "injected",
-                "request_key": "injected",
-            },
-            var={"value": {"ukeire_airflow_instance_id": "2aa2e12b-8194-4d32-9fe5-bbf1ba6e3ef9"}},
-            dag={"dag_id": "ukeire_orders"},
-            run_id="manual__2026-09-26T18:50:15.231399+00:00",
-        )
+    return Environment(undefined=StrictUndefined).from_string(template)
+
+
+def test_lineage_parent_is_optional():
+    template = dag_template("PARENT_TEMPLATE")
+    assert template.render(macros={}) == ""
+    macros = {"OpenLineageProviderPlugin": {"lineage_parent_id": lambda task: f"parent/{task}"}}
+    assert template.render(macros=macros, task_instance="task") == "parent/task"
+
+
+def test_request_template_renders_trusted_request():
+    rendered = dag_template("REQUEST_TEMPLATE").render(
+        params={
+            "reporting_month": "1995-09",
+            "airflow_instance_id": "injected",
+            "request_key": "injected",
+        },
+        var={"value": {"ukeire_airflow_instance_id": "2aa2e12b-8194-4d32-9fe5-bbf1ba6e3ef9"}},
+        dag={"dag_id": "ukeire_orders"},
+        run_id="manual__2026-09-26T18:50:15.231399+00:00",
     )
     request = DeliveryRequest.model_validate_json(rendered)
     assert request.reporting_month == "1995-09"

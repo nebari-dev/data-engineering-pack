@@ -3,15 +3,17 @@ name: Lint
 on:
   push:
     branches: [main]
-    paths-ignore: &lint-ignored-paths
-      - 'examples/ukeire/**'
-      - 'docs/**'
-      - '**/*.md'
-      - 'mkdocs.yml'
-      - 'pack-metadata.yaml'
+    paths: &lint-paths
+      - '**'
+      - '!examples/ukeire/**'
+      - 'examples/ukeire/dags/**'
+      - '!docs/**'
+      - '!**/*.md'
+      - '!mkdocs.yml'
+      - '!pack-metadata.yaml'
   pull_request:
     branches: [main]
-    paths-ignore: *lint-ignored-paths
+    paths: *lint-paths
 
 permissions:
   contents: read

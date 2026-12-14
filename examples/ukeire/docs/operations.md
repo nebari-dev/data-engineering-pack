@@ -2,7 +2,7 @@
 
 ## Held delivery
 
-validate_delivery fails with exit code 3. Read the hold message in Airflow task logs:
+Validation command exits with code 3. Airflow marks `validate_delivery` as failed. Task logs show which rule failed and which delivery remains on hold.
 
 ```text
 Contract held for 1995-09: contract=contracts/orders.yaml rules=order-charge-match. 1 of 176 orders violate order-charge-match. Example order 1575. Publication unchanged. Delivery <delivery id>.
@@ -33,7 +33,7 @@ Clearing tasks of the failed run, or a new run over unchanged source data, retur
 
 ## Pending delivery
 
-validate_delivery fails with exit code 1 and status pending. Data Contract CLI report was incomplete or did not match the contract, for example a missing check or a check that ended in error.
+Validation command exits with code 1 and status pending. Data Contract CLI report was incomplete or did not match the contract, for example a missing check or a check that ended in error.
 
 Fix the cause, then clear validate_delivery in the same run. The task has no automatic retries. A pending delivery runs its rules again. A new run over unchanged data resumes the same pending delivery.
 
@@ -47,28 +47,18 @@ prepare_delivery, validate_delivery or publish_delivery fails with `Registered d
 
 ## Identity rotation
 
-```bash
-make ENV_FILE=local.env airflow-identity-rotate CONFIRM_IDENTITY_ROTATE='<context>'
-```
-
-Rotation replaces Airflow Variable ukeire_airflow_instance_id with a new UUID and pauses DAG. It refuses while runs are queued or running. Later runs bind under the new identity and cannot collide with bindings from earlier run ids, for example after Airflow metadata database was recreated. `make airflow-run` unpauses DAG.
+Keep `ukeire_airflow_instance_id` stable while retrying existing runs. If a new Airflow metadata database starts with existing Ukeire history, assign a fresh UUID before triggering any runs. This prevents reused run IDs from binding to earlier deliveries.
 
 ## Changes needing store reset
 
-`make store-init` runs once per store. `make store-up` refuses Secrets that differ from current settings. Changed passwords, role names, database names or initialization SQL need a disposable store reset.
+`make store-init` runs once per store. `make store-up` refuses changes to existing credentials and database settings. Reset only a disposable store when changing those settings or initialization SQL. Match `UKEIRE_SOURCE_REVISION` to GitSync commit.
 
-Changes to source fixture SQL or target setup SQL require reset. Set `UKEIRE_SOURCE_REVISION` to the same commit used by GitSync when creating a fresh store.
+Pause `ukeire_orders` after queued and running requests finish. Deletion removes all stored deliveries and publications. It keeps Airflow Connections and Variables.
 
 ```bash
 make ENV_FILE=local.env store-delete CONFIRM_STORE_DELETE='<context>:<store-namespace>'
-make ENV_FILE=local.env store-up store-init
+make ENV_FILE=local.env store-up
+make ENV_FILE=local.env store-init
 ```
 
-Reset removes every delivery and publication.
-
-## Changes needing redeploy
-
-| Change | Command |
-|---|---|
-| DAG, application code or contract | Update GitSync revision in DE Pack deployment values |
-| Demo source data | `make ENV_FILE=local.env source-apply-total-change`, `make ENV_FILE=local.env source-apply-line-change`, `make ENV_FILE=local.env source-reset` |
+Update [Airflow Connections](running.md#airflow-setup) if credentials changed. Unpause DAG after initialization.

@@ -1,14 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-mode="${1:?Expected prepare-source or integration}"
-case "$mode" in
-    prepare-source) ;;
-    integration)
-        test -x .venv/bin/pytest || { printf 'Run make setup first\n' >&2; exit 1; }
-        ;;
-    *) printf 'Unknown mode: %s\n' "$mode" >&2; exit 1 ;;
-esac
+test -x .venv/bin/pytest || { printf 'Run make setup first\n' >&2; exit 1; }
 
 generate_sql=deploy/sql/generate_tpch_source.sql
 prepare_sql=deploy/sql/prepare_tpch_source.sql
@@ -62,16 +55,12 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-port_args=()
-if [ "$mode" = integration ]; then
-    port_args=(-p "${POSTGRES_BIND_HOST}:${POSTGRES_BIND_PORT}:5432")
-fi
+
 start_container() {
     local name="$1" admin_user="$2" admin_password="$3" ready=0
-    docker run --rm -d --name "$name" ${port_args[@]+"${port_args[@]}"} \
-        -e "POSTGRES_USER=$admin_user" \
-        -e "POSTGRES_DB=postgres" \
-        -e "POSTGRES_PASSWORD=$admin_password" "$POSTGRES_IMAGE" >/dev/null
+    POSTGRES_USER="$admin_user" POSTGRES_PASSWORD="$admin_password" \
+        docker run --rm -d --name "$name" -p "${POSTGRES_BIND_HOST}:${POSTGRES_BIND_PORT}:5432" \
+        -e POSTGRES_USER -e POSTGRES_PASSWORD -e POSTGRES_DB=postgres "$POSTGRES_IMAGE" >/dev/null
     for _ in {1..30}; do
         if docker exec "$name" pg_isready -h 127.0.0.1 \
             -U "$admin_user" -d postgres >/dev/null 2>&1; then
@@ -98,16 +87,13 @@ docker exec -i "$source_container" psql -X --single-transaction -v ON_ERROR_STOP
 docker exec -i "$source_container" psql -X --single-transaction -v ON_ERROR_STOP=1 \
     -U "$SOURCE_ADMIN_USER" -d "$SOURCE_DB_NAME" -f - < "$prepare_sql"
 
-if [ "$mode" = integration ]; then
-    export TARGET_DB_USER="$TARGET_PUBLISHER_USER"
-    export TARGET_DB_PASSWORD="$TARGET_PUBLISHER_PASSWORD"
-    source_address="$(docker port "$source_container" 5432/tcp)"
-    target_address="$(docker port "$target_container" 5432/tcp)"
-    export SOURCE_DB_HOST="$POSTGRES_BIND_HOST" SOURCE_DB_PORT="${source_address##*:}"
-    export TARGET_DB_HOST="$POSTGRES_BIND_HOST" TARGET_DB_PORT="${target_address##*:}"
-    export PGOPTIONS="-c statement_timeout=${DB_STATEMENT_TIMEOUT_MS} -c lock_timeout=${DB_LOCK_TIMEOUT_MS}"
-    export DATACONTRACT_POSTGRES_USERNAME="$TARGET_READER_USER"
-    export DATACONTRACT_POSTGRES_PASSWORD="$TARGET_READER_PASSWORD"
-    .venv/bin/python -m contract_delivery init
-    .venv/bin/pytest -q -m integration
-fi
+export TARGET_DB_USER="$TARGET_PUBLISHER_USER"
+export TARGET_DB_PASSWORD="$TARGET_PUBLISHER_PASSWORD"
+source_address="$(docker port "$source_container" 5432/tcp)"
+target_address="$(docker port "$target_container" 5432/tcp)"
+export SOURCE_DB_HOST="$POSTGRES_BIND_HOST" SOURCE_DB_PORT="${source_address##*:}"
+export TARGET_DB_HOST="$POSTGRES_BIND_HOST" TARGET_DB_PORT="${target_address##*:}"
+export DATACONTRACT_POSTGRES_USERNAME="$TARGET_READER_USER"
+export DATACONTRACT_POSTGRES_PASSWORD="$TARGET_READER_PASSWORD"
+.venv/bin/python -m contract_delivery init
+.venv/bin/pytest -q -m integration

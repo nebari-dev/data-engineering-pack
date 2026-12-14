@@ -7,7 +7,7 @@ import pytest
 EXAMPLE = Path(__file__).resolve().parents[1]
 
 
-def run_cluster_mode(tmp_path, mode="store-delete", **overrides):
+def run_store_command(tmp_path, mode="store-delete", **overrides):
     kubectl = tmp_path / "kubectl"
     kubectl.write_text('#!/bin/sh\nprintf "%s\\n" "$*" >> "$KUBE_CALLS"\n')
     kubectl.chmod(0o755)
@@ -32,7 +32,7 @@ def run_cluster_mode(tmp_path, mode="store-delete", **overrides):
     )
     environment.update(overrides)
     result = subprocess.run(
-        ["bash", "scripts/cluster.sh", mode],
+        ["bash", "scripts/store.sh", mode],
         cwd=EXAMPLE,
         env=environment,
         capture_output=True,
@@ -43,7 +43,7 @@ def run_cluster_mode(tmp_path, mode="store-delete", **overrides):
 
 
 def test_reset_deletes_only_named_resources_and_store_pvc(tmp_path):
-    result, calls = run_cluster_mode(tmp_path)
+    result, calls = run_store_command(tmp_path)
     assert result.returncode == 0, result.stderr
     assert all(call.startswith("--context kind-ukeire-test -n ukeire delete ") for call in calls)
     targets = {
@@ -57,6 +57,7 @@ def test_reset_deletes_only_named_resources_and_store_pvc(tmp_path):
         "configmap/ukeire-settings",
         "configmap/ukeire-source",
         "secret/ukeire-store-admin",
+        "secret/ukeire-roles",
         "secret/ukeire-source-admin",
         "secret/ukeire-runtime",
         "secret/ukeire-validator",
@@ -74,9 +75,23 @@ def test_reset_deletes_only_named_resources_and_store_pvc(tmp_path):
 
 
 def test_reset_requires_confirmation(tmp_path):
-    result, calls = run_cluster_mode(tmp_path, CONFIRM_STORE_DELETE="")
+    result, calls = run_store_command(tmp_path, CONFIRM_STORE_DELETE="")
     assert result.returncode != 0
     assert calls == []
+
+
+def test_reset_scopes_confirmation_to_selected_store(tmp_path):
+    result, calls = run_store_command(tmp_path, STORE_NAMESPACE="ukeire-preview")
+    assert result.returncode != 0
+    assert calls == []
+    result, calls = run_store_command(
+        tmp_path,
+        STORE_NAMESPACE="ukeire-preview",
+        CONFIRM_STORE_DELETE="kind-ukeire-test:ukeire-preview",
+    )
+    assert result.returncode == 0, result.stderr
+    assert calls
+    assert all(" -n ukeire-preview delete " in call for call in calls)
 
 
 @pytest.mark.parametrize(
@@ -84,6 +99,7 @@ def test_reset_requires_confirmation(tmp_path):
     [
         ("store-up", {"TARGET_DB_HOST": "external-target"}),
         ("store-up", {"STORE_NAMESPACE": "other"}),
+        ("store-up", {"STORE_NAMESPACE": "ukeire-demo", "AIRFLOW_NAMESPACE": "ukeire-demo"}),
         ("store-up", {"SOURCE_DB_NAME": "orders_target"}),
         ("store-init", {"SOURCE_DB_HOST": "external-source"}),
         ("store-init", {"TARGET_DB_HOST": "external-target"}),
@@ -92,13 +108,13 @@ def test_reset_requires_confirmation(tmp_path):
     ],
 )
 def test_bundled_store_rejects_invalid_scope(tmp_path, mode, override):
-    result, calls = run_cluster_mode(tmp_path, mode, **override)
+    result, calls = run_store_command(tmp_path, mode, **override)
     assert result.returncode != 0
     assert calls == []
 
 
 def test_store_up_requires_shared_administrator(tmp_path):
-    result, calls = run_cluster_mode(
+    result, calls = run_store_command(
         tmp_path,
         mode="store-up",
         STORE_ADMIN_USER="postgres",
@@ -139,7 +155,7 @@ def test_store_up_rejects_shared_role_credentials(tmp_path, collision, message):
         "TARGET_VALIDATOR_USER": "validator",
         "TARGET_VALIDATOR_PASSWORD": "validator",
     }
-    result, calls = run_cluster_mode(tmp_path, "store-up", **(credentials | collision))
+    result, calls = run_store_command(tmp_path, "store-up", **(credentials | collision))
     assert result.returncode != 0
     assert message in result.stderr
     assert calls == []

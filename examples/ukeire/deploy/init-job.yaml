@@ -11,11 +11,12 @@ spec:
       restartPolicy: Never
       initContainers:
         - name: source
-          image: postgres:17.11-bookworm
+          imagePullPolicy: IfNotPresent
           command:
             - sh
             - -ec
             - |
+              export PGHOST="${PGHOST:-$TARGET_DB_HOST}" PGPORT="${PGPORT:-$TARGET_DB_PORT}"
               expected_store=ukeire-store:5432
               if [ "$SOURCE_DB_HOST:$SOURCE_DB_PORT" != "$expected_store" ] ||
                  [ "$TARGET_DB_HOST:$TARGET_DB_PORT" != "$expected_store" ] ||
@@ -34,30 +35,23 @@ spec:
               work_dir=$(mktemp -d)
               tar -xzf /source/bootstrap.tar.gz -C "$work_dir" \
                 deploy/sql/generate_tpch_source.sql deploy/sql/prepare_tpch_source.sql
+              export PGUSER="$STORE_ADMIN_USER" PGPASSWORD="$STORE_ADMIN_PASSWORD"
               createdb "$TARGET_DB_NAME"
-              source_cmd() {
-                PGHOST="$SOURCE_DB_HOST" PGPORT="$SOURCE_DB_PORT" \
-                  PGUSER="$SOURCE_ADMIN_USER" PGPASSWORD="$SOURCE_ADMIN_PASSWORD" "$@"
-              }
-              source_cmd createdb "$SOURCE_DB_NAME"
-              source_cmd psql -X --single-transaction -v ON_ERROR_STOP=1 \
-                -d "$SOURCE_DB_NAME" -f "$work_dir/deploy/sql/generate_tpch_source.sql"
-              source_cmd psql -X --single-transaction -v ON_ERROR_STOP=1 \
-                -d "$SOURCE_DB_NAME" -f "$work_dir/deploy/sql/prepare_tpch_source.sql"
+              createdb "$SOURCE_DB_NAME"
+              psql -X --single-transaction -v ON_ERROR_STOP=1 -d "$SOURCE_DB_NAME" \
+                -f "$work_dir/deploy/sql/generate_tpch_source.sql" \
+                -f "$work_dir/deploy/sql/prepare_tpch_source.sql"
           envFrom:
+            - configMapRef:
+                name: ukeire-settings
             - secretRef:
                 name: ukeire-store-admin
-            - secretRef:
-                name: ukeire-source-admin
-            - secretRef:
-                name: ukeire-runtime
           volumeMounts:
             - name: source
               mountPath: /source
               readOnly: true
       containers:
         - name: initialize
-          image: apache/airflow
           imagePullPolicy: IfNotPresent
           command:
             - sh
@@ -66,9 +60,8 @@ spec:
               work_dir=$(mktemp -d)
               tar -xzf /source/bootstrap.tar.gz -C "$work_dir"
               cd "$work_dir"
-              unset VIRTUAL_ENV
-              uv sync --locked --no-dev --no-install-project --no-python-downloads \
-                --no-build --python "$(command -v python)"
+              sh scripts/sync-runtime.sh
+              export SOURCE_ADMIN_USER="$STORE_ADMIN_USER" SOURCE_ADMIN_PASSWORD="$STORE_ADMIN_PASSWORD"
               PYTHONPATH="$work_dir/src" exec .venv/bin/python -m contract_delivery init
           volumeMounts:
             - name: source
@@ -80,40 +73,7 @@ spec:
             - secretRef:
                 name: ukeire-store-admin
             - secretRef:
-                name: ukeire-source-admin
-            - secretRef:
-                name: ukeire-runtime
-          env:
-            - name: TARGET_PUBLISHER_USER
-              valueFrom:
-                secretKeyRef:
-                  name: ukeire-runtime
-                  key: TARGET_DB_USER
-            - name: TARGET_PUBLISHER_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: ukeire-runtime
-                  key: TARGET_DB_PASSWORD
-            - name: TARGET_READER_USER
-              valueFrom:
-                secretKeyRef:
-                  name: ukeire-validator
-                  key: DATACONTRACT_POSTGRES_USERNAME
-            - name: TARGET_READER_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: ukeire-validator
-                  key: DATACONTRACT_POSTGRES_PASSWORD
-            - name: TARGET_VALIDATOR_USER
-              valueFrom:
-                secretKeyRef:
-                  name: ukeire-validator
-                  key: TARGET_DB_USER
-            - name: TARGET_VALIDATOR_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: ukeire-validator
-                  key: TARGET_DB_PASSWORD
+                name: ukeire-roles
       volumes:
         - name: source
           configMap:

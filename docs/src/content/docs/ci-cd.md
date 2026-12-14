@@ -12,10 +12,10 @@ run them locally. See [Local Development](/local-development/).
 
 | Workflow | Runs on | What it checks |
 | --- | --- | --- |
-| **Lint** (`lint.yaml`) | Every PR and push to `main`, except Ukeire-only changes | Script unit tests on Linux and macOS. `scripts/lint-chart.py`. Imports every example DAG with the pinned Airflow version. Validates the Argo CD example and runs kubeconform on the rendered manifests. Packages the chart. |
+| **Lint** (`lint.yaml`) | Pack code and example DAGs, including Ukeire | Script unit tests on Linux and macOS. `scripts/lint-chart.py`. Imports example DAGs with pinned Airflow. Validates Argo CD examples and runs kubeconform on rendered manifests. Packages chart. |
 | **Smoke** (`smoke.yaml`) | Changes to the chart, profiles, scripts, or example DAGs | Installs the chart on a one-node k3d cluster with `values-ci-smoke.yaml`, waits for Airflow and Marquez, checks health, and sends an OpenLineage event. Seven-minute readiness deadline. |
 | **Integration Test (NebariApp)** (`test-integration.yaml`) | Same paths as Smoke, plus manual runs | Runs the Nebari operator on kind with Envoy Gateway, cert-manager, and Keycloak. Asserts all three `NebariApp` resources reach `Ready`, `RoutingReady`, `TLSReady`, and `AuthReady`. Does not start workloads. |
-| **Ukeire** (`ukeire.yaml`) | Changes under `examples/ukeire` | Lint and tests for the Ukeire example. |
+| **Ukeire** (`ukeire.yaml`) | Changes under `examples/ukeire` except README and docs | Lint and unit tests for Ukeire. |
 | **Docs** (`docs.yml`) | Changes under `docs/` | Unit tests, Astro build, internal link check, and a Cloudflare Pages deploy. |
 | **Docs preview cleanup** (`docs-preview-cleanup.yml`) | A PR closes | Deletes that branch's Cloudflare Pages preview deployments. |
 | **Release Chart** (`release.yaml`) | Push to `main` that changes `Chart.yaml` or `Chart.lock`, or manual | Packages the chart and creates a GitHub release. |

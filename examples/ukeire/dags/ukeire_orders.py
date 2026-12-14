@@ -6,7 +6,6 @@ from datetime import timedelta
 from pathlib import Path
 from tempfile import gettempdir
 
-from airflow.providers.openlineage import conf as lineage_conf
 from airflow.providers.standard.operators.python import PythonOperator
 from airflow.sdk import DAG, Connection, Param
 
@@ -17,14 +16,17 @@ REQUEST_TEMPLATE = (
     "'request_key': [dag.dag_id, run_id] | tojson"
     "} | tojson }}"
 )
-PARENT_TEMPLATE = "{{ macros.OpenLineageProviderPlugin.lineage_parent_id(task_instance) }}"
+PARENT_TEMPLATE = (
+    "{{ macros.OpenLineageProviderPlugin.lineage_parent_id(task_instance) "
+    "if macros.OpenLineageProviderPlugin is defined else '' }}"
+)
 
 
 def database_env(connection: Connection, prefix: str) -> dict[str, str]:
     if not all((connection.host, connection.schema, connection.login, connection.password)):
         raise ValueError(f"{connection.conn_id} requires host, database, login and password")
     schema = connection.extra_dejson.get("schema")
-    if not schema:
+    if not isinstance(schema, str) or not schema.strip():
         raise ValueError(f"{connection.conn_id} requires PostgreSQL schema in Extra")
     return {
         f"{prefix}_DB_HOST": connection.host,
@@ -46,17 +48,7 @@ def run_delivery(command: str, request: str, parent: str) -> None:
         if key in os.environ
     }
     subprocess.run(
-        [
-            "uv",
-            "sync",
-            "--locked",
-            "--no-dev",
-            "--no-install-project",
-            "--no-python-downloads",
-            "--no-build",
-            "--python",
-            sys.executable,
-        ],
+        ["sh", "scripts/sync-runtime.sh", sys.executable],
         cwd=root,
         env=env | {"UV_PROJECT_ENVIRONMENT": str(venv)},
         check=True,
@@ -83,12 +75,16 @@ def run_delivery(command: str, request: str, parent: str) -> None:
             raise ValueError("ukeire_reader and ukeire_validator must use the same database")
         if not reader.login or not reader.password:
             raise ValueError("ukeire_reader requires login and password")
+        if reader.login == target.login:
+            raise ValueError("ukeire_reader and ukeire_validator require separate logins")
         env.update(
             DATACONTRACT_POSTGRES_USERNAME=reader.login,
             DATACONTRACT_POSTGRES_PASSWORD=reader.password,
         )
 
-    if not lineage_conf.is_disabled():
+    if parent:
+        from airflow.providers.openlineage import conf as lineage_conf
+
         transport = lineage_conf.transport()
         if transport.get("type") != "http":
             raise ValueError("Ukeire requires Airflow OpenLineage HTTP transport")
@@ -120,15 +116,15 @@ with DAG(
     },
 ):
 
-    def delivery_task(task_id: str, command: str, *, retries: int = 1) -> PythonOperator:
+    def delivery_task(command: str, *, retries: int = 1) -> PythonOperator:
         return PythonOperator(
-            task_id=task_id,
+            task_id=f"{command}_delivery",
             python_callable=run_delivery,
             op_args=[command, REQUEST_TEMPLATE, PARENT_TEMPLATE],
             retries=retries,
         )
 
-    prepare = delivery_task("prepare_delivery", "prepare")
-    validate = delivery_task("validate_delivery", "validate", retries=0)
-    publish = delivery_task("publish_delivery", "publish")
+    prepare = delivery_task("prepare")
+    validate = delivery_task("validate", retries=0)
+    publish = delivery_task("publish")
     prepare >> validate >> publish

@@ -44,9 +44,8 @@ helm package .
 chart depends on. `templates/validate.yaml` adds render-time guards, so a bad
 value combination fails at `helm template` with a message that names the fix.
 
-The example linter imports every DAG under `examples/airflow-dags` with the
-pinned Airflow version and validates the Argo CD example. It needs Airflow
-installed. See the
+Example lint imports DAGs from `examples/airflow-dags` and `examples/ukeire/dags`
+with pinned Airflow and validates Argo CD examples. See
 [lint workflow](https://github.com/nebari-dev/data-engineering-pack/blob/main/.github/workflows/lint.yaml)
 for the exact install command, then run:
 

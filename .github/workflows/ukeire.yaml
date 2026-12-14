@@ -3,14 +3,14 @@ name: Ukeire
 on:
   push:
     branches: [main]
-    paths:
+    paths: &ukeire-paths
       - examples/ukeire/**
+      - '!examples/ukeire/docs/**'
+      - '!examples/ukeire/README.md'
       - .github/workflows/ukeire.yaml
   pull_request:
     branches: [main]
-    paths:
-      - examples/ukeire/**
-      - .github/workflows/ukeire.yaml
+    paths: *ukeire-paths
 
 permissions:
   contents: read

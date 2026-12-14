@@ -27,7 +27,7 @@ DAG ukeire_orders defines three tasks: prepare_delivery, validate_delivery and p
 {"reporting_month": "1995-09", "airflow_instance_id": "<uuid>", "request_key": "[\"ukeire_orders\", \"<run_id>\"]"}
 ```
 
-airflow_instance_id comes from Airflow Variable ukeire_airflow_instance_id, created on first `make airflow-run`. Instance id, request key and month identify one request. Table delivery_request binds each request to exactly one delivery. Retries of the same run return that binding even after source data changes.
+`airflow_instance_id` comes from [Airflow Variable](running.md#airflow-setup) `ukeire_airflow_instance_id`. Instance id, request key and month identify one request. Table delivery_request binds each request to exactly one delivery. Retries of the same run return that binding even after source data changes.
 
 ## Phases
 
@@ -60,7 +60,7 @@ validate_delivery evaluates pending deliveries.
 4. A held decision stores evidence next to the report, described in [Held diagnostics](data-contract.md#held-diagnostics).
 5. Validator role records the decision through record_decision(), which accepts changes only from pending.
 
-Execution errors inside Data Contract CLI may appear as report checks, which make the decision pending. The delivery stays pending with that report stored. An exception that escapes validation fails the task. If the task fails before the decision transaction commits, no new report is recorded, and the delivery keeps its status and any earlier report. A connection lost during that commit leaves the outcome unknown to the task, and the next attempt either returns the recorded decision or validates again. The task has no automatic retries. A held decision also writes a termination message, shown in [Operations](operations.md#held-delivery).
+Execution errors inside Data Contract CLI may appear as report checks, which make the decision pending. The delivery stays pending with that report stored. An exception that escapes validation fails the task. If the task fails before the decision transaction commits, no new report is recorded, and the delivery keeps its status and any earlier report. A connection lost during that commit leaves the outcome unknown to the task, and the next attempt either returns the recorded decision or validates again. The task has no automatic retries. Held decisions appear in [Airflow task logs](operations.md#held-delivery).
 
 ### Publish
 
@@ -70,7 +70,7 @@ Registration assigns observation sequence, and source timestamps do not order pu
 
 ## Statuses
 
-| Status | Meaning | Readers see it | When a task meets it | Exit when task returns it |
+| Status | Meaning | Readers see it | When a task meets it | Command exit code |
 |---|---|---|---|---|
 | pending | registered, no usable decision yet | no | validate runs rules and records a new decision | 1 |
 | validated | every rule passed, publication pending | no | publish moves pointer or marks stale | 0 |
@@ -78,7 +78,7 @@ Registration assigns observation sequence, and source timestamps do not order pu
 | published | pointer names it, or named it before a newer delivery replaced it | only while pointer names it | returns without moving pointer | 0 |
 | stale | passed, newer delivery already published | no | returns without moving pointer | 0 |
 
-Exit codes apply to validate_delivery and publish_delivery and follow the status the task returns. A pending delivery validated in the same attempt exits 0 when it becomes validated and 3 when it becomes held. prepare_delivery exits 0 whatever the status of its bound delivery.
+Exit codes refer to validation and publication commands. Airflow marks the task failed on any nonzero exit. Prepare succeeds when it binds a delivery, including one already on hold.
 
 Held, published and stale are final. A replaced delivery keeps status published while publication pointer names a newer one.
 
@@ -87,9 +87,9 @@ Held, published and stale are final. A replaced delivery keeps status published 
 Each task holds one PostgreSQL advisory lock on the gate schema for its phase. Airflow's own locks and run limits are separate.
 
 - **Why:** prepare takes the lock before it opens its source transaction. Deliveries of a month then get their numbers in the order their source was observed. Fingerprint and copy are separate queries in that one repeatable read transaction, and both see the same source snapshot. Source writers never take the lock. The snapshot keeps fingerprint and copy consistent against them.
-- **Cost:** little today. Airflow already runs one DAG run at a time. The lock matters for work outside that limit, such as a second Airflow instance or direct calls. It serializes all months, and per month ordering would be enough. A wait longer than DB_LOCK_TIMEOUT_MS fails the task.
+- **Cost:** little today. Airflow already runs one DAG run at a time. The lock matters for work outside that limit, such as a second Airflow instance or direct calls. It serializes all months, and per month ordering would be enough. Set session lock timeout through publisher and validator Connection options.
 - **Not covered:** only gate tasks take the lock, and each releases it when its phase ends. Direct SQL ignores it. Publication transaction protects the pointer on its own.
 
 ## Lineage
 
-Tasks attempt OpenLineage events to Marquez: START, then COMPLETE or FAIL. Prepare reports source inputs only when it read the source and staged outputs only when it created a delivery. Publish reports accepted views as outputs only when the pointer moved. Dataset nodes identify tables and views, with delivery identity in run parameters. Event failures are logged and ignored. Publication works without Marquez.
+With DE Pack OpenLineage HTTP transport enabled, tasks send START followed by COMPLETE or FAIL to Marquez. Prepare reports source inputs only when it read the source and staged outputs only when it created a delivery. Publish reports accepted views as outputs only when the pointer moved. Dataset nodes identify tables and views, with delivery identity in run parameters. Event failures are logged and ignored. Publication works without Marquez.
