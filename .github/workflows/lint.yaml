@@ -84,7 +84,7 @@ jobs:
 
       - name: Install example dependencies
         run: |
-          airflow_version=$(python -c 'import yaml; print(yaml.safe_load(open("values.yaml"))["airflow"]["defaultAirflowTag"].split("-python")[0])')
+          airflow_version=$(python -c 'import yaml; print(yaml.safe_load(open("values.yaml"))["airflow"]["airflowVersion"])')
           constraints=$(python -c 'import yaml; print(yaml.safe_load(open("values.yaml"))["airflow"]["pipPackages"]["constraints"])')
           python -m pip install "apache-airflow==${airflow_version}" apache-airflow-providers-standard PyYAML jsonschema \
             --constraint "$constraints"

@@ -119,11 +119,8 @@ render fails if two IDs normalize to the same variable name, such as `db-1` and
 
 ## Production Image
 
-Production profiles use official Python 3.12 Airflow image pinned by digest.
-Image includes:
-
-- `apache-airflow-providers-openlineage`
-- `apache-airflow-providers-fab`
+Production profiles pin official Airflow image by digest. It includes
+`apache-airflow-providers-openlineage` and `apache-airflow-providers-fab`.
 
 If your DAGs need additional providers or organization-standard Python
 libraries, publish a derivative image and pin it by digest. At minimum, a
@@ -136,9 +133,6 @@ production Airflow image should include:
 Copy image settings from `values-production.yaml`. Keep default image settings
 and `airflow.images.airflow` overrides aligned. Migration containers can use
 default image independently of component overrides.
-
-`airflow.airflowVersion` selects chart features using release SemVer.
-Image tags include explicit Python version.
 
 When `global.production=true`, the chart rejects runtime pip installs and
 missing Airflow image digests.

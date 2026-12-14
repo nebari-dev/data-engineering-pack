@@ -138,7 +138,6 @@ nebariapp:
 # =============================================================================
 airflow:
   enabled: true
-  # Chart feature selection must match image release version.
   airflowVersion: "3.4.0"
   defaultAirflowTag: "3.4.0-python3.12"
   openlineage:
@@ -164,7 +163,7 @@ airflow:
     # Runtime pip installs are convenient for demos and local exploration, but
     # production profiles should set this to false and use a prebuilt image.
     installAtRuntime: true
-    # Match Python version and providers in selected image.
+    # Match Airflow and Python versions in selected image.
     constraints: https://raw.githubusercontent.com/apache/airflow/65a8f021e9a2e07784f4589f0c8919b6bc69a6b4/constraints-3.12.txt
     # Base pip requirements installed at pod start.
     base:
@@ -229,15 +228,15 @@ airflow:
       transport: >-
         {"type":"http","url":"{{ if .Values.openlineage.transport.url }}{{ .Values.openlineage.transport.url }}{{ else }}http://{{ .Release.Name }}-marquez:80{{ end }}","endpoint":"{{ .Values.openlineage.transport.endpoint }}"}
 
-  # Enable OpenLineage provider package in the Airflow image at startup.
   extraEnv: |
     {{- if .Values.pipPackages.installAtRuntime }}
+    {{- $constraints := required "airflow.pipPackages.constraints is required when airflow.pipPackages.installAtRuntime=true" (.Values.pipPackages.constraints | default "" | trim) -}}
     {{- $reqs := .Values.pipPackages.base | default (list) -}}
     {{- range $profile := (.Values.pipPackages.enabledProfiles | default (list)) }}
     {{- $reqs = concat $reqs (index $.Values.pipPackages.profiles $profile | default (list)) -}}
     {{- end }}
     - name: _PIP_ADDITIONAL_REQUIREMENTS
-      value: 'apache-airflow=={{ .Values.defaultAirflowTag | splitList "-python" | first }} --constraint {{ .Values.pipPackages.constraints }} {{ join " " (uniq $reqs) }}'
+      value: 'apache-airflow=={{ .Values.airflowVersion }} --constraint {{ $constraints }} {{ join " " (uniq $reqs) }}'
     {{- end }}
     - name: AIRFLOW_KEYCLOAK_ENABLED
       value: "{{ .Values.keycloakWebSSO.enabled }}"
