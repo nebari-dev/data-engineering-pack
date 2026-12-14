@@ -29,7 +29,7 @@ AIRFLOW_INSTANCE = UUID("2aa2e12b-8194-4d32-9fe5-bbf1ba6e3ef9")
 def request(key="first", month="1995-09", instance=AIRFLOW_INSTANCE):
     return DeliveryRequest(
         reporting_month=month,
-        airflow_instance_id=instance,
+        instance_id=instance,
         request_key=key,
     )
 

@@ -3,7 +3,7 @@ from datetime import date, datetime
 from typing import Literal, Self, TypedDict
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, model_validator
 
 type DeliveryStatus = Literal["pending", "validated", "held", "published", "stale"]
 
@@ -32,7 +32,7 @@ class PublishedDelivery(DeliveryRow):
 class DeliveryRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     reporting_month: str
-    airflow_instance_id: UUID
+    instance_id: UUID = Field(validation_alias=AliasChoices("instance_id", "airflow_instance_id"))
     request_key: str = Field(min_length=1)
 
     @model_validator(mode="after")

@@ -27,7 +27,7 @@ DAG ukeire_orders defines three tasks: prepare_delivery, validate_delivery and p
 {"reporting_month": "1995-09", "airflow_instance_id": "<uuid>", "request_key": "[\"ukeire_orders\", \"<run_id>\"]"}
 ```
 
-`airflow_instance_id` comes from [Airflow Variable](running.md#airflow-setup) `ukeire_airflow_instance_id`. Instance id, request key and month identify one request. Table delivery_request binds each request to exactly one delivery. Retries of the same run return that binding even after source data changes.
+`airflow_instance_id` comes from [Airflow Variable](running.md#airflow-setup) `ukeire_airflow_instance_id`. DeliveryRequest accepts this field as an alias for `instance_id`. Stored column keeps its original name for existing databases. Instance ID, request key and month identify one request. Table delivery_request binds each request to exactly one delivery. Retries of the same run return that binding even after source data changes.
 
 ## Phases
 

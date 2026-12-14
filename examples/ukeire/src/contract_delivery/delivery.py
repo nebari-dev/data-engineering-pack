@@ -34,7 +34,7 @@ def _lock(target: Connection[Any]) -> None:
 
 def _binding(request: DeliveryRequest) -> dict[str, UUID | str | date]:
     return {
-        "airflow_instance_id": request.airflow_instance_id,
+        "airflow_instance_id": request.instance_id,
         "request_key": request.request_key,
         "reporting_month": request.month_start,
     }

@@ -77,7 +77,7 @@ def main() -> int:
         run = subcommands.add_parser(command)
         run.add_argument(
             "request",
-            help="JSON request with reporting_month, airflow_instance_id, and request_key",
+            help="JSON request with reporting_month, instance_id, and request_key",
         )
     args = parser.parse_args()
     if args.command == "check-contract":
