@@ -213,9 +213,8 @@ Matching is exact: members of a subgroup need their own entry.
 
 `defaultRole` gives every Keycloak user that role on top of their groups.
 
-Roles change at the user's next login. Sessions already open keep their roles
-until they expire. Group matching needs nebari-operator v0.2.0 or later, which
-puts full group paths in the token.
+Role changes take effect at the user's next Airflow login. Group matching needs
+nebari-operator v0.2.0 or later, which puts full group paths in the token.
 
 When NebariApp provisions client with `/auth/oauth-authorized/keycloak` callback,
 `airflow.keycloakWebSSO.oidcClientSecretName` must resolve to
