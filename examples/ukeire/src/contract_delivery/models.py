@@ -6,6 +6,7 @@ from uuid import UUID
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, model_validator
 
 type DeliveryStatus = Literal["pending", "validated", "held", "published", "stale"]
+PASSED_CONTRACT_STATUSES = ("validated", "published", "stale")
 
 
 class DeliveryRow(TypedDict):

@@ -71,12 +71,6 @@ def longer_lock_wait(monkeypatch):
     )
 
 
-@pytest.fixture
-def source_state(source_admin_database):
-    yield source_admin_database
-    execute(source_admin_database, "deploy/sql/reset_source.sql")
-
-
 def test_contract_truncates_each_line_twice(runtime_database, source_state):
     execute(source_state, "tests/sql/rounding_source.sql", {"declared_per_line": Decimal("0.04")})
     assert run_delivery(request("rounded"))["status"] == "published"

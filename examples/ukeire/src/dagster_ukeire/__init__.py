@@ -4,7 +4,7 @@ from uuid import UUID
 import dagster as dg
 
 from contract_delivery.delivery import prepare_delivery, publish_delivery, validate_delivery
-from contract_delivery.models import DeliveryRequest, DeliveryRow
+from contract_delivery.models import PASSED_CONTRACT_STATUSES, DeliveryRequest, DeliveryRow
 
 MONTHS = dg.StaticPartitionsDefinition([f"1995-{month:02d}" for month in range(1, 13)])
 
@@ -41,7 +41,7 @@ def order_contract(context: dg.AssetCheckExecutionContext) -> dg.AssetCheckResul
     checked = evidence.get("checked_orders")
     failed = evidence.get("failed_orders")
     return dg.AssetCheckResult(
-        passed=delivery["status"] in {"validated", "published"},
+        passed=delivery["status"] in PASSED_CONTRACT_STATUSES,
         metadata={
             "delivery_id": str(delivery["delivery_id"]),
             "status": delivery["status"],
