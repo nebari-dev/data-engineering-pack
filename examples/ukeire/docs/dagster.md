@@ -10,7 +10,8 @@ Set `KIND_CLUSTER` to the name of the local cluster running Dagster. Keep `DAGST
 export KUBE_CONTEXT="kind-${KIND_CLUSTER:?}"
 export HELM_KUBECONTEXT="$KUBE_CONTEXT"
 export DAGSTER_NAMESPACE="${DAGSTER_NAMESPACE:?}" STORE_NAMESPACE="${STORE_NAMESPACE:?}"
-export DAGSTER_IMAGE="ukeire-dagster:$(git rev-parse --short=12 HEAD)"
+DAGSTER_IMAGE=$(make --no-print-directory -C examples/ukeire dagster-image-ref)
+export DAGSTER_IMAGE
 make -C examples/ukeire dagster-image
 kind load docker-image "$DAGSTER_IMAGE" --name "$KIND_CLUSTER"
 ```
@@ -32,14 +33,10 @@ Create a private `examples/ukeire/dagster.env` once. Set distinct passwords for 
 )
 make -C examples/ukeire ENV_FILE=dagster.env STORE_INIT_IMAGE="$DAGSTER_IMAGE" store-up store-init dagster-secret
 
-version=$(helm dependency list addons/dagster | awk '$1=="dagster" {print $2}')
-db_secret=$(helm get values dagster -n "$DAGSTER_NAMESPACE" --all -o json |
-  python3 -c 'import json, sys; print(json.load(sys.stdin)["dagster"]["global"]["postgresqlSecretName"])')
-helm upgrade --install ukeire-code dagster/dagster-user-deployments \
-  --version "${version:?}" -n "$DAGSTER_NAMESPACE" -f examples/ukeire/deploy/dagster/values.yaml \
-  --set-string "postgresqlSecretName=${db_secret:?}" \
-  --set-string "deployments[0].image.repository=${DAGSTER_IMAGE%:*},deployments[0].image.tag=${DAGSTER_IMAGE##*:}" --wait
+make -C examples/ukeire ENV_FILE=dagster.env dagster-deploy
 ```
+
+For later image updates, set `DAGSTER_IMAGE` to the new tag or digest and run `dagster-deploy` again. GitOps deployments can pin the digest in `deployments[0].image.digest` in their code release values. Local Helm 4 previews can pass `HELM_VALIDATION_FLAGS=--skip-schema-validation` for charts that reference external schemas.
 
 Code server and run Pods receive all four database logins and Dagster metadata credentials. Database roles enforce separate grants within one trusted workload. Keep store administrator credentials out of Dagster.
 
@@ -82,7 +79,7 @@ helm upgrade dagster addons/dagster -n "${DAGSTER_NAMESPACE:?}" -f "${DAGSTER_VA
 
 ## Verify publication
 
-Open Dagster from Launchpad. Run the full `ukeire_orders` job for partition `1995-09`. Follow the [four runs](running.md#demo-scenario) using `make -C examples/ukeire ENV_FILE=dagster.env` for source commands. Wait for each run before changing source data.
+Run `make -C examples/ukeire dagster-check` to verify that Dagster lists `ukeire_orders` at its registered code location. Open Dagster from Launchpad. Run the full `ukeire_orders` job for partition `1995-09`. Follow the [four runs](running.md#demo-scenario) using `make -C examples/ukeire ENV_FILE=dagster.env` for source commands. Wait for each run before changing source data.
 
 * Inspect `order_contract` on `staged_orders`. A failed check blocks `accepted_orders`. Readers keep the previous delivery.
 * Reexecution stays bound to the original delivery. After correction, start a fresh run. Compare `accepted_orders` data versions after correction and replay.
