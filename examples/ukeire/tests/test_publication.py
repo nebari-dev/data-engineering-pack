@@ -130,7 +130,9 @@ def test_source_observation_hold_correction_and_reversion(
     assert unchanged["delivery_id"] == original["delivery_id"]
     assert unchanged["delivery_created"] is False
     assert unchanged["source_read"] is True
-    assert publish_delivery(request("unchanged"))["publication_changed"] is False
+    replay = publish_delivery(request("unchanged"))
+    assert replay["publication_changed"] is False
+    assert replay["is_current"] is True
 
     execute(source_state, "deploy/sql/apply_total_change.sql")
     held_request = request("total-only")
@@ -163,7 +165,9 @@ def test_source_observation_hold_correction_and_reversion(
     assert replayed_hold["evidence"] == held["evidence"]
 
     assert prepare_delivery(first)["delivery_id"] == original["delivery_id"]
-    assert publish_delivery(first)["publication_changed"] is False
+    superseded = publish_delivery(first)
+    assert superseded["publication_changed"] is False
+    assert superseded["is_current"] is False
     assert state(runtime_database)[0] == corrected["delivery_id"]
 
     execute(source_state, "deploy/sql/reset_source.sql")
@@ -479,6 +483,7 @@ def test_delayed_valid_observation_cannot_replace_newer_one(runtime_database, so
     stale = publish_delivery(earlier)
     assert stale["status"] == "stale"
     assert stale["publication_changed"] is False
+    assert stale["is_current"] is False
     assert first["observation_sequence"] < second["observation_sequence"]
     assert state(runtime_database)[0] == second["delivery_id"]
 

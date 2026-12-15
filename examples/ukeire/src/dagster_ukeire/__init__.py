@@ -5,7 +5,6 @@ import dagster as dg
 
 from contract_delivery.delivery import prepare_delivery, publish_delivery, validate_delivery
 from contract_delivery.models import DeliveryRequest, DeliveryRow
-from contract_delivery.store import connect_target, execute
 
 MONTHS = dg.StaticPartitionsDefinition([f"1995-{month:02d}" for month in range(1, 13)])
 
@@ -54,15 +53,9 @@ def order_contract(context: dg.AssetCheckExecutionContext) -> dg.AssetCheckResul
 
 @dg.asset(partitions_def=MONTHS, deps=[staged_orders])
 def accepted_orders(context: dg.AssetExecutionContext) -> dg.MaterializeResult:
-    request = delivery_request(context)
-    delivery = publish_delivery(request)
-    if not delivery["publication_changed"]:
-        with connect_target() as target:
-            current = execute(
-                target, "sql/current_publication.sql", {"reporting_month": request.month_start}
-            ).fetchone()
-        if not current or current[0] != delivery["delivery_id"]:
-            raise dg.Failure("Requested delivery is not current for this month")
+    delivery = publish_delivery(delivery_request(context))
+    if not delivery["is_current"]:
+        raise dg.Failure("Requested delivery is not current for this month")
     return materialized(delivery)
 
 

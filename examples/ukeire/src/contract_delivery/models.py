@@ -27,6 +27,7 @@ class PreparedDelivery(DeliveryRow):
 
 class PublishedDelivery(DeliveryRow):
     publication_changed: bool
+    is_current: bool
 
 
 class DeliveryRequest(BaseModel):

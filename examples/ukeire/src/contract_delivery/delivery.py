@@ -164,9 +164,16 @@ def publish_delivery(
     with connect_target(autocommit=True, row_factory=dict_row) as target:
         _lock(target)
         _, existing = _registered(target, request, contract_path)
-        if existing["status"] != "validated":
-            return PublishedDelivery(**existing, publication_changed=False)
         identity = existing["delivery_id"]
+        if existing["status"] != "validated":
+            current = execute(
+                target, "sql/current_publication.sql", {"reporting_month": request.month_start}
+            ).fetchone()
+            return PublishedDelivery(
+                **existing,
+                publication_changed=False,
+                is_current=current is not None and current["delivery_id"] == identity,
+            )
         with target.transaction():
             result = _delivery_row(
                 execute(
@@ -175,4 +182,5 @@ def publish_delivery(
                     {"delivery_id": identity},
                 ).fetchone()
             )
-        return PublishedDelivery(**result, publication_changed=result["status"] == "published")
+        published = result["status"] == "published"
+        return PublishedDelivery(**result, publication_changed=published, is_current=published)
