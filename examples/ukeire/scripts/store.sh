@@ -8,19 +8,20 @@ store=("${kubectl_cmd[@]}" -n "$STORE_NAMESPACE")
 
 # Read named variables from exported Make settings. Keep passwords out of process arguments.
 ensure_config() {
-    local kind="$1" name="$2" desired current
+    local target=("${kubectl_cmd[@]}" -n "$1")
+    local kind="$2" name="$3" desired current
     local create=(create "$kind")
-    shift 2
+    shift 3
     if [ "$kind" = secret ]; then
         create+=(generic)
     fi
     create+=("$name" --from-env-file=/dev/stdin)
-    current=$("${store[@]}" get "$kind" "$name" --ignore-not-found -o jsonpath='{.data}')
+    current=$("${target[@]}" get "$kind" "$name" --ignore-not-found -o jsonpath='{.data}')
     if [ -z "$current" ]; then
-        printf '%s\n' "$@" | "${store[@]}" "${create[@]}"
+        printf '%s\n' "$@" | "${target[@]}" "${create[@]}"
         return
     fi
-    desired=$(printf '%s\n' "$@" | "${store[@]}" "${create[@]}" --dry-run=client -o jsonpath='{.data}')
+    desired=$(printf '%s\n' "$@" | "${target[@]}" "${create[@]}" --dry-run=client -o jsonpath='{.data}')
     if [ "$desired" != "$current" ]; then
         printf 'Existing %s/%s differs from requested store settings\n' "$kind" "$name" >&2
         exit 1
@@ -76,14 +77,37 @@ init_job_logs() {
     done
 }
 
+require_runtime_passwords() {
+    : "${SOURCE_DB_PASSWORD:?Set SOURCE_DB_PASSWORD}"
+    : "${TARGET_PUBLISHER_PASSWORD:?Set TARGET_PUBLISHER_PASSWORD}"
+    : "${TARGET_READER_PASSWORD:?Set TARGET_READER_PASSWORD}"
+    : "${TARGET_VALIDATOR_PASSWORD:?Set TARGET_VALIDATOR_PASSWORD}"
+}
+
 check_bundled_store
 case "$mode" in
+    dagster-secret)
+        require_runtime_passwords
+        : "${DAGSTER_NAMESPACE:?Set DAGSTER_NAMESPACE explicitly}"
+        : "${UKEIRE_INSTANCE_ID:?Set stable UUID for Dagster installation}"
+        if [ "$DAGSTER_NAMESPACE" = "$STORE_NAMESPACE" ]; then
+            printf 'Use separate Dagster and store namespaces\n' >&2
+            exit 1
+        fi
+        export DATACONTRACT_POSTGRES_USERNAME="$TARGET_READER_USER"
+        export DATACONTRACT_POSTGRES_PASSWORD="$TARGET_READER_PASSWORD"
+        ensure_config "$DAGSTER_NAMESPACE" secret ukeire-runtime \
+            UKEIRE_INSTANCE_ID PGCONNECT_TIMEOUT PGOPTIONS \
+            "SOURCE_DB_HOST=$SOURCE_DB_HOST.$STORE_NAMESPACE.svc" SOURCE_DB_PORT SOURCE_DB_NAME \
+            SOURCE_DB_SCHEMA SOURCE_DB_USER SOURCE_DB_PASSWORD \
+            "TARGET_DB_HOST=$TARGET_DB_HOST.$STORE_NAMESPACE.svc" TARGET_DB_PORT TARGET_DB_NAME \
+            TARGET_DB_SCHEMA TARGET_PUBLISHER_USER TARGET_PUBLISHER_PASSWORD \
+            TARGET_VALIDATOR_USER TARGET_VALIDATOR_PASSWORD \
+            DATACONTRACT_POSTGRES_USERNAME DATACONTRACT_POSTGRES_PASSWORD
+        ;;
     store-up)
+        require_runtime_passwords
         : "${STORE_ADMIN_PASSWORD:?Set STORE_ADMIN_PASSWORD}"
-        : "${SOURCE_DB_PASSWORD:?Set SOURCE_DB_PASSWORD}"
-        : "${TARGET_PUBLISHER_PASSWORD:?Set TARGET_PUBLISHER_PASSWORD}"
-        : "${TARGET_READER_PASSWORD:?Set TARGET_READER_PASSWORD}"
-        : "${TARGET_VALIDATOR_PASSWORD:?Set TARGET_VALIDATOR_PASSWORD}"
         if [ -z "${SOURCE_ADMIN_PASSWORD:-}" ]; then
             SOURCE_ADMIN_PASSWORD="$STORE_ADMIN_PASSWORD"
         fi
@@ -123,11 +147,11 @@ case "$mode" in
         done
         "${kubectl_cmd[@]}" create namespace "$STORE_NAMESPACE" --dry-run=client -o yaml |
             "${kubectl_cmd[@]}" apply -f -
-        ensure_config secret ukeire-store-admin STORE_ADMIN_USER STORE_ADMIN_PASSWORD
-        ensure_config secret ukeire-roles \
+        ensure_config "$STORE_NAMESPACE" secret ukeire-store-admin STORE_ADMIN_USER STORE_ADMIN_PASSWORD
+        ensure_config "$STORE_NAMESPACE" secret ukeire-roles \
             SOURCE_DB_USER SOURCE_DB_PASSWORD TARGET_PUBLISHER_USER TARGET_PUBLISHER_PASSWORD \
             TARGET_READER_USER TARGET_READER_PASSWORD TARGET_VALIDATOR_USER TARGET_VALIDATOR_PASSWORD
-        ensure_config configmap ukeire-settings \
+        ensure_config "$STORE_NAMESPACE" configmap ukeire-settings \
             SOURCE_DB_HOST SOURCE_DB_PORT SOURCE_DB_NAME SOURCE_DB_SCHEMA \
             TARGET_DB_HOST TARGET_DB_PORT TARGET_DB_NAME TARGET_DB_SCHEMA TARGET_DB_OWNER_ROLE \
             PGCONNECT_TIMEOUT PGOPTIONS

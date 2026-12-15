@@ -1,0 +1,21 @@
+# Code location chart
+postgresqlSecretName: dagster-db
+celeryConfigSecretName: ""
+rbacEnabled: false
+deployments:
+  - name: &location ukeire
+    port: &grpcPort 3030
+    image:
+      pullPolicy: IfNotPresent
+    dagsterApiGrpcArgs: ["-m", "dagster_ukeire"]
+    envSecrets:
+      - name: ukeire-runtime
+
+# Dagster workspace
+dagster:
+  dagsterWebserver:
+    workspace:
+      enabled: true
+      servers:
+        - host: *location
+          port: *grpcPort

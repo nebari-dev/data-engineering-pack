@@ -12,7 +12,7 @@ export PGOPTIONS := -c statement_timeout=$(DB_STATEMENT_TIMEOUT_MS) -c lock_time
 
 UV_SYNC_FLAGS ?= --quiet
 
-STORE_COMMANDS := store-up store-init store-delete store-port-forward \
+STORE_COMMANDS := store-up store-init store-delete store-port-forward dagster-secret \
 	source-apply-total-change source-apply-line-change source-reset
 
 .PHONY: setup lint format test integration integration-separate contract-check dagster-image $(STORE_COMMANDS)
