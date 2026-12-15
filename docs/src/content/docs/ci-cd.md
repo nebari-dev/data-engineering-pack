@@ -12,7 +12,7 @@ run them locally. See [Local Development](/local-development/).
 
 | Workflow | Runs on | What it checks |
 | --- | --- | --- |
-| **Lint** (`lint.yaml`) | Pack code and example DAGs, including Ukeire | Script unit tests on Linux and macOS. `scripts/lint-chart.py`. Imports example DAGs with pinned Airflow. Validates Argo CD examples and runs kubeconform on rendered manifests. Packages chart. |
+| **Lint** (`lint.yaml`) | Pack code, example DAGs and Argo CD manifests | Script unit tests on Linux and macOS. `scripts/lint-chart.py`. Imports example DAGs with pinned Airflow. Validates Argo CD examples and runs kubeconform on rendered manifests. Packages chart. |
 | **Smoke** (`smoke.yaml`) | Changes to the chart, profiles, scripts, or example DAGs | Installs the chart on a one-node k3d cluster with `values-ci-smoke.yaml`, waits for Airflow and Marquez, checks health, and sends an OpenLineage event. Seven-minute readiness deadline. |
 | **Integration Test (NebariApp)** (`test-integration.yaml`) | Same paths as Smoke, plus manual runs | Runs the Nebari operator on kind with Envoy Gateway, cert-manager, and Keycloak. Asserts all three `NebariApp` resources reach `Ready`, `RoutingReady`, `TLSReady`, and `AuthReady`. Does not start workloads. |
 | **Ukeire** (`ukeire.yaml`) | Changes under `examples/ukeire` except README and docs | Lint and unit tests for Ukeire. |

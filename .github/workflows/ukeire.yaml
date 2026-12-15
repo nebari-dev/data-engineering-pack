@@ -28,12 +28,14 @@ jobs:
 
       - name: Read configured uv version
         id: uv
+        if: &has-ukeire hashFiles('examples/ukeire/**') != ''
         run: |
           make --no-print-directory -f Makefile -f - ci-uv-version >> "$GITHUB_OUTPUT" <<'MAKE'
           ci-uv-version:;@printf 'version=%s\n' '$(UV_VERSION)'
           MAKE
 
       - name: Install uv
+        if: *has-ukeire
         uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4
         with:
           version: ${{ steps.uv.outputs.version }}
@@ -42,6 +44,7 @@ jobs:
           quiet: true
 
       - name: Check Ukeire
+        if: *has-ukeire
         env:
           UV_LINK_MODE: copy
         run: make setup lint test

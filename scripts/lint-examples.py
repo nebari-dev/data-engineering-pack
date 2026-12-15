@@ -91,7 +91,8 @@ def main():
     if not args.skip_chart_dependencies:
         subprocess.run(["bash", str(ROOT / "scripts/build-chart-dependencies.sh")], check=True)
     validate_dags(ROOT / "examples/airflow-dags")
-    validate_dags(ROOT / "examples/ukeire/dags")
+    for dag_dir in sorted((ROOT / "examples").glob("*/dags")):
+        validate_dags(dag_dir)
 
     with urllib.request.urlopen(APPLICATION_CRD, timeout=30) as response:
         crd = yaml.safe_load(response)

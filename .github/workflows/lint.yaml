@@ -5,8 +5,10 @@ on:
     branches: [main]
     paths: &lint-paths
       - '**'
-      - '!examples/ukeire/**'
-      - 'examples/ukeire/dags/**'
+      - '!examples/**'
+      - 'examples/airflow-dags/**'
+      - 'examples/argocd/**'
+      - 'examples/*/dags/**'
       - '!docs/**'
       - '!**/*.md'
       - '!mkdocs.yml'
