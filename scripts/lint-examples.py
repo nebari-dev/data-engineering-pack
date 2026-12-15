@@ -21,7 +21,12 @@ APPLICATION_CRD = (
 
 
 def validate_airflow_versions():
-    version = yaml.safe_load((ROOT / "values.yaml").read_text())["airflow"]["defaultAirflowTag"]
+    defaults = yaml.safe_load((ROOT / "values.yaml").read_text())["airflow"]
+    tag = defaults["defaultAirflowTag"]
+    version = defaults["airflowVersion"]
+    if tag.split("-python")[0] != version:
+        raise AssertionError("airflow.airflowVersion must match image release version")
+    expected = {"defaultAirflowTag": tag, "airflowVersion": version, "images.airflow.tag": tag}
     for path in sorted(ROOT.glob("values*.yaml")):
         airflow = yaml.safe_load(path.read_text()).get("airflow", {})
         pins = {key: airflow[key] for key in ("defaultAirflowTag", "airflowVersion") if key in airflow}
@@ -29,8 +34,8 @@ def validate_airflow_versions():
         if "tag" in image:
             pins["images.airflow.tag"] = image["tag"]
         for key, value in pins.items():
-            if value != version:
-                raise AssertionError(f"{path.name}: airflow.{key}={value!r} differs from values.yaml ({version})")
+            if value != expected[key]:
+                raise AssertionError(f"{path.name}: airflow.{key}={value!r} differs from values.yaml ({expected[key]})")
     installed = importlib.metadata.version("apache-airflow")
     if installed != version:
         raise AssertionError(f"Example lint uses Airflow {installed}; values.yaml requires {version}")

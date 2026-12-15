@@ -9,15 +9,15 @@ global:
     baseDomain: prod.nebari.internal
 
 airflow:
-  airflowVersion: "3.2.1"
+  airflowVersion: "3.4.0"
   defaultAirflowRepository: apache/airflow
-  defaultAirflowTag: "3.2.1"
-  defaultAirflowDigest: sha256:069285a766069fc32c6c3a6d6dafc3838936d8b9e71e9e2184126d96b2b8452a
+  defaultAirflowTag: "3.4.0-python3.12"
+  defaultAirflowDigest: sha256:818f94affc5bd7ce0be0cc04f2ace09aa8382e65190a73a08881229ff32700cb
   images:
     airflow:
       repository: apache/airflow
-      tag: "3.2.1"
-      digest: sha256:069285a766069fc32c6c3a6d6dafc3838936d8b9e71e9e2184126d96b2b8452a
+      tag: "3.4.0-python3.12"
+      digest: sha256:818f94affc5bd7ce0be0cc04f2ace09aa8382e65190a73a08881229ff32700cb
       pullPolicy: IfNotPresent
     useDefaultImageForMigration: true
 
