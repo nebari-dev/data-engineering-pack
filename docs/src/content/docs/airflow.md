@@ -247,6 +247,10 @@ front of Airflow.
 
 ## Private CA trust
 
+Even when `internalIssuerURL` uses HTTP, Airflow can fetch signing keys over
+HTTPS from `jwks_uri` in Keycloak discovery metadata. API pods must resolve
+and reach that host and trust its certificate.
+
 Add `values-nebari-ca.yaml` after deployment profiles in Helm `-f` arguments
 or Argo CD `valueFiles`. Merge existing `apiServer.env`, `extraVolumes` and
 `extraVolumeMounts` entries when supplying custom lists. Helm replaces lists.
@@ -255,9 +259,9 @@ NIC must provide `nebari-trust-bundle` ConfigMap with `ca-certificates.crt`
 in pack namespace. Bundle must contain public roots and required private CAs.
 Missing ConfigMap or required key blocks API pod startup until available.
 
-For HTTPS discovery, token and userinfo calls, set
-`airflow.keycloakWebSSO.internalIssuerURL` to HTTPS issuer or `""` to use public
-issuer. Endpoint must resolve and route from API pod.
+For HTTPS discovery, token exchange and userinfo, set
+`airflow.keycloakWebSSO.internalIssuerURL` to HTTPS issuer URL or `""`
+to use public issuer.
 
 After trust bundle changes, find API server Deployment by release label.
 Use its name to restart API server and refresh TLS clients.

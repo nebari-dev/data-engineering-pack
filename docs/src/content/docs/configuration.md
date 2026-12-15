@@ -68,7 +68,7 @@ These keys are added by this chart, or have defaults this chart depends on.
 | `airflow.keycloakWebSSO.enabled` | `false` | Airflow's own Keycloak OAuth login. |
 | `airflow.keycloakWebSSO.oidcClientSecretName` | `""` | Secret with `client-id`, `client-secret`, and `issuer-url`. |
 | `airflow.keycloakWebSSO.defaultRole` | `Viewer` | Airflow role for new users. The demo profile sets `Admin`. |
-| `airflow.keycloakWebSSO.internalIssuerURL` | in-cluster Keycloak URL | Issuer used for server-side token calls when public DNS does not resolve from pods. |
+| `airflow.keycloakWebSSO.internalIssuerURL` | in-cluster Keycloak URL | Base URL for discovery, token exchange and userinfo. See [Private CA trust](/airflow/#private-ca-trust). |
 | `airflow.dags.gitSync.*` | disabled | DAG delivery. See [DAG Delivery](/airflow/#dag-delivery). |
 | `airflow.postgresql.enabled` | `true` | Chart-managed PostgreSQL. Production requires `false`. |
 | `airflow.redis.enabled` | `true` | Chart-managed Redis. Production requires `false`. |
