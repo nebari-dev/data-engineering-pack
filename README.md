@@ -169,7 +169,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for issue and pull request guidance.
 ## Repository Layout
 
 - `templates/` - chart-owned Kubernetes resources and helpers
-- `examples/` - ArgoCD, Airflow DAG and [data contract gated delivery](examples/ukeire/README.md) examples
+- [`examples/`](examples/) contains Argo CD manifests and example workflows
 - `ci/` - lint rules and CI coverage documentation
 - `docs/` - Astro and Starlight source for the [docs site](https://packs.nebari.dev/data-engineering-pack/)
 - `scripts/` - chart and example lint, operator and workload validation, browser checks, and backup helpers
