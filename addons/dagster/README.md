@@ -19,6 +19,6 @@ kubectl --context "$KUBE_CONTEXT" -n "$DAGSTER_NAMESPACE" get nebariapp dagster 
   -o jsonpath='{range .status.conditions[*]}{.type}={.status}{"\n"}{end}'
 ```
 
-Keep database Secret across upgrades. Confirm Ready, RoutingReady, TLSReady and AuthReady, then open Dagster in Launchpad. Default workspace starts empty. Install [Ukeire](../../examples/ukeire/docs/dagster.md) separately.
+Keep database Secret across upgrades. Confirm Ready, RoutingReady, TLSReady and AuthReady, then open Dagster in Launchpad. Default workspace starts empty. Upstream chart allows unlimited concurrent runs. Set limits in deployment values to match cluster capacity.
 
 Dagster stores structured events in PostgreSQL. Use Kubernetes logs for worker output. Review runtime licenses before redistribution. Dagster PostgreSQL integration includes `psycopg2-binary`.

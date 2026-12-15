@@ -27,10 +27,6 @@ dagster:
     config:
       k8sRunLauncher:
         failPodOnRunFailure: true
-  concurrency:
-    enabled: true
-    runs:
-      maxConcurrentRuns: 1
   telemetry:
     enabled: false
 
