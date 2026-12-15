@@ -39,6 +39,10 @@ check_bundled_store() {
         printf 'Use separate store namespace named ukeire or ukeire-<suffix>\n' >&2
         exit 1
     fi
+    if [ "${DAGSTER_NAMESPACE:-}" = "$STORE_NAMESPACE" ]; then
+        printf 'Use separate Dagster and store namespaces\n' >&2
+        exit 1
+    fi
     if [ "$SOURCE_DB_HOST:$SOURCE_DB_PORT" != "$expected_store" ] ||
         [ "$TARGET_DB_HOST:$TARGET_DB_PORT" != "$expected_store" ]; then
         printf 'Bundled Ukeire store requires source and target at %s\n' "$expected_store" >&2
@@ -90,10 +94,6 @@ case "$mode" in
         require_runtime_passwords
         : "${DAGSTER_NAMESPACE:?Set DAGSTER_NAMESPACE explicitly}"
         : "${UKEIRE_INSTANCE_ID:?Set stable UUID for Dagster installation}"
-        if [ "$DAGSTER_NAMESPACE" = "$STORE_NAMESPACE" ]; then
-            printf 'Use separate Dagster and store namespaces\n' >&2
-            exit 1
-        fi
         export DATACONTRACT_POSTGRES_USERNAME="$TARGET_READER_USER"
         export DATACONTRACT_POSTGRES_PASSWORD="$TARGET_READER_PASSWORD"
         ensure_config "$DAGSTER_NAMESPACE" secret ukeire-runtime \

@@ -13,6 +13,7 @@ def run_store_command(tmp_path, mode="store-delete", **overrides):
     kubectl.chmod(0o755)
     calls = tmp_path / "calls"
     environment = os.environ.copy()
+    environment.pop("DAGSTER_NAMESPACE", None)
     environment.update(
         PATH=f"{tmp_path}:{environment['PATH']}",
         KUBE_CALLS=str(calls),
@@ -24,10 +25,22 @@ def run_store_command(tmp_path, mode="store-delete", **overrides):
         SOURCE_DB_PORT="5432",
         SOURCE_DB_NAME="tpch_source",
         SOURCE_DB_SCHEMA="tpch_current",
+        SOURCE_DB_USER="source_reader",
+        SOURCE_DB_PASSWORD="source",
+        SOURCE_ADMIN_USER="postgres",
+        SOURCE_ADMIN_PASSWORD="admin",
+        STORE_ADMIN_USER="postgres",
+        STORE_ADMIN_PASSWORD="admin",
         TARGET_DB_HOST="ukeire-store",
         TARGET_DB_PORT="5432",
         TARGET_DB_NAME="orders_target",
         TARGET_DB_OWNER_ROLE="contract_owner",
+        TARGET_PUBLISHER_USER="publisher",
+        TARGET_PUBLISHER_PASSWORD="publisher",
+        TARGET_READER_USER="reader",
+        TARGET_READER_PASSWORD="reader",
+        TARGET_VALIDATOR_USER="validator",
+        TARGET_VALIDATOR_PASSWORD="validator",
         CONFIRM_STORE_DELETE="kind-ukeire-test:ukeire",
     )
     environment.update(overrides)
@@ -105,6 +118,9 @@ def test_reset_scopes_confirmation_to_selected_store(tmp_path):
         ("store-init", {"TARGET_DB_HOST": "external-target"}),
         ("store-delete", {"SOURCE_DB_HOST": "external-source"}),
         ("store-delete", {"TARGET_DB_PORT": "15432"}),
+        ("store-up", {"DAGSTER_NAMESPACE": "ukeire"}),
+        ("store-init", {"DAGSTER_NAMESPACE": "ukeire"}),
+        ("store-delete", {"DAGSTER_NAMESPACE": "ukeire"}),
     ],
 )
 def test_bundled_store_rejects_invalid_scope(tmp_path, mode, override):
@@ -117,14 +133,7 @@ def test_store_up_requires_shared_administrator(tmp_path):
     result, calls = run_store_command(
         tmp_path,
         mode="store-up",
-        STORE_ADMIN_USER="postgres",
-        STORE_ADMIN_PASSWORD="local-admin",
-        SOURCE_ADMIN_USER="postgres",
         SOURCE_ADMIN_PASSWORD="different-admin",
-        SOURCE_DB_PASSWORD="local-source",
-        TARGET_PUBLISHER_PASSWORD="local-target",
-        TARGET_READER_PASSWORD="local-reader",
-        TARGET_VALIDATOR_PASSWORD="local-validator",
     )
     assert result.returncode != 0
     assert "Shared PostgreSQL instance requires one administrator login" in result.stderr
@@ -141,21 +150,7 @@ def test_store_up_requires_shared_administrator(tmp_path):
     ],
 )
 def test_store_up_rejects_shared_role_credentials(tmp_path, collision, message):
-    credentials = {
-        "STORE_ADMIN_USER": "postgres",
-        "STORE_ADMIN_PASSWORD": "admin",
-        "SOURCE_ADMIN_USER": "postgres",
-        "SOURCE_ADMIN_PASSWORD": "admin",
-        "SOURCE_DB_USER": "source_reader",
-        "SOURCE_DB_PASSWORD": "source",
-        "TARGET_PUBLISHER_USER": "publisher",
-        "TARGET_PUBLISHER_PASSWORD": "publisher",
-        "TARGET_READER_USER": "reader",
-        "TARGET_READER_PASSWORD": "reader",
-        "TARGET_VALIDATOR_USER": "validator",
-        "TARGET_VALIDATOR_PASSWORD": "validator",
-    }
-    result, calls = run_store_command(tmp_path, "store-up", **(credentials | collision))
+    result, calls = run_store_command(tmp_path, "store-up", **collision)
     assert result.returncode != 0
     assert message in result.stderr
     assert calls == []
