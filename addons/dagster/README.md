@@ -1,18 +1,24 @@
 # Dagster on Nebari
 
-Experimental. Use one dedicated namespace and one trusted team. Gateway login protects browser access. Dagster OSS editors can launch code and manage runs. Restrict direct access to internal Services.
+Experimental. Use one dedicated namespace and one trusted team. Gateway login protects browser access. Users who reach Dagster can launch runs. Restrict direct access to internal Services.
 
-Set `NAMESPACE` and `HOSTNAME` for Dagster. Use Helm 3.18.6 for this spike. Chart validation fetches external Kubernetes schemas.
+Run from repository root with Helm 3.18.6. Set `KUBE_CONTEXT`, `DAGSTER_NAMESPACE` and `DAGSTER_HOSTNAME` for local Nebari. Choose hostname covered by gateway DNS and TLS. Chart validation fetches external Kubernetes schemas.
 
 ```sh
-kubectl create namespace "$NAMESPACE"
-kubectl label namespace "$NAMESPACE" nebari.dev/managed=true
-openssl rand -hex 32 | tr -d '\n' |
-  kubectl -n "$NAMESPACE" create secret generic dagster-db --from-file=postgresql-password=/dev/stdin
+export HELM_KUBECONTEXT="${KUBE_CONTEXT:?}"
+helm repo add dagster "$(helm dependency list addons/dagster | awk '$1=="dagster" {print $3}')"
 helm dependency build addons/dagster
-helm upgrade --install dagster addons/dagster -n "$NAMESPACE" \
-  --set-string nebariapp.hostname="$HOSTNAME" --wait
-kubectl -n "$NAMESPACE" get nebariapp dagster
+kubectl --context "$KUBE_CONTEXT" create namespace "${DAGSTER_NAMESPACE:?}"
+kubectl --context "$KUBE_CONTEXT" label namespace "$DAGSTER_NAMESPACE" nebari.dev/managed=true
+openssl rand -hex 32 | tr -d '\n' |
+  kubectl --context "$KUBE_CONTEXT" -n "$DAGSTER_NAMESPACE" create secret generic dagster-db \
+    --from-file=postgresql-password=/dev/stdin
+helm upgrade --install dagster addons/dagster -n "$DAGSTER_NAMESPACE" \
+  --set-string nebariapp.hostname="${DAGSTER_HOSTNAME:?}" --wait
+kubectl --context "$KUBE_CONTEXT" -n "$DAGSTER_NAMESPACE" get nebariapp dagster \
+  -o jsonpath='{range .status.conditions[*]}{.type}={.status}{"\n"}{end}'
 ```
 
-Keep database Secret across upgrades. Confirm Ready, RoutingReady, TLSReady and AuthReady before opening Dagster in Launchpad. Install code locations separately. Default workspace starts empty.
+Keep database Secret across upgrades. Confirm Ready, RoutingReady, TLSReady and AuthReady, then open Dagster in Launchpad. Default workspace starts empty. Install [Ukeire](../../examples/ukeire/docs/dagster.md) separately.
+
+Dagster stores structured events in PostgreSQL. Use Kubernetes logs for worker output. Review runtime licenses before redistribution. Dagster PostgreSQL integration includes `psycopg2-binary`.

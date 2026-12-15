@@ -4,7 +4,7 @@ Ukeire checks monthly order totals before publishing data. During partial correc
 
 DE Pack provides Airflow, GitSync and optional Marquez lineage. Ukeire supplies order data, contract checks and separate PostgreSQL storage for local demos.
 
-[Running demo](docs/running.md) · [Presentation](docs/ukeire-delivery-gate.html)
+[Airflow demo](docs/running.md) · [Dagster experiment](docs/dagster.md) · [Presentation](docs/ukeire-delivery-gate.html)
 
 Open presentation locally with adjacent SVG files. Share entire `docs/` folder to keep diagrams and step controls together.
 
