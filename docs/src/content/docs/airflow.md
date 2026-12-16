@@ -174,8 +174,32 @@ airflow:
   keycloakWebSSO:
     enabled: true
     oidcClientSecretName: "{{ .Release.Name }}-nebari-data-engineering-pack-airflow-oidc-client"
-    defaultRole: Viewer
 ```
+
+### Roles and groups
+
+Keycloak groups grant Airflow roles. Users in none of them cannot sign in.
+Defaults:
+
+```yaml
+airflow:
+  keycloakWebSSO:
+    roleGroups:
+      Admin: [airflow-admin]
+      Op: [airflow-op]
+      User: [airflow-user]
+      Viewer: [airflow-viewer]
+```
+
+The operator creates these top-level groups. Add users to them in Keycloak.
+For a subgroup, use its full path, such as `/data-team/airflow-op`, and create
+it yourself. Until it exists, the Airflow NebariApp reports `GroupsNotResolved`.
+Matching is exact: members of a subgroup need their own entry.
+
+`defaultRole` gives every Keycloak user that role on top of their groups.
+
+Role changes take effect at the user's next Airflow login. Group matching needs
+nebari-operator v0.2.0 or later, which puts full group paths in the token.
 
 When NebariApp provisions client with `/auth/oauth-authorized/keycloak` callback,
 `airflow.keycloakWebSSO.oidcClientSecretName` must resolve to
@@ -229,6 +253,33 @@ https://<airflow-host>/auth/oauth-authorized/keycloak
 With `enforceAtGateway=false`, Airflow is still protected by Keycloak through
 Airflow's OAuth login, but the gateway does not perform a separate OIDC flow in
 front of Airflow.
+
+## Private CA trust
+
+Even when `internalIssuerURL` uses HTTP, Airflow can fetch signing keys over
+HTTPS from `jwks_uri` in Keycloak discovery metadata. API pods must resolve
+and reach that host and trust its certificate.
+
+Add `values-nebari-ca.yaml` after deployment profiles in Helm `-f` arguments
+or Argo CD `valueFiles`. Merge existing `apiServer.env`, `extraVolumes` and
+`extraVolumeMounts` entries when supplying custom lists. Helm replaces lists.
+
+NIC must provide `nebari-trust-bundle` ConfigMap with `ca-certificates.crt`
+in pack namespace. Bundle must contain public roots and required private CAs.
+Missing ConfigMap or required key blocks API pod startup until available.
+
+For HTTPS discovery, token exchange and userinfo, set
+`airflow.keycloakWebSSO.internalIssuerURL` to HTTPS issuer URL or `""`
+to use public issuer.
+
+After trust bundle changes, find API server Deployment by release label.
+Use its name to restart API server and refresh TLS clients.
+
+```bash
+kubectl -n <pack-namespace> get deployment -l 'component=api-server,release=<release>'
+kubectl -n <pack-namespace> rollout restart deployment/<api-server-deployment>
+kubectl -n <pack-namespace> rollout status deployment/<api-server-deployment>
+```
 
 ## Metrics
 

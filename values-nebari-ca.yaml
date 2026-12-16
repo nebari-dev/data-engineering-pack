@@ -1,0 +1,18 @@
+airflow:
+  apiServer:
+    env:
+      - name: REQUESTS_CA_BUNDLE
+        value: /etc/nebari-trust/ca-certificates.crt
+      - name: SSL_CERT_FILE
+        value: /etc/nebari-trust/ca-certificates.crt
+    extraVolumes:
+      - name: nebari-trust-bundle
+        configMap:
+          name: nebari-trust-bundle
+          items:
+            - key: ca-certificates.crt
+              path: ca-certificates.crt
+    extraVolumeMounts:
+      - name: nebari-trust-bundle
+        mountPath: /etc/nebari-trust
+        readOnly: true

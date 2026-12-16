@@ -1,4 +1,18 @@
 {{- if and .Values.nebariapp.enabled .Values.nebariapp.airflow.enabled }}
+{{- $values := deepCopy .Values.nebariapp.airflow }}
+{{- $sso := .Values.airflow.keycloakWebSSO }}
+{{- /* Declare the groups that grant Airflow roles, so the operator creates
+  bare-named groups and shows the landing page tile only to their members.
+  Skipped when defaultRole admits every Keycloak user. */}}
+{{- if and $sso.enabled (not $sso.defaultRole) $values.auth (not $values.auth.groups) }}
+{{- $groups := list }}
+{{- range $role, $roleGroups := $sso.roleGroups }}
+{{- $groups = concat $groups $roleGroups }}
+{{- end }}
+{{- if $groups }}
+{{- $_ := set $values.auth "groups" (uniq $groups | sortAlpha) }}
+{{- end }}
+{{- end }}
 apiVersion: reconcilers.nebari.dev/v1
 kind: NebariApp
 metadata:
@@ -9,10 +23,10 @@ metadata:
 spec:
   {{- include "nebari-data-engineering-pack.nebariAppSpec" (dict
     "ctx" .
-    "values" .Values.nebariapp.airflow
+    "values" $values
     "hostname" (include "nebari-data-engineering-pack.airflowHostname" .)
     "serviceName" (include "nebari-data-engineering-pack.airflowServiceName" .)
-    "servicePort" (.Values.nebariapp.airflow.service.port | default 8080)
+    "servicePort" ($values.service.port | default 8080)
     "clientSecretRefDefault" (include "nebari-data-engineering-pack.airflowOIDCSecretName" .)
   ) | nindent 2 }}
 {{- end }}
