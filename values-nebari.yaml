@@ -33,7 +33,6 @@ nebariapp:
     hostname: ""
 
 airflow:
-  defaultAirflowTag: "3.2.1"
   openlineage:
     namespace: "data-platform"
   keycloakWebSSO:

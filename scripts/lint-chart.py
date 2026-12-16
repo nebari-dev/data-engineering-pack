@@ -109,6 +109,43 @@ def assert_bootstrap_jobs(path, release, expected):
             raise AssertionError(f"{name}: Helm hook annotations must be absent")
 
 
+def assert_airflow_ca_trust(path):
+    deployment = next(
+        (doc for doc in yaml.safe_load_all(path.read_text())
+         if doc and doc["kind"] == "Deployment"
+         and doc["metadata"].get("labels", {}).get("component") == "api-server"),
+        None,
+    )
+    if deployment is None:
+        raise AssertionError(f"{path}: expected Airflow API server Deployment")
+    pod = deployment["spec"]["template"]["spec"]
+
+    bundle = next(
+        (volume for volume in pod.get("volumes", [])
+         if volume.get("configMap", {}).get("name") == "nebari-trust-bundle"),
+        {},
+    )
+    config_map = bundle.get("configMap", {})
+    cert_file = next(
+        (item["path"] for item in config_map.get("items", [])
+         if item["key"] == "ca-certificates.crt"),
+        None,
+    )
+    if config_map.get("optional", False) or not cert_file:
+        raise AssertionError(f"{path}: API server must require nebari-trust-bundle key ca-certificates.crt")
+
+    api = next(container for container in pod["containers"] if container["name"] == "api-server")
+    mount = next((m for m in api.get("volumeMounts", []) if m["name"] == bundle["name"]), {})
+    if not mount.get("readOnly") or "subPath" in mount or "subPathExpr" in mount:
+        raise AssertionError(f"{path}: API server must mount trust bundle as read only directory")
+
+    bundle_path = f"{mount['mountPath'].rstrip('/')}/{cert_file}"
+    env = {entry["name"]: entry.get("value") for entry in api.get("env", [])}
+    for name in ("REQUESTS_CA_BUNDLE", "SSL_CERT_FILE"):
+        if env.get(name) != bundle_path:
+            raise AssertionError(f"{path}: API server {name} must point to {bundle_path}")
+
+
 def expect_failure(name, args, must_contain=()):
     out_path = Path(tempfile.gettempdir()) / f"{name}.yaml"
     err_path = Path(tempfile.gettempdir()) / f"{name}.err"
@@ -144,6 +181,8 @@ def main():
         run(["kubeconform", "-strict", "-ignore-missing-schemas", str(output)])
         if "bootstrapJobs" in profile:
             assert_bootstrap_jobs(output, profile["name"], profile["bootstrapJobs"])
+        if profile.get("checkAirflowCATrust"):
+            assert_airflow_ca_trust(output)
 
     gitops_a = Path(tempfile.gettempdir()) / "gitops-a.yaml"
     gitops_b = Path(tempfile.gettempdir()) / "gitops-b.yaml"

@@ -119,11 +119,8 @@ render fails if two IDs normalize to the same variable name, such as `db-1` and
 
 ## Production Image
 
-The production profiles use the official `apache/airflow:3.2.1` image pinned by
-digest. That image includes:
-
-- `apache-airflow-providers-openlineage`
-- `apache-airflow-providers-fab`
+Production profiles pin official Airflow image by digest. It includes
+`apache-airflow-providers-openlineage` and `apache-airflow-providers-fab`.
 
 If your DAGs need additional providers or organization-standard Python
 libraries, publish a derivative image and pin it by digest. At minimum, a
@@ -133,21 +130,9 @@ production Airflow image should include:
   warehouse providers
 - any organization-standard Python libraries imported by DAG code
 
-Configure the image with:
-
-```yaml
-airflow:
-  defaultAirflowRepository: apache/airflow
-  defaultAirflowTag: "3.2.1"
-  defaultAirflowDigest: sha256:069285a766069fc32c6c3a6d6dafc3838936d8b9e71e9e2184126d96b2b8452a
-  images:
-    airflow:
-      repository: apache/airflow
-      tag: "3.2.1"
-      digest: sha256:069285a766069fc32c6c3a6d6dafc3838936d8b9e71e9e2184126d96b2b8452a
-  pipPackages:
-    installAtRuntime: false
-```
+Copy image settings from `values-production.yaml`. Keep default image settings
+and `airflow.images.airflow` overrides aligned. Migration containers can use
+default image independently of component overrides.
 
 When `global.production=true`, the chart rejects runtime pip installs and
 missing Airflow image digests.
@@ -268,6 +253,33 @@ https://<airflow-host>/auth/oauth-authorized/keycloak
 With `enforceAtGateway=false`, Airflow is still protected by Keycloak through
 Airflow's OAuth login, but the gateway does not perform a separate OIDC flow in
 front of Airflow.
+
+## Private CA trust
+
+Even when `internalIssuerURL` uses HTTP, Airflow can fetch signing keys over
+HTTPS from `jwks_uri` in Keycloak discovery metadata. API pods must resolve
+and reach that host and trust its certificate.
+
+Add `values-nebari-ca.yaml` after deployment profiles in Helm `-f` arguments
+or Argo CD `valueFiles`. Merge existing `apiServer.env`, `extraVolumes` and
+`extraVolumeMounts` entries when supplying custom lists. Helm replaces lists.
+
+NIC must provide `nebari-trust-bundle` ConfigMap with `ca-certificates.crt`
+in pack namespace. Bundle must contain public roots and required private CAs.
+Missing ConfigMap or required key blocks API pod startup until available.
+
+For HTTPS discovery, token exchange and userinfo, set
+`airflow.keycloakWebSSO.internalIssuerURL` to HTTPS issuer URL or `""`
+to use public issuer.
+
+After trust bundle changes, find API server Deployment by release label.
+Use its name to restart API server and refresh TLS clients.
+
+```bash
+kubectl -n <pack-namespace> get deployment -l 'component=api-server,release=<release>'
+kubectl -n <pack-namespace> rollout restart deployment/<api-server-deployment>
+kubectl -n <pack-namespace> rollout status deployment/<api-server-deployment>
+```
 
 ## Metrics
 

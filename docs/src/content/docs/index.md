@@ -20,7 +20,7 @@ the same concern can be swapped in later.
 
 | Concern | Current tool |
 | --- | --- |
-| Orchestration | [Apache Airflow](https://airflow.apache.org) 3.2.1, via the upstream chart 1.21.0 |
+| Orchestration | [Apache Airflow](https://airflow.apache.org) 3.4.0, via the upstream chart 1.21.0 |
 | Lineage and metadata | [Marquez](https://marquezproject.ai) 0.51.1, vendored chart |
 | Lineage contract | OpenLineage, emitted by the Airflow provider |
 | Platform access | `NebariApp` resources for routing, TLS, Launchpad tiles, and Keycloak |

@@ -54,7 +54,8 @@ These keys are added by this chart, or have defaults this chart depends on.
 | Key | Default | Description |
 | --- | --- | --- |
 | `airflow.enabled` | `true` | Install Airflow. |
-| `airflow.defaultAirflowTag` | `3.2.1` | Airflow image tag. Production profiles also pin a digest. |
+| `airflow.airflowVersion` | `3.4.0` | Airflow release used by chart and runtime pip. |
+| `airflow.defaultAirflowTag` | `3.4.0-python3.12` | Image tag. Custom tags are supported. |
 | `airflow.openlineage.namespace` | `default` | OpenLineage namespace for emitted events. |
 | `airflow.openlineage.transport.url` | `""` | Lineage API base URL. Empty means the in-cluster Marquez API. |
 | `airflow.openlineage.transport.endpoint` | `api/v1/lineage` | Path appended to the URL. |
@@ -63,13 +64,14 @@ These keys are added by this chart, or have defaults this chart depends on.
 | `airflow.connections.existingSecretName` | `""` | Use an existing Secret instead. Preferred in production. |
 | `airflow.connections.entries` | `{}` | Map of connection ID to URI. |
 | `airflow.pipPackages.installAtRuntime` | `true` | Install packages at pod start. Production requires `false`. |
+| `airflow.pipPackages.constraints` | See `values.yaml` | Constraints URL for runtime installs. Must match Airflow and Python versions in selected image. |
 | `airflow.pipPackages.base` | OpenLineage and FAB providers | Always-installed packages when runtime installs are on. |
 | `airflow.pipPackages.enabledProfiles` | `[]` | Extra bundles: `trino-iceberg`, `s3-object-store`, `pandas`. |
 | `airflow.keycloakWebSSO.enabled` | `false` | Airflow's own Keycloak OAuth login. |
 | `airflow.keycloakWebSSO.oidcClientSecretName` | `""` | Secret with `client-id`, `client-secret`, and `issuer-url`. |
 | `airflow.keycloakWebSSO.roleGroups` | `airflow-admin`, `airflow-op`, `airflow-user`, `airflow-viewer` | Keycloak groups that grant each Airflow role. See [Roles and groups](/airflow/#roles-and-groups). |
 | `airflow.keycloakWebSSO.defaultRole` | `""` | Role for every Keycloak user on top of their groups. Empty: only group members can sign in. |
-| `airflow.keycloakWebSSO.internalIssuerURL` | in-cluster Keycloak URL | Issuer used for server-side token calls when public DNS does not resolve from pods. |
+| `airflow.keycloakWebSSO.internalIssuerURL` | in-cluster Keycloak URL | Base URL for discovery, token exchange and userinfo. See [Private CA trust](/airflow/#private-ca-trust). |
 | `airflow.dags.gitSync.*` | disabled | DAG delivery. See [DAG Delivery](/airflow/#dag-delivery). |
 | `airflow.postgresql.enabled` | `true` | Chart-managed PostgreSQL. Production requires `false`. |
 | `airflow.redis.enabled` | `true` | Chart-managed Redis. Production requires `false`. |
@@ -132,6 +134,7 @@ winning.
 | File | Use |
 | --- | --- |
 | `values-nebari.yaml` | Nebari demo: Airflow Keycloak SSO, DAG GitSync, in-cluster Marquez PostgreSQL. |
+| `values-nebari-ca.yaml` | API server CA trust. Requires NIC trust bundle. See [Private CA trust](/airflow/#private-ca-trust). |
 | `values-hardened.yaml` | Resource requests and limits for generic Kubernetes. |
 | `values-gitops.yaml` | Stable Secret references for deterministic GitOps rendering. |
 | `values-argocd.yaml` | Argo CD hook lifecycle for bootstrap Jobs. Load after the other profiles. |
