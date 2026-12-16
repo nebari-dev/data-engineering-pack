@@ -9,6 +9,12 @@
       "args": ["-f", "values-nebari.yaml", "--set", "global.nebari.baseDomain=nebari.example.com", "--set", "marquez.postgresql.auth.existingSecret=data-eng-marquez-postgresql"]
     },
     {"name": "data-eng-nebari", "args": ["-f", "values-nebari.yaml"], "commonArgs": true},
+    {
+      "name": "data-eng-nebari-ca",
+      "args": ["-f", "values-nebari.yaml", "-f", "values-nebari-ca.yaml"],
+      "commonArgs": true,
+      "checkAirflowCATrust": true
+    },
     {"name": "data-eng-hardened", "args": ["-f", "values-nebari.yaml", "-f", "values-hardened.yaml"], "commonArgs": true},
     {"name": "data-eng-gitops", "args": ["-f", "values-nebari.yaml", "-f", "values-gitops.yaml"]},
     {"name": "data-eng-production", "args": ["-f", "values-production.yaml"]},
