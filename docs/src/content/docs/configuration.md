@@ -69,7 +69,8 @@ These keys are added by this chart, or have defaults this chart depends on.
 | `airflow.pipPackages.enabledProfiles` | `[]` | Extra bundles: `trino-iceberg`, `s3-object-store`, `pandas`. |
 | `airflow.keycloakWebSSO.enabled` | `false` | Airflow's own Keycloak OAuth login. |
 | `airflow.keycloakWebSSO.oidcClientSecretName` | `""` | Secret with `client-id`, `client-secret`, and `issuer-url`. |
-| `airflow.keycloakWebSSO.defaultRole` | `Viewer` | Airflow role for new users. The demo profile sets `Admin`. |
+| `airflow.keycloakWebSSO.roleGroups` | `airflow-admin`, `airflow-op`, `airflow-user`, `airflow-viewer` | Keycloak groups that grant each Airflow role. See [Roles and groups](/airflow/#roles-and-groups). |
+| `airflow.keycloakWebSSO.defaultRole` | `""` | Role for every Keycloak user on top of their groups. Empty: only group members can sign in. |
 | `airflow.keycloakWebSSO.internalIssuerURL` | in-cluster Keycloak URL | Base URL for discovery, token exchange and userinfo. See [Private CA trust](/airflow/#private-ca-trust). |
 | `airflow.dags.gitSync.*` | disabled | DAG delivery. See [DAG Delivery](/airflow/#dag-delivery). |
 | `airflow.postgresql.enabled` | `true` | Chart-managed PostgreSQL. Production requires `false`. |

@@ -38,9 +38,6 @@ airflow:
   keycloakWebSSO:
     enabled: true
     oidcClientSecretName: "{{ .Release.Name }}-nebari-data-engineering-pack-airflow-oidc-client"
-    # Demo profile: allow authenticated Nebari users to operate Airflow unless
-    # the deployment supplies Keycloak group mappings for narrower roles.
-    defaultRole: Admin
   dags:
     gitSync:
       enabled: true

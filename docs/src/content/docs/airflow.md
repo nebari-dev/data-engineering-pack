@@ -174,8 +174,32 @@ airflow:
   keycloakWebSSO:
     enabled: true
     oidcClientSecretName: "{{ .Release.Name }}-nebari-data-engineering-pack-airflow-oidc-client"
-    defaultRole: Viewer
 ```
+
+### Roles and groups
+
+Keycloak groups grant Airflow roles. Users in none of them cannot sign in.
+Defaults:
+
+```yaml
+airflow:
+  keycloakWebSSO:
+    roleGroups:
+      Admin: [airflow-admin]
+      Op: [airflow-op]
+      User: [airflow-user]
+      Viewer: [airflow-viewer]
+```
+
+The operator creates these top-level groups. Add users to them in Keycloak.
+For a subgroup, use its full path, such as `/data-team/airflow-op`, and create
+it yourself. Until it exists, the Airflow NebariApp reports `GroupsNotResolved`.
+Matching is exact: members of a subgroup need their own entry.
+
+`defaultRole` gives every Keycloak user that role on top of their groups.
+
+Role changes take effect at the user's next Airflow login. Group matching needs
+nebari-operator v0.2.0 or later, which puts full group paths in the token.
 
 When NebariApp provisions client with `/auth/oauth-authorized/keycloak` callback,
 `airflow.keycloakWebSSO.oidcClientSecretName` must resolve to

@@ -188,7 +188,17 @@ airflow:
     # redirect URI includes: https://<airflow-host>/auth/oauth-authorized/keycloak
     enabled: false
     oidcClientSecretName: ""
-    defaultRole: Viewer
+    # Keycloak groups that grant each Airflow role. A bare name is a top-level
+    # group ("airflow-admin" is "/airflow-admin"), and the operator creates it.
+    # Matching is exact: members of a subgroup need their own entry.
+    roleGroups:
+      Admin: [airflow-admin]
+      Op: [airflow-op]
+      User: [airflow-user]
+      Viewer: [airflow-viewer]
+    # Role for every Keycloak user who signs in, on top of group roles.
+    # Empty: users without one of the groups above cannot sign in.
+    defaultRole: ""
     # Base URL for discovery, token exchange and userinfo.
     # Empty value uses public issuer.
     internalIssuerURL: "http://keycloak-keycloakx-http.keycloak.svc.cluster.local:8080/realms/nebari"
@@ -261,6 +271,8 @@ airflow:
           optional: true
     - name: AIRFLOW_AUTH_DEFAULT_ROLE
       value: "{{ .Values.keycloakWebSSO.defaultRole }}"
+    - name: AIRFLOW_KEYCLOAK_ROLE_GROUPS
+      value: {{ .Values.keycloakWebSSO.roleGroups | default dict | toJson | quote }}
     - name: AIRFLOW_KEYCLOAK_INTERNAL_ISSUER_URL
       value: "{{ .Values.keycloakWebSSO.internalIssuerURL }}"
     {{- end }}
