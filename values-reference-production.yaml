@@ -1,7 +1,7 @@
 # Complete reference production profile.
 #
 # This file is intentionally renderable as-is. Replace the reference domain,
-# external database host, and secret names with your environment's real values
+# external database host, and secret names with values for your env
 # before installing.
 
 global:
