@@ -127,7 +127,7 @@ case "$mode" in
         fi
         if [ -z "$existing_job" ]; then
             : "${STORE_INIT_IMAGE:?Set STORE_INIT_IMAGE}"
-            source_revision=${UKEIRE_SOURCE_REVISION:-HEAD}
+            source_revision=${UKEIRE_SOURCE_REVISION:?Set UKEIRE_SOURCE_REVISION to GitSync commit}
             if ! revision=$(git rev-parse --quiet --verify --end-of-options "${source_revision}^{commit}"); then
                 printf 'UKEIRE_SOURCE_REVISION=%s is not a commit in the local DE Pack checkout.\n' \
                     "$source_revision" >&2
