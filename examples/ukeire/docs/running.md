@@ -23,7 +23,7 @@ This setup uses Connections from Airflow UI. GitSync delivers DAG, Python source
 
 ## Local demo store
 
-Run from `examples/ukeire` with Bash, GNU Make, Git and kubectl. Store initialization and Airflow tasks use the deployed worker image. Both need Python 3.12 or newer, uv and access to a Python package index. Workers also need network access to PostgreSQL.
+Run from `examples/ukeire` with Bash, GNU Make, Git and kubectl. Store initialization uses `STORE_INIT_IMAGE` and can run before Airflow is deployed. Store initialization and Airflow workers need access to PostgreSQL and a Python package index. Airflow workers require Python 3.12 or newer and uv.
 
 ```bash
 export KUBE_CONTEXT='<local-context>'
@@ -32,7 +32,7 @@ test -f local.env || (umask 077 && cp example.env local.env)
 
 Make loads `local.env` when present and fills in missing settings from `example.env`. Set `ENV_FILE` to use a different file.
 
-Set distinct passwords for store administrator and four [login roles](permissions.md#names-in-code) in `local.env`. Match `AIRFLOW_NAMESPACE` and `AIRFLOW_RELEASE` to DE Pack. To preserve existing data, choose a fresh `STORE_NAMESPACE` named `ukeire-<suffix>`. Set `UKEIRE_SOURCE_REVISION` to GitSync commit. Initialization reads committed files only.
+Set distinct passwords for store administrator and four [login roles](permissions.md#names-in-code) in `local.env`. Set `AIRFLOW_NAMESPACE` to DE Pack namespace and keep `STORE_NAMESPACE` separate. To preserve existing data, choose a fresh `STORE_NAMESPACE` named `ukeire-<suffix>`. Set `UKEIRE_SOURCE_REVISION` to GitSync commit. Initialization reads committed files only.
 
 ```bash
 make store-up
