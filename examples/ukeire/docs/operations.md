@@ -56,9 +56,9 @@ Keep `ukeire_airflow_instance_id` stable while retrying existing runs. If a new 
 Pause `ukeire_orders` after queued and running requests finish. Deletion removes all stored deliveries and publications. It keeps Airflow Connections and Variables.
 
 ```bash
-make ENV_FILE=local.env store-delete CONFIRM_STORE_DELETE='<context>:<store-namespace>'
-make ENV_FILE=local.env store-up
-make ENV_FILE=local.env store-init
+make store-delete CONFIRM_STORE_DELETE='<context>:<store-namespace>'
+make store-up
+make store-init
 ```
 
 Update [Airflow Connections](running.md#airflow-setup) if credentials changed. Unpause DAG after initialization.

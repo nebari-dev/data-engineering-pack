@@ -47,7 +47,7 @@ Every SQL rule must:
 load_contract() rejects a contract that is not active, does not declare exactly one named server, misses or repeats a required rule id, has a query rule without `type: sql` or has a SQL rule without ${DELIVERY_ID}. It also requires order-charge-match to use supported `evaluated` and `violations` CTEs and a final `COUNT(*)`. decision() requires each report to carry the contract's id and version. Check a changed contract locally:
 
 ```bash
-make ENV_FILE=local.env contract-check
+make contract-check
 ```
 
 The contract declares exactly one server. Its connection values come from TARGET_DB_\* environment variables. Validation reads credentials from Airflow Connection `ukeire_reader` and passes them to Data Contract CLI as `DATACONTRACT_POSTGRES_USERNAME` and `DATACONTRACT_POSTGRES_PASSWORD`.

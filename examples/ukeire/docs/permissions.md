@@ -26,8 +26,6 @@ Grants live in [sql/setup/target_access.sql](../sql/setup/target_access.sql) and
 
 ## Names in code
 
-Each role name is a setting in the environment file passed with ENV_FILE.
-
 TARGET_DB_USER identifies publisher or validator, depending on the phase.
 
 | Role | Settings | SQL placeholder | Task variable |

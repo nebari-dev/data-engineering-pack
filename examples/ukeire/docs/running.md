@@ -30,11 +30,13 @@ export KUBE_CONTEXT='<local-context>'
 test -f local.env || (umask 077 && cp example.env local.env)
 ```
 
+Make loads `local.env` when present and fills in missing settings from `example.env`. Set `ENV_FILE` to use a different file.
+
 Set distinct passwords for store administrator and four [login roles](permissions.md#names-in-code) in `local.env`. Match `AIRFLOW_NAMESPACE` and `AIRFLOW_RELEASE` to DE Pack. To preserve existing data, choose a fresh `STORE_NAMESPACE` named `ukeire-<suffix>`. Set `UKEIRE_SOURCE_REVISION` to GitSync commit. Initialization reads committed files only.
 
 ```bash
-make ENV_FILE=local.env store-up
-make ENV_FILE=local.env store-init
+make store-up
+make store-init
 ```
 
 ## Airflow setup
@@ -61,8 +63,8 @@ Unpause `ukeire_orders`. For each row, apply the source change first, then selec
 | Run | Source change before trigger | Expected result | Total visible for order 1575 |
 |---|---|---|---|
 | Original month | None | First delivery published | 238537.34 |
-| Partial correction | `make ENV_FILE=local.env source-apply-total-change` | Validation fails for 1 of 176 orders. Publication stays unchanged | 238537.34 |
-| Full correction | `make ENV_FILE=local.env source-apply-line-change` | Corrected delivery published | 237999.69 |
+| Partial correction | `make source-apply-total-change` | Validation fails for 1 of 176 orders. Publication stays unchanged | 238537.34 |
+| Full correction | `make source-apply-line-change` | Corrected delivery published | 237999.69 |
 | Replay | None | Same delivery ID reused | 237999.69 |
 
 ## Inspecting results
@@ -70,7 +72,7 @@ Unpause `ukeire_orders`. For each row, apply the source change first, then selec
 Open `validate_delivery` logs for [hold evidence](operations.md#held-delivery). Compare `delivery_id` in corrected and replay runs. With OpenLineage enabled, open Marquez from Nebari and check `orders.prepare`, `orders.validate` and `orders.publish` in namespace `ukeire`. Match parent run to Airflow task. Held runs skip publication.
 
 ```bash
-make ENV_FILE=local.env store-port-forward
+make store-port-forward
 ```
 
 Connect to `127.0.0.1:<STORE_LOCAL_PORT>` using `TARGET_READER_USER`, `TARGET_READER_PASSWORD` and `TARGET_DB_NAME`. Set search path to `TARGET_DB_SCHEMA`. Check accepted rows after each run.
@@ -92,4 +94,4 @@ WHERE order_key = 1575;
 
 ## Reset and teardown
 
-`make ENV_FILE=local.env source-reset` restores original source rows and keeps delivery history. For a clean replay, follow [store reset](operations.md#changes-needing-store-reset). Store teardown leaves Airflow and Marquez metadata intact. When retiring Ukeire, remove its Connections and Variable from Airflow after disabling DAG delivery.
+`make source-reset` restores original source rows and keeps delivery history. For a clean replay, follow [store reset](operations.md#changes-needing-store-reset). Store teardown leaves Airflow and Marquez metadata intact. When retiring Ukeire, remove its Connections and Variable from Airflow after disabling DAG delivery.
