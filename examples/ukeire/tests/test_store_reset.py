@@ -103,24 +103,6 @@ def test_bundled_store_rejects_invalid_scope(tmp_path, override):
     assert calls == []
 
 
-def test_store_up_requires_shared_administrator(tmp_path):
-    result, calls = run_store_command(
-        tmp_path,
-        mode="store-up",
-        STORE_ADMIN_USER="postgres",
-        STORE_ADMIN_PASSWORD="local-admin",
-        SOURCE_ADMIN_USER="postgres",
-        SOURCE_ADMIN_PASSWORD="different-admin",
-        SOURCE_DB_PASSWORD="local-source",
-        TARGET_PUBLISHER_PASSWORD="local-target",
-        TARGET_READER_PASSWORD="local-reader",
-        TARGET_VALIDATOR_PASSWORD="local-validator",
-    )
-    assert result.returncode != 0
-    assert "Shared PostgreSQL instance requires one administrator login" in result.stderr
-    assert calls == []
-
-
 @pytest.mark.parametrize(
     ("collision", "message"),
     [
@@ -134,8 +116,6 @@ def test_store_up_rejects_shared_role_credentials(tmp_path, collision, message):
     credentials = {
         "STORE_ADMIN_USER": "postgres",
         "STORE_ADMIN_PASSWORD": "admin",
-        "SOURCE_ADMIN_USER": "postgres",
-        "SOURCE_ADMIN_PASSWORD": "admin",
         "SOURCE_DB_USER": "source_reader",
         "SOURCE_DB_PASSWORD": "source",
         "TARGET_PUBLISHER_USER": "publisher",

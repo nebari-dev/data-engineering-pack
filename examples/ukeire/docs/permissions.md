@@ -41,7 +41,7 @@ TARGET_DB_USER identifies publisher or validator, depending on the phase.
 ## Boundaries
 
 - The database trusts validator credential to submit a truthful report. record_decision() stores the report without rerunning Data Contract CLI.
-- Target store administrator (STORE_ADMIN_USER) can override the target gate. Source administrator (SOURCE_ADMIN_USER) controls source access. In bundled store both databases share one Postgres instance, and `make store-up` requires one administrator login for both.
+- Store administrator (`STORE_ADMIN_USER`) can override the target gate. Bundled store setup uses the same administrator for both databases. Tests with separate PostgreSQL instances can use `SOURCE_ADMIN_USER` for source access.
 - Reader role runs validation SQL and can inspect gate data. Consumers need their own role.
 
 ## Database guards

@@ -76,16 +76,6 @@ case "$mode" in
         : "${TARGET_PUBLISHER_PASSWORD:?Set TARGET_PUBLISHER_PASSWORD}"
         : "${TARGET_READER_PASSWORD:?Set TARGET_READER_PASSWORD}"
         : "${TARGET_VALIDATOR_PASSWORD:?Set TARGET_VALIDATOR_PASSWORD}"
-        if [ -z "${SOURCE_ADMIN_PASSWORD:-}" ]; then
-            SOURCE_ADMIN_PASSWORD="$STORE_ADMIN_PASSWORD"
-        fi
-        if {
-            [ "$SOURCE_ADMIN_USER" != "$STORE_ADMIN_USER" ] ||
-            [ "$SOURCE_ADMIN_PASSWORD" != "$STORE_ADMIN_PASSWORD" ];
-        }; then
-            printf 'Shared PostgreSQL instance requires one administrator login\n' >&2
-            exit 1
-        fi
         role_names=(administrator source_reader publisher reader validator)
         role_users=(
             "$STORE_ADMIN_USER" "$SOURCE_DB_USER" "$TARGET_PUBLISHER_USER"
