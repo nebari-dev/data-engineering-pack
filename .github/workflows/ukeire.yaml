@@ -26,19 +26,11 @@ jobs:
       # actions/checkout v4.2.2
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
 
-      - name: Read configured uv version
-        id: uv
-        if: &has-ukeire hashFiles('examples/ukeire/**') != ''
-        run: |
-          make --no-print-directory -f Makefile -f - ci-uv-version >> "$GITHUB_OUTPUT" <<'MAKE'
-          ci-uv-version:;@printf 'version=%s\n' '$(UV_VERSION)'
-          MAKE
-
       - name: Install uv
-        if: *has-ukeire
+        if: &has-ukeire hashFiles('examples/ukeire/**') != ''
         uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4
         with:
-          version: ${{ steps.uv.outputs.version }}
+          version: '0.12.18'
           enable-cache: true
           cache-dependency-glob: examples/ukeire/uv.lock
           quiet: true
