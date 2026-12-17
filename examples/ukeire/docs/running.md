@@ -1,10 +1,14 @@
-# Running demo
+# Deploying and running
 
-Start with a dedicated DE Pack deployment using Celery workers. GitSync changes DAG discovery for the entire deployment. Use trusted DAG authors who may access Airflow Connections.
+Ukeire is an opt-in example with Celery workers and a dedicated PostgreSQL store in Kubernetes.
 
-## DAG delivery
+See [Development](development.md#local-postgresql-integration-tests) for Docker tests and [Adoption](adopting.md#moving-from-the-demo-store-to-production) for external PostgreSQL.
 
-Apply these overrides to DE Pack deployment values. Choose a commit available both to GitSync and in your local checkout. For private Git repositories, set `credentialsSecret` to the name of your Git credentials Secret in Airflow namespace.
+Use a dedicated Airflow release with [trusted DAG authors](permissions.md#trust-boundaries). The overrides below replace its DAG source and disable connection Secret injection.
+
+## 1. Enable DAG delivery
+
+Add these overrides to your deployment values using a commit available to both GitSync and your local checkout. For a hosted demo, follow your env GitOps runbook and set the overrides in its Argo CD Application values.
 
 ```yaml
 airflow:
@@ -14,84 +18,90 @@ airflow:
     gitSync:
       enabled: true
       repo: <git-repository-url>
+      branch: <commit-sha>
       ref: <commit-sha>
       subPath: examples/ukeire/dags
-      credentialsSecret: ""
+      credentialsSecret: ""   # set to a K8s Secret name in the Airflow namespace for private repos
 ```
 
-This setup uses Connections from Airflow UI. GitSync delivers DAG, Python source, SQL and contract together. Let queued and running requests finish, then pause `ukeire_orders` before changing revisions.
+Set both `branch` and `ref` to the same commit. Before switching commits later, let active runs finish and pause `ukeire_orders`.
 
-## Local demo store
+## 2. Provision PostgreSQL
 
-Run from `examples/ukeire` with Bash, GNU Make, Git and kubectl. Store initialization uses `STORE_INIT_IMAGE` and can run before Airflow is deployed. Store initialization and Airflow workers need access to PostgreSQL and a Python package index. Airflow workers require Python 3.12 or newer and uv.
+Run from `examples/ukeire` with Bash, GNU Make, Git, and `kubectl`. Store initialization and Airflow workers need access to PostgreSQL and a Python package index. Workers require Python 3.12 or newer and `uv`.
 
 ```bash
-export KUBE_CONTEXT='<local-context>'
+export KUBE_CONTEXT='<your-kube-context>'
 test -f local.env || (umask 077 && cp example.env local.env)
 ```
 
-Make loads `local.env` when present and fills in missing settings from `example.env`. Set `ENV_FILE` to use a different file.
+Make loads `local.env` when present and uses [example.env](../example.env) for defaults. Set `ENV_FILE` to select another file.
 
-Set distinct passwords for store administrator and four [login roles](permissions.md#names-in-code) in `local.env`. Set `AIRFLOW_NAMESPACE` to DE Pack namespace and keep `STORE_NAMESPACE` separate. To preserve existing data, choose a fresh `STORE_NAMESPACE` named `ukeire-<suffix>`. Set `UKEIRE_SOURCE_REVISION` to GitSync commit. Initialization reads committed files only.
+- Set distinct passwords for the store administrator and four [login roles](permissions.md#tasks-and-roles). Set `UKEIRE_SOURCE_REVISION` to the same commit as GitSync.
+- Set `AIRFLOW_NAMESPACE` to the DE Pack namespace and keep `STORE_NAMESPACE` separate. Use a fresh `ukeire-<suffix>` to preserve an existing store.
+
+Start and initialize the demo store:
 
 ```bash
 make store-up
 make store-init
 ```
 
-## Airflow setup
+## 3. Configure Airflow
 
-Open Airflow from Nebari. Under **Admin → Connections**, add four PostgreSQL Connections using credentials from `local.env`. For the bundled store, use `ukeire-store.<STORE_NAMESPACE>.svc` as host and `5432` as port for all four Connections. Enter PostgreSQL schema in **Extra** for source, publisher and validator. Publisher and validator also accept `connect_timeout` and `options` in **Extra**.
+Open Airflow from Nebari and configure:
 
-| Connection ID | Login | Database | Extra |
-|---|---|---|---|
-| `ukeire_source` | Source reader | `SOURCE_DB_NAME` | `{"schema": "tpch_current"}` |
-| `ukeire_publisher` | Publisher | `TARGET_DB_NAME` | `{"schema": "<TARGET_DB_SCHEMA>"}` |
-| `ukeire_validator` | Validator | `TARGET_DB_NAME` | `{"schema": "<TARGET_DB_SCHEMA>"}` |
-| `ukeire_reader` | Validation reader | `TARGET_DB_NAME` | Empty |
+1. Under **Admin → Connections**, create four PostgreSQL Connections using credentials from `local.env`. Use host `ukeire-store.<STORE_NAMESPACE>.svc` and port `5432`. `ukeire_publisher` and `ukeire_validator` also accept `connect_timeout` and `options` in **Extra**.
 
-Under **Admin → Variables**, set `ukeire_airflow_instance_id` once per Airflow installation. Generate a UUID with `python3 -c 'import uuid; print(uuid.uuid4())'`. Preserve it across runs, retries and upgrades. See [identity rotation](operations.md#identity-rotation) when replacing Airflow metadata.
+   | Connection ID | Role | Database | Extra |
+   |---|---|---|---|
+   | `ukeire_source` | Source reader | `SOURCE_DB_NAME` | `{"schema": "tpch_current"}` |
+   | `ukeire_publisher` | Publisher | `TARGET_DB_NAME` | `{"schema": "<TARGET_DB_SCHEMA>"}` |
+   | `ukeire_validator` | Validator | `TARGET_DB_NAME` | `{"schema": "<TARGET_DB_SCHEMA>"}` |
+   | `ukeire_reader` | Validation reader | `TARGET_DB_NAME` | Empty |
+
+2. Under **Admin → Variables**, create `ukeire_airflow_instance_id` once per Airflow installation. Generate its value with this command.
+
+   ```bash
+   python3 -c 'import uuid; print(uuid.uuid4())'
+   ```
+
+   Keep this UUID constant across retries and upgrades. See [Identity rotation](operations.md#identity-rotation) if you replace the Airflow metadata database.
 
 ![Ukeire on DE Pack](figure-8-deployment.svg)
 
-## Demo scenario
+## 4. Run the 4-step demo scenario
 
 ![Four runs of one reporting month](figure-1-readers.svg)
 
-Unpause `ukeire_orders`. For each row, apply the source change first, then select **Trigger** in Airflow with `reporting_month` set to `1995-09`. Wait for each run to finish before changing source data. Start with a fresh store.
+With a fresh store, unpause `ukeire_orders`. For each step, run its source command if listed, then trigger the DAG in Airflow with `reporting_month: 1995-09` and wait for it to finish.
 
-| Run | Source change before trigger | Expected result | Total visible for order 1575 |
+| Run | Source change before trigger | Expected outcome | Order `1575` visible total |
 |---|---|---|---|
-| Original month | None | First delivery published | 238537.34 |
-| Partial correction | `make source-apply-total-change` | Validation fails for 1 of 176 orders. Publication stays unchanged | 238537.34 |
-| Full correction | `make source-apply-line-change` | Corrected delivery published | 237999.69 |
-| Replay | None | Same delivery ID reused | 237999.69 |
+| 1. Original month | None | First delivery published | `238537.34` |
+| 2. Partial correction | `make source-apply-total-change` | Held (`1` of `176` orders fails); readers unchanged | `238537.34` |
+| 3. Full correction | `make source-apply-line-change` | Corrected delivery published | `237999.69` |
+| 4. Replay | None | Same `delivery_id` reused; no rows copied | `237999.69` |
 
 ## Inspecting results
 
-Open `validate_delivery` logs for [hold evidence](operations.md#held-delivery). Compare `delivery_id` in corrected and replay runs. With OpenLineage enabled, open Marquez from Nebari and check `orders.prepare`, `orders.validate` and `orders.publish` in namespace `ukeire`. Match parent run to Airflow task. Held runs skip publication.
-
-```bash
-make store-port-forward
-```
-
-Connect to `127.0.0.1:<STORE_LOCAL_PORT>` using `TARGET_READER_USER`, `TARGET_READER_PASSWORD` and `TARGET_DB_NAME`. Set search path to `TARGET_DB_SCHEMA`. Check accepted rows after each run.
+- **Airflow & Marquez:** Check `validate_delivery` logs on Run 2 for [hold evidence](operations.md#held-delivery), compare `delivery_id` on Runs 3–4, and optionally view `orders.prepare/validate/publish` in Marquez namespace `ukeire`.
+- **PostgreSQL.** Forward the port with `make store-port-forward` and connect to `127.0.0.1:<STORE_LOCAL_PORT>` using `TARGET_READER_USER` and `TARGET_READER_PASSWORD` on `TARGET_DB_NAME`. Set `search_path` to `TARGET_DB_SCHEMA`.
 
 ```sql
 SELECT observation_sequence, delivery_id, to_char(reporting_month, 'YYYY-MM') AS month, status
-FROM delivery
-ORDER BY observation_sequence;
+FROM delivery ORDER BY observation_sequence;
 
 SELECT to_char(reporting_month, 'YYYY-MM') AS month, delivery_id, observation_sequence
 FROM publication;
 
 SELECT jsonb_pretty(evidence) FROM delivery WHERE status = 'held';
 
-SELECT order_key, declared_total
-FROM accepted_order
-WHERE order_key = 1575;
+SELECT order_key, declared_total FROM accepted_order WHERE order_key = 1575;
 ```
 
 ## Reset and teardown
 
-`make source-reset` restores original source rows and keeps delivery history. For a clean replay, follow [store reset](operations.md#changes-needing-store-reset). Store teardown leaves Airflow and Marquez metadata intact. When retiring Ukeire, remove its Connections and Variable from Airflow after disabling DAG delivery.
+- `make source-reset` restores the demo source rows while keeping delivery history.
+- For a full wipe of the demo Kubernetes store, see [Changes needing store reset](operations.md#changes-needing-store-reset).
+- When retiring Ukeire, disable DAG delivery first, then remove its Airflow Connections and Variable.

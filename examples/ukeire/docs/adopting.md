@@ -1,37 +1,29 @@
 # Adoption
 
-![Contract and validator boundary](figure-5-contract.svg)
+Ukeire separates **reusable gate mechanics** (request binding, digest reuse, immutable sealed deliveries, `validator`/`publisher` separation, sequence-ordered pointer publication, locking, and lineage) from **dataset-specific pieces**.
 
-The gate separates dataset specific parts from mechanics designed to stay the same. Current code still names the orders dataset in several places, listed below.
+## Adapting to another dataset
 
-## Dataset specific
+To gate a different dataset, replace the order-specific pieces:
 
-| Part | Files |
-|---|---|
-| Contract with SQL rules scoped by ${DELIVERY_ID} | contracts/orders.yaml |
-| Staged tables and accepted views | sql/setup/staging.sql, sql/setup/publication.sql |
-| Source read, copy and row hashing | sql/orders/select_orders.sql, sql/orders/select_lineitems.sql, sql/orders/insert_order.sql, sql/orders/insert_lineitem.sql, sql/orders/source_digest.sql |
-| Held diagnostics | src/contract_delivery/sql_evidence.py, sql/orders/reconciliation_evidence.sql |
-| Source grants | sql/setup/source_access.sql |
-| Reporting period parameter | dags/ukeire_orders.py |
-| Contract path and required rule ids | CONTRACT_PATH, REQUIRED_RULES in src/contract_delivery/validation.py |
-| Staged table names | store.py, validation.py, lineage.py in src/contract_delivery/ |
-| Held evidence fields | failure_evidence() in src/contract_delivery/validation.py |
+- **Contract & rules:** Define your own ODCS contract with `${DELIVERY_ID}`-scoped SQL rules and held-diagnostic query.
+- **Schema & SQL:** Replace the staged tables, accepted views, source queries, and row-hashing query.
+- **DAG parameter:** Change the reporting period parameter if your dataset is not monthly.
 
-Row hashing must cover every column the delivery copies. A column outside the hash can change without producing a new delivery.
+> **Key invariant:** Your source row-hashing query must include every column copied into the delivery; any unhashed column can change without triggering a new delivery.
 
-## Mechanics designed to stay the same
+## Swapping the validation engine
 
-- request binding and reuse by input and execution digest
-- sealing of registered deliveries
-- two credential decision: validator records, publisher publishes
-- pointer publication by observation sequence
-- per schema locking and lineage effects
+If you replace Data Contract CLI, your validator wrapper must:
 
-## Replacing Data Contract CLI
+1. Parse the contract and return complete per-rule results.
+2. Keep the delivery `pending` whenever a report is incomplete or errored.
+3. Contribute the validator engine's version to the execution digest.
 
-Replacing Data Contract CLI affects load_contract(), validate(), decision(), failure_evidence() and execution_digest() in [src/contract_delivery/validation.py](../src/contract_delivery/validation.py). The replacement must supply a parsed contract and complete rule results, preserve pending for incomplete reports, and contribute its version to execution digest. Reconciliation diagnostics also depend on supported SQL shape in sql_evidence.py.
+## Moving from the demo store to production
 
-## Production differences
+The `make store-*` commands only manage the single-pod Kubernetes PostgreSQL instance used for the local demo (which puts source and target on one server with one admin). In production:
 
-The demo keeps source and target in one Postgres instance with one superuser, delivers the contract through GitSync and changes source data with demo commands. Store targets in scripts/store.sh accept only the bundled store. Connecting another source requires adapting PostgreSQL source queries, row hashing, grants and deployment. Changing SOURCE_DB_\* settings alone is insufficient. A production deployment provides its own database administration, consumer access, retention and teardown independently from the pack release.
+- Provision and manage your own source and target PostgreSQL database(s) independently of DE Pack (changing `SOURCE_DB_*` variables alone is not enough—you also need your real source queries, hashing, and grants).
+- Add a dedicated read-only consumer role on the accepted views (see [Permissions](permissions.md)).
+- Manage backups, delivery retention, and teardown through your standard database operations.

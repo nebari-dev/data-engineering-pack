@@ -1,73 +1,30 @@
 # Permissions
 
-Four login roles take part. The critical separation is between validator role, which records the verdict, and publisher role, which moves publication pointer. Neither can perform the other's step. The source reader and reader roles only supply data access.
+Four login roles run the gate. The core security boundary separates **`validator`** (records decisions) from **`publisher`** (moves the publication pointer)—neither can perform the other's step. `source reader` and `reader` are read-only.
 
-## Tasks
+## Tasks and roles
 
-| Task | Connections | Permitted action | Cannot do alone |
+| Task | Connections | Permitted | Cannot do alone |
 |---|---|---|---|
-| prepare_delivery | `ukeire_source`, `ukeire_publisher` | read source rows, stage rows, register and bind delivery | record decision |
-| validate_delivery | `ukeire_reader`, `ukeire_validator` | run checks and diagnostics as reader, record decision as validator | stage rows or publish |
-| publish_delivery | `ukeire_publisher` | move pointer through guarded function | record passing decision |
+| `prepare_delivery` | `ukeire_source`, `ukeire_publisher` | Read source, stage rows, register and bind delivery | Record decision |
+| `validate_delivery` | `ukeire_reader`, `ukeire_validator` | Run checks/diagnostics (`reader`); record decision (`validator`) | Stage or publish |
+| `publish_delivery` | `ukeire_publisher` | Move pointer via guarded function | Record passing decision |
 
-Airflow tasks request only the Connections they use. Use this deployment with trusted DAG authors because other DAGs in the same Airflow instance can retrieve these Connections.
+A fifth non-login **`owner`** role owns all gate tables and functions, which execute with owner privileges so runtime roles cannot modify staged rows, edit deliveries, or bypass state transitions directly (see `sql/setup/` for exact grants and triggers).
 
-## Roles
+## Trust boundaries
 
-| Role | Login | Rights |
-|---|---|---|
-| owner | no | owns every gate table and function, register_delivery, bind_request, record_decision and publish_delivery run with its privileges |
-| publisher | yes | read gate tables, insert staged rows, execute register_delivery, bind_request, publish_delivery |
-| validator | yes | read gate tables, execute record_decision |
-| reader | yes | read gate tables, temporary tables for Data Contract CLI |
-| source reader | yes | read tpch_current.orders and tpch_current.lineitem |
-
-Grants live in [sql/setup/target_access.sql](../sql/setup/target_access.sql) and [sql/setup/source_access.sql](../sql/setup/source_access.sql).
-
-## Names in code
-
-TARGET_DB_USER identifies publisher or validator, depending on the phase.
-
-| Role | Settings | SQL placeholder | Task variable |
-|---|---|---|---|
-| owner | TARGET_DB_OWNER_ROLE | {target_owner} | none |
-| publisher | TARGET_PUBLISHER_USER, TARGET_PUBLISHER_PASSWORD | {target_publisher} | TARGET_DB_USER |
-| validator | TARGET_VALIDATOR_USER, TARGET_VALIDATOR_PASSWORD | {target_validator} | TARGET_DB_USER |
-| reader | TARGET_READER_USER, TARGET_READER_PASSWORD | {target_reader} | DATACONTRACT_POSTGRES_USERNAME |
-| source reader | SOURCE_DB_USER, SOURCE_DB_PASSWORD | {source_user} | SOURCE_DB_USER |
-
-`make store-up` rejects any two logins, store administrator included, that share a username or password, and an owner name equal to any login.
-
-## Boundaries
-
-- The database trusts validator credential to submit a truthful report. record_decision() stores the report without rerunning Data Contract CLI.
-- Store administrator (`STORE_ADMIN_USER`) can override the target gate. Bundled store setup uses the same administrator for both databases. Tests with separate PostgreSQL instances can use `SOURCE_ADMIN_USER` for source access.
-- Reader role runs validation SQL and can inspect gate data. Consumers need their own role.
-
-## Database guards
-
-These guards apply beyond role grants. Store administrator can bypass all of them.
-
-| Guard | Defined in | Enforces |
-|---|---|---|
-| database connection | sql/setup/target_access.sql, sql/setup/source_access.sql | PUBLIC cannot connect to source or target database |
-| absent UPDATE, DELETE, TRUNCATE grants | sql/setup/target_access.sql | runtime logins have no direct UPDATE, DELETE or TRUNCATE privileges on gate tables, TRUNCATE is blocked by privileges only, row triggers do not fire on it |
-| sealed staged rows | sql/setup/publication.sql | trigger rejects changes to staged rows of registered delivery |
-| deferred foreign key | sql/setup/publication.sql | staged orders need registered delivery by commit |
-| staged keys and value checks | sql/setup/staging.sql | one row per delivery and order or line, line items need their order in same delivery, prices non negative, discount and tax between 0 and 1 |
-| registration month | sql/setup/delivery_functions.sql | register_delivery() rejects staged orders outside reporting month |
-| observation_sequence | sql/setup/publication.sql | identity assigned by database at registration, callers cannot supply it |
-| delivery_request and publication keys | sql/setup/publication.sql | one binding per request, one pointer per month |
-| decision and publication functions | sql/setup/decision_function.sql, sql/setup/delivery_functions.sql | record_decision() accepts only pending, validated or held, only from pending and only with report. publish_delivery() accepts only validated delivery with passed report |
-| pinned search path | sql/setup/delivery_functions.sql, sql/setup/decision_function.sql | owner functions run with `search_path = pg_catalog, pg_temp`, caller objects cannot be substituted |
-| session time limits | Publisher and validator Connections | PGOPTIONS sets statement and lock timeouts for PostgreSQL sessions |
-
-## Consumer access
-
-The example has no consumer role. A deployment would add a login role with these grants, where placeholders match the settings TARGET_DB_NAME and TARGET_DB_SCHEMA:
+- **Trusted DAG authors:** Other DAGs in the same Airflow instance can retrieve Airflow Connections.
+- **Trusted validator:** The database records the `validator` role's report without rerunning Data Contract CLI.
+- **Database admin:** The PostgreSQL superuser / store admin can bypass the gate and all schema guards.
+- **Separate consumer role:** The `reader` role can inspect internal gate tables. Grant downstream consumers a dedicated read-only role on the accepted views only:
 
 ```sql
 GRANT CONNECT ON DATABASE <TARGET_DB_NAME> TO <consumer_role>;
 GRANT USAGE ON SCHEMA <TARGET_DB_SCHEMA> TO <consumer_role>;
 GRANT SELECT ON <TARGET_DB_SCHEMA>.accepted_order, <TARGET_DB_SCHEMA>.accepted_lineitem TO <consumer_role>;
 ```
+
+## Names in code
+
+`make store-up` requires distinct usernames and passwords for the store administrator and four login roles. `TARGET_DB_OWNER_ROLE` requires a distinct name and has no login or password.
