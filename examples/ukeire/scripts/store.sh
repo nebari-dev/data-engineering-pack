@@ -5,8 +5,10 @@ mode="${1:?Expected Ukeire deployment or source operation}"
 : "${KUBE_CONTEXT:?Set KUBE_CONTEXT explicitly}"
 kubectl_cmd=(kubectl --context "$KUBE_CONTEXT")
 store=("${kubectl_cmd[@]}" -n "$STORE_NAMESPACE")
+store_service=ukeire-store
+store_port=5432
 
-# Read named variables from exported Make settings. Keep passwords out of process arguments.
+# Read bare keys from exported Make settings. Keep passwords out of process arguments.
 ensure_config() {
     local kind="$1" name="$2" desired current
     local create=(create "$kind")
@@ -28,7 +30,6 @@ ensure_config() {
 }
 
 check_bundled_store() {
-    local expected_store=ukeire-store:5432
     if [[ ! "${TARGET_DB_OWNER_ROLE:-}" =~ ^[a-z_][a-z0-9_]{0,62}$ ]]; then
         printf 'TARGET_DB_OWNER_ROLE must be simple PostgreSQL identifier\n' >&2
         exit 1
@@ -38,17 +39,8 @@ check_bundled_store() {
         printf 'Use separate store namespace named ukeire or ukeire-<suffix>\n' >&2
         exit 1
     fi
-    if [ "$SOURCE_DB_HOST:$SOURCE_DB_PORT" != "$expected_store" ] ||
-        [ "$TARGET_DB_HOST:$TARGET_DB_PORT" != "$expected_store" ]; then
-        printf 'Bundled Ukeire store requires source and target at %s\n' "$expected_store" >&2
-        exit 1
-    fi
     if [ "$SOURCE_DB_NAME" = "$TARGET_DB_NAME" ]; then
         printf 'Source and target database names must differ\n' >&2
-        exit 1
-    fi
-    if [ "$SOURCE_DB_SCHEMA" != tpch_current ]; then
-        printf 'Bundled source uses tpch_current. Changing source requires separate setup.\n' >&2
         exit 1
     fi
 }
@@ -128,8 +120,9 @@ case "$mode" in
             SOURCE_DB_USER SOURCE_DB_PASSWORD TARGET_PUBLISHER_USER TARGET_PUBLISHER_PASSWORD \
             TARGET_READER_USER TARGET_READER_PASSWORD TARGET_VALIDATOR_USER TARGET_VALIDATOR_PASSWORD
         ensure_config configmap ukeire-settings \
-            SOURCE_DB_HOST SOURCE_DB_PORT SOURCE_DB_NAME SOURCE_DB_SCHEMA \
-            TARGET_DB_HOST TARGET_DB_PORT TARGET_DB_NAME TARGET_DB_SCHEMA TARGET_DB_OWNER_ROLE \
+            "SOURCE_DB_HOST=$store_service" "SOURCE_DB_PORT=$store_port" SOURCE_DB_SCHEMA=tpch_current \
+            "TARGET_DB_HOST=$store_service" "TARGET_DB_PORT=$store_port" \
+            SOURCE_DB_NAME TARGET_DB_NAME TARGET_DB_SCHEMA TARGET_DB_OWNER_ROLE \
             PGCONNECT_TIMEOUT PGOPTIONS
         "${store[@]}" apply -f deploy/store-service.yaml
         "${store[@]}" set image --local -f deploy/store.yaml postgres="$POSTGRES_IMAGE" -o yaml |
@@ -217,7 +210,7 @@ case "$mode" in
             --ignore-not-found
         ;;
     store-port-forward)
-        "${store[@]}" port-forward --address 127.0.0.1 service/ukeire-store "$STORE_LOCAL_PORT:5432"
+        "${store[@]}" port-forward --address 127.0.0.1 "service/$store_service" "$STORE_LOCAL_PORT:$store_port"
         ;;
     source-apply-total-change | source-apply-line-change | source-reset)
         if [ "$(init_job_state)" != complete ]; then

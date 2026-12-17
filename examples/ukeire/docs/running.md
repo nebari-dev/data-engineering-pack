@@ -41,11 +41,11 @@ make store-init
 
 ## Airflow setup
 
-Open Airflow from Nebari. Under **Admin → Connections**, add four PostgreSQL Connections using credentials from `local.env`. For source and target, use service DNS names reachable from workers, for example `<SOURCE_DB_HOST>.<STORE_NAMESPACE>.svc`. Use matching port and database name. Enter PostgreSQL schema in **Extra** for source, publisher and validator. Publisher and validator also accept `connect_timeout` and `options` in **Extra**.
+Open Airflow from Nebari. Under **Admin → Connections**, add four PostgreSQL Connections using credentials from `local.env`. For the bundled store, use `ukeire-store.<STORE_NAMESPACE>.svc` as host and `5432` as port for all four Connections. Enter PostgreSQL schema in **Extra** for source, publisher and validator. Publisher and validator also accept `connect_timeout` and `options` in **Extra**.
 
 | Connection ID | Login | Database | Extra |
 |---|---|---|---|
-| `ukeire_source` | Source reader | `SOURCE_DB_NAME` | `{"schema": "<SOURCE_DB_SCHEMA>"}` |
+| `ukeire_source` | Source reader | `SOURCE_DB_NAME` | `{"schema": "tpch_current"}` |
 | `ukeire_publisher` | Publisher | `TARGET_DB_NAME` | `{"schema": "<TARGET_DB_SCHEMA>"}` |
 | `ukeire_validator` | Validator | `TARGET_DB_NAME` | `{"schema": "<TARGET_DB_SCHEMA>"}` |
 | `ukeire_reader` | Validation reader | `TARGET_DB_NAME` | Empty |
