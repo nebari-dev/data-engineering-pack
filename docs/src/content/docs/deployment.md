@@ -72,29 +72,13 @@ The production profile assumes:
 - backup and restore procedures exist for the external databases and secrets
   before production upgrades are attempted
 
-Production-mode validation rejects:
-
-- placeholder domains such as `nebari.example.com`
-- placeholder Airflow image repositories such as `ghcr.io/your-org/...`
-- missing Airflow or Marquez image digests
-- runtime Airflow pip installs
-- Airflow chart-managed PostgreSQL or Redis
-- missing Airflow Fernet/API/JWT/database/broker secret names
-- Marquez in-cluster PostgreSQL
-- missing Marquez external database secret
-- Marquez startup migrations
-- disabled NetworkPolicies or broad same-namespace ingress
-
 The production profile enables NetworkPolicies with
 `networkPolicy.allowedNamespaces=["envoy-gateway-system", "nebari-system"]`.
 Adjust that list if your Nebari gateway or Launchpad health checker runs in a
 different namespace.
 
-Production backups are intentionally not implemented by this chart. Airflow
-metadata, Marquez lineage metadata, result backend state, and durable secrets
-live outside the release in production and should be protected by the managed
-database and secret-management systems that own them. The local backup helper is
-only for demo profiles that use chart-managed PostgreSQL.
+See [Backup and Restore](/operations/#backup-and-restore) and
+[Migration Validation](/operations/#migration-validation) for release preparation.
 
 ## ArgoCD / GitOps
 

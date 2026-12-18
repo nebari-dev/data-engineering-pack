@@ -5,24 +5,10 @@ description: "What each CI workflow checks, and how chart releases and docs depl
 
 ## Workflows
 
-All workflows live in
-[`.github/workflows`](https://github.com/nebari-dev/data-engineering-pack/tree/main/.github/workflows).
-They install tools and create clusters. The checks live in `scripts/` so you can
-run them locally. See [Local Development](/local-development/).
-
-| Workflow | Runs on | What it checks |
-| --- | --- | --- |
-| **Lint** (`lint.yaml`) | Every PR and push to `main`, except Ukeire-only changes | Script unit tests on Linux and macOS. `scripts/lint-chart.py`. Imports every example DAG with the pinned Airflow version. Validates the Argo CD example and runs kubeconform on the rendered manifests. Packages the chart. |
-| **Smoke** (`smoke.yaml`) | Changes to the chart, profiles, scripts, or example DAGs | Installs the chart on a one-node k3d cluster with `values-ci-smoke.yaml`, waits for Airflow and Marquez, checks health, and sends an OpenLineage event. Seven-minute readiness deadline. |
-| **Integration Test (NebariApp)** (`test-integration.yaml`) | Same paths as Smoke, plus manual runs | Runs the Nebari operator on kind with Envoy Gateway, cert-manager, and Keycloak. Asserts all three `NebariApp` resources reach `Ready`, `RoutingReady`, `TLSReady`, and `AuthReady`. Does not start workloads. |
-| **Ukeire** (`ukeire.yaml`) | Changes under `examples/ukeire` | Lint and tests for the Ukeire example. |
-| **Docs** (`docs.yml`) | Changes under `docs/` | Unit tests, Astro build, internal link check, and a Cloudflare Pages deploy. |
-| **Docs preview cleanup** (`docs-preview-cleanup.yml`) | A PR closes | Deletes that branch's Cloudflare Pages preview deployments. |
-| **Release Chart** (`release.yaml`) | Push to `main` that changes `Chart.yaml` or `Chart.lock`, or manual | Packages the chart and creates a GitHub release. |
-
-Smoke and Integration cancel superseded runs when a newer commit lands on the
-same PR. [`ci/README.md`](https://github.com/nebari-dev/data-engineering-pack/blob/main/ci/README.md)
-has more detail on what each check does and does not cover.
+See [Local Development](/local-development/) for commands to lint, render and test the pack.
+See [CI coverage](https://github.com/nebari-dev/data-engineering-pack/blob/main/ci/README.md)
+for validation scope and [workflow files](https://github.com/nebari-dev/data-engineering-pack/tree/main/.github/workflows)
+for triggers and tool pins.
 
 ### What CI does not cover
 

@@ -123,8 +123,7 @@ install. Examples:
 - `airflow.keycloakWebSSO.oidcClientSecretName` does not match the Secret the
   operator will create
 
-With `global.production=true` it also rejects the demo defaults listed in
-[Production](/deployment/#production).
+See [Production](/deployment/#production) for deployment inputs when `global.production=true`.
 
 ## Profiles
 
