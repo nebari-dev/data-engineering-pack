@@ -70,11 +70,13 @@ Open Airflow from Nebari and configure:
 
 ![Ukeire on DE Pack](figure-8-deployment.svg)
 
-## 4. Run the 4-step demo scenario
+## 4. Run Ukeire in Airflow
+
+With a fresh store, unpause `ukeire_orders`. For each step in the [demo scenario](#demo-scenario), apply any listed source change, then trigger the DAG with `reporting_month: 1995-09` and wait for it to finish.
+
+## Demo scenario
 
 ![Four runs of one reporting month](figure-1-readers.svg)
-
-With a fresh store, unpause `ukeire_orders`. For each step, run its source command if listed, then trigger the DAG in Airflow with `reporting_month: 1995-09` and wait for it to finish.
 
 | Run | Source change before trigger | Expected outcome | Order `1575` visible total |
 |---|---|---|---|
