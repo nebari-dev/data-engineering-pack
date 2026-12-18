@@ -72,7 +72,7 @@ dagster:
 
 For an existing workspace, append only the [code service](../deploy/dagster/values.yaml) and its tag limit. Helm replaces lists. Keep existing servers, limits and access settings. If `queuedRunCoordinator` already defines limits, append the tag limit there. If `workspace.externalConfigmap` is set, register the service in that ConfigMap.
 
-Apply each workspace edit through the existing deployment process. For local Helm installations, run this command.
+Apply each workspace edit through the existing deployment process. For local Helm installations, run this command. With Helm 4, add `--skip-schema-validation`.
 
 ```sh
 helm upgrade dagster addons/dagster -n "${DAGSTER_NAMESPACE:?}" -f "${DAGSTER_VALUES:?}" --wait
@@ -80,10 +80,11 @@ helm upgrade dagster addons/dagster -n "${DAGSTER_NAMESPACE:?}" -f "${DAGSTER_VA
 
 ## Verify publication
 
-Run `make -C examples/ukeire dagster-check` to verify that Dagster lists `ukeire_orders` at its registered code location. Open Dagster from Launchpad. Run the full `ukeire_orders` job for partition `1995-09`. Follow the [four runs](running.md#demo-scenario) using `make -C examples/ukeire ENV_FILE=dagster.env` for source commands. Wait for each run before changing source data.
+Run `make -C examples/ukeire dagster-check` to verify that Dagster lists `ukeire_orders` at its registered code location. Open Dagster from Launchpad. Run the full `ukeire_orders` job for partition `1995-09`. Follow the [four runs](running.md#4-run-the-4-step-demo-scenario) using `make -C examples/ukeire ENV_FILE=dagster.env` for source commands. Wait for each run before changing source data.
 
 * Inspect `order_contract` on `staged_orders`. A failed check blocks `accepted_orders`. Readers keep the previous delivery.
 * Reexecution stays bound to the original delivery. After correction, start a fresh run. Compare `accepted_orders` data versions after correction and replay.
+* If a newer delivery is already live, `accepted_orders` fails without recording a materialization for the older delivery.
 * Backfill September alone. Other months retain their delivery IDs. [Check publication in PostgreSQL](running.md#inspecting-results) using the same environment file.
 
 Launching `accepted_orders` alone skips preparation and validation for that request. Partitioned checks are in preview. Dagster records native asset lineage. Marquez integration remains specific to Airflow.

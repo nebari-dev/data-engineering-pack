@@ -1,8 +1,8 @@
 # Dagster on Nebari
 
-Use one dedicated namespace and one trusted team. Gateway login protects browser access. Users who reach Dagster can launch runs. Restrict direct access to internal Services.
+Use one dedicated namespace and one trusted team. Any user who can sign in through Keycloak can launch runs by default. On shared clusters, restrict access with `nebariapp.auth.groups` in deployment values or add `--set-string 'nebariapp.auth.groups[0]=<keycloak-group>'` to Helm install. Restrict direct access to internal Services.
 
-Run from repository root with Helm 3.18.6. Set `KUBE_CONTEXT`, `DAGSTER_NAMESPACE` and `DAGSTER_HOSTNAME` for local Nebari. Choose hostname covered by gateway DNS and TLS. Chart validation fetches external Kubernetes schemas.
+Run from repository root with Helm 3.18.6. For local Helm 4 previews, add `--skip-schema-validation` to `helm upgrade --install` because chart schemas contain external references. Set `KUBE_CONTEXT`, `DAGSTER_NAMESPACE` and `DAGSTER_HOSTNAME` for local Nebari. Choose a hostname covered by gateway DNS and TLS.
 
 ```sh
 export HELM_KUBECONTEXT="${KUBE_CONTEXT:?}"
