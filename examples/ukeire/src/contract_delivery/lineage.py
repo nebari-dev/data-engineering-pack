@@ -76,7 +76,7 @@ class LineageRun:
         self.job = Job(namespace="ukeire", name=f"orders.{command}")
         self.parameters = [
             ExecutionParameter(key="reporting_month", value=request.reporting_month),
-            ExecutionParameter(key="airflow_instance_id", value=str(request.airflow_instance_id)),
+            ExecutionParameter(key="airflow_instance_id", value=str(request.instance_id)),
             ExecutionParameter(key="request_key", value=request.request_key),
         ]
         self.run = Run(

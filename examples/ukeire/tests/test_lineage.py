@@ -36,7 +36,7 @@ def setup_lineage(monkeypatch):
 def request():
     return DeliveryRequest(
         reporting_month="1995-09",
-        airflow_instance_id=uuid4(),
+        instance_id=uuid4(),
         request_key='["ukeire_orders","manual__first"]',
     )
 

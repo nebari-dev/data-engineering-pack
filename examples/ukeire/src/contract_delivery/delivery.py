@@ -34,7 +34,7 @@ def _lock(target: Connection[Any]) -> None:
 
 def _binding(request: DeliveryRequest) -> dict[str, UUID | str | date]:
     return {
-        "airflow_instance_id": request.airflow_instance_id,
+        "airflow_instance_id": request.instance_id,
         "request_key": request.request_key,
         "reporting_month": request.month_start,
     }
@@ -134,7 +134,7 @@ def prepare_delivery(
 
 
 def validate_delivery(request: DeliveryRequest, contract_path: Path = CONTRACT_PATH) -> DeliveryRow:
-    with connect_target(autocommit=True, row_factory=dict_row) as target:
+    with connect_target(role="TARGET_VALIDATOR", autocommit=True, row_factory=dict_row) as target:
         _lock(target)
         contract, existing = _registered(target, request, contract_path)
         if existing["status"] != "pending":
@@ -164,9 +164,16 @@ def publish_delivery(
     with connect_target(autocommit=True, row_factory=dict_row) as target:
         _lock(target)
         _, existing = _registered(target, request, contract_path)
-        if existing["status"] != "validated":
-            return PublishedDelivery(**existing, publication_changed=False)
         identity = existing["delivery_id"]
+        if existing["status"] != "validated":
+            current = execute(
+                target, "sql/current_publication.sql", {"reporting_month": request.month_start}
+            ).fetchone()
+            return PublishedDelivery(
+                **existing,
+                publication_changed=False,
+                is_current=current is not None and current["delivery_id"] == identity,
+            )
         with target.transaction():
             result = _delivery_row(
                 execute(
@@ -175,4 +182,5 @@ def publish_delivery(
                     {"delivery_id": identity},
                 ).fetchone()
             )
-        return PublishedDelivery(**result, publication_changed=result["status"] == "published")
+        published = result["status"] == "published"
+        return PublishedDelivery(**result, publication_changed=published, is_current=published)

@@ -18,3 +18,5 @@ make integration-separate  # separate source and target containers
 ```
 
 Both seed synthetic order data, provision roles, run the integration suite, and remove containers on exit.
+
+For Dagster checks, run `make setup UV_SYNC_FLAGS="--group dagster"` before `make test integration`.

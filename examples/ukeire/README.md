@@ -5,7 +5,8 @@ Ukeire validates monthly order data before publishing it. When a check fails, re
 ## Start here
 
 - [Presentation](docs/ukeire-delivery-gate.html) — Visual walkthrough of the idea and architecture (open locally with the adjacent SVGs; share the whole `docs/` folder).
-- [Deploying & running](docs/running.md) — Bundled PostgreSQL setup and four demo runs on DE Pack.
+- [Airflow demo](docs/running.md) — Bundled PostgreSQL setup and four demo runs on DE Pack.
+- [Dagster demo](docs/dagster.md) — Run the same demo with Dagster assets.
 
 ## Guides
 

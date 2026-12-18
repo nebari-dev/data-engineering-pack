@@ -1,0 +1,5 @@
+{{- $dagster := .Subcharts.dagster -}}
+{{- $service := dict "name" (include "dagster.webserver.fullname" $dagster) "port" $dagster.Values.dagsterWebserver.service.port -}}
+{{- $spec := mustMergeOverwrite (deepCopy .Values.nebariapp) (dict "service" $service) -}}
+{{- $metadata := dict "name" .Release.Name "namespace" .Release.Namespace -}}
+{{- include "nebari-app.nebariApp" (dict "metadata" $metadata "spec" $spec) -}}

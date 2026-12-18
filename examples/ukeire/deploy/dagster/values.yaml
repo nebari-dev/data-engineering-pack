@@ -1,0 +1,10 @@
+celeryConfigSecretName: ""
+rbacEnabled: false
+deployments:
+  - name: ukeire
+    port: 3030
+    image:
+      pullPolicy: IfNotPresent
+    dagsterApiGrpcArgs: ["-m", "dagster_ukeire"]
+    envSecrets:
+      - name: ukeire-runtime

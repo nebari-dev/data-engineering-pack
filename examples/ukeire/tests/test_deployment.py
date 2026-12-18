@@ -44,7 +44,7 @@ def test_request_template_renders_trusted_request():
     )
     request = DeliveryRequest.model_validate_json(rendered)
     assert request.reporting_month == "1995-09"
-    assert str(request.airflow_instance_id) == "2aa2e12b-8194-4d32-9fe5-bbf1ba6e3ef9"
+    assert str(request.instance_id) == "2aa2e12b-8194-4d32-9fe5-bbf1ba6e3ef9"
     assert json.loads(request.request_key) == [
         "ukeire_orders",
         "manual__2026-09-26T18:50:15.231399+00:00",

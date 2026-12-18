@@ -31,6 +31,12 @@ def source_admin_database():
 
 
 @pytest.fixture
+def source_state(source_admin_database):
+    yield source_admin_database
+    execute(source_admin_database, "deploy/sql/reset_source.sql")
+
+
+@pytest.fixture
 def runtime_database(database, monkeypatch):
     monkeypatch.setenv(
         "TARGET_DB_SCHEMA",

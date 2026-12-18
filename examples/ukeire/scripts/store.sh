@@ -7,22 +7,24 @@ kubectl_cmd=(kubectl --context "$KUBE_CONTEXT")
 store=("${kubectl_cmd[@]}" -n "$STORE_NAMESPACE")
 store_service=ukeire-store
 store_port=5432
+source_schema=tpch_current
 
 # Read bare keys from exported Make settings. Keep passwords out of process arguments.
 ensure_config() {
-    local kind="$1" name="$2" desired current
+    local target=("${kubectl_cmd[@]}" -n "$1")
+    local kind="$2" name="$3" desired current
     local create=(create "$kind")
-    shift 2
+    shift 3
     if [ "$kind" = secret ]; then
         create+=(generic)
     fi
     create+=("$name" --from-env-file=/dev/stdin)
-    current=$("${store[@]}" get "$kind" "$name" --ignore-not-found -o jsonpath='{.data}')
+    current=$("${target[@]}" get "$kind" "$name" --ignore-not-found -o jsonpath='{.data}')
     if [ -z "$current" ]; then
-        printf '%s\n' "$@" | "${store[@]}" "${create[@]}"
+        printf '%s\n' "$@" | "${target[@]}" "${create[@]}"
         return
     fi
-    desired=$(printf '%s\n' "$@" | "${store[@]}" "${create[@]}" --dry-run=client -o jsonpath='{.data}')
+    desired=$(printf '%s\n' "$@" | "${target[@]}" "${create[@]}" --dry-run=client -o jsonpath='{.data}')
     if [ "$desired" != "$current" ]; then
         printf 'Existing %s/%s differs from requested store settings\n' "$kind" "$name" >&2
         exit 1
@@ -37,6 +39,10 @@ check_bundled_store() {
     if [[ "$STORE_NAMESPACE" != ukeire && "$STORE_NAMESPACE" != ukeire-?* ]] ||
         [ "$STORE_NAMESPACE" = "$AIRFLOW_NAMESPACE" ]; then
         printf 'Use separate store namespace named ukeire or ukeire-<suffix>\n' >&2
+        exit 1
+    fi
+    if [ "${DAGSTER_NAMESPACE:-}" = "$STORE_NAMESPACE" ]; then
+        printf 'Use separate Dagster and store namespaces\n' >&2
         exit 1
     fi
     if [ "$SOURCE_DB_NAME" = "$TARGET_DB_NAME" ]; then
@@ -68,14 +74,34 @@ init_job_logs() {
     done
 }
 
+require_runtime_passwords() {
+    : "${SOURCE_DB_PASSWORD:?Set SOURCE_DB_PASSWORD}"
+    : "${TARGET_PUBLISHER_PASSWORD:?Set TARGET_PUBLISHER_PASSWORD}"
+    : "${TARGET_READER_PASSWORD:?Set TARGET_READER_PASSWORD}"
+    : "${TARGET_VALIDATOR_PASSWORD:?Set TARGET_VALIDATOR_PASSWORD}"
+}
+
 check_bundled_store
 case "$mode" in
+    dagster-secret)
+        require_runtime_passwords
+        : "${DAGSTER_NAMESPACE:?Set DAGSTER_NAMESPACE explicitly}"
+        : "${UKEIRE_INSTANCE_ID:?Set stable UUID for Dagster installation}"
+        store_host="$store_service.$STORE_NAMESPACE.svc"
+        export DATACONTRACT_POSTGRES_USERNAME="$TARGET_READER_USER"
+        export DATACONTRACT_POSTGRES_PASSWORD="$TARGET_READER_PASSWORD"
+        ensure_config "$DAGSTER_NAMESPACE" secret ukeire-runtime \
+            UKEIRE_INSTANCE_ID PGCONNECT_TIMEOUT PGOPTIONS \
+            "SOURCE_DB_HOST=$store_host" "SOURCE_DB_PORT=$store_port" SOURCE_DB_NAME \
+            "SOURCE_DB_SCHEMA=$source_schema" SOURCE_DB_USER SOURCE_DB_PASSWORD \
+            "TARGET_DB_HOST=$store_host" "TARGET_DB_PORT=$store_port" TARGET_DB_NAME \
+            TARGET_DB_SCHEMA TARGET_PUBLISHER_USER TARGET_PUBLISHER_PASSWORD \
+            TARGET_VALIDATOR_USER TARGET_VALIDATOR_PASSWORD \
+            DATACONTRACT_POSTGRES_USERNAME DATACONTRACT_POSTGRES_PASSWORD
+        ;;
     store-up)
+        require_runtime_passwords
         : "${STORE_ADMIN_PASSWORD:?Set STORE_ADMIN_PASSWORD}"
-        : "${SOURCE_DB_PASSWORD:?Set SOURCE_DB_PASSWORD}"
-        : "${TARGET_PUBLISHER_PASSWORD:?Set TARGET_PUBLISHER_PASSWORD}"
-        : "${TARGET_READER_PASSWORD:?Set TARGET_READER_PASSWORD}"
-        : "${TARGET_VALIDATOR_PASSWORD:?Set TARGET_VALIDATOR_PASSWORD}"
         role_names=(administrator source_reader publisher reader validator)
         role_users=(
             "$STORE_ADMIN_USER" "$SOURCE_DB_USER" "$TARGET_PUBLISHER_USER"
@@ -105,12 +131,12 @@ case "$mode" in
         done
         "${kubectl_cmd[@]}" create namespace "$STORE_NAMESPACE" --dry-run=client -o yaml |
             "${kubectl_cmd[@]}" apply -f -
-        ensure_config secret ukeire-store-admin STORE_ADMIN_USER STORE_ADMIN_PASSWORD
-        ensure_config secret ukeire-roles \
+        ensure_config "$STORE_NAMESPACE" secret ukeire-store-admin STORE_ADMIN_USER STORE_ADMIN_PASSWORD
+        ensure_config "$STORE_NAMESPACE" secret ukeire-roles \
             SOURCE_DB_USER SOURCE_DB_PASSWORD TARGET_PUBLISHER_USER TARGET_PUBLISHER_PASSWORD \
             TARGET_READER_USER TARGET_READER_PASSWORD TARGET_VALIDATOR_USER TARGET_VALIDATOR_PASSWORD
-        ensure_config configmap ukeire-settings \
-            "SOURCE_DB_HOST=$store_service" "SOURCE_DB_PORT=$store_port" SOURCE_DB_SCHEMA=tpch_current \
+        ensure_config "$STORE_NAMESPACE" configmap ukeire-settings \
+            "SOURCE_DB_HOST=$store_service" "SOURCE_DB_PORT=$store_port" "SOURCE_DB_SCHEMA=$source_schema" \
             "TARGET_DB_HOST=$store_service" "TARGET_DB_PORT=$store_port" \
             SOURCE_DB_NAME TARGET_DB_NAME TARGET_DB_SCHEMA TARGET_DB_OWNER_ROLE \
             PGCONNECT_TIMEOUT PGOPTIONS
@@ -127,7 +153,7 @@ case "$mode" in
         fi
         if [ -z "$existing_job" ]; then
             : "${STORE_INIT_IMAGE:?Set STORE_INIT_IMAGE}"
-            source_revision=${UKEIRE_SOURCE_REVISION:?Set UKEIRE_SOURCE_REVISION to GitSync commit}
+            source_revision=${UKEIRE_SOURCE_REVISION:?Set UKEIRE_SOURCE_REVISION to deployed commit}
             if ! revision=$(git rev-parse --quiet --verify --end-of-options "${source_revision}^{commit}"); then
                 printf 'UKEIRE_SOURCE_REVISION=%s is not a commit in the local DE Pack checkout.\n' \
                     "$source_revision" >&2
