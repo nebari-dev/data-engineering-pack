@@ -7,8 +7,8 @@ explicit run-ID overrides without a cluster or host UUID utilities.
 Chart lint checks bundled Marquez dependency names and versions against
 `charts/marquez/Chart.lock` before building root dependencies.
 
-The lint workflow imports every DAG under `examples/airflow-dags` using Airflow
-and its matching Python constraints. It validates the ArgoCD examples against the
+Lint imports DAGs from `examples/airflow-dags` and optional `examples/*/dags` directories using
+Airflow and matching Python constraints. It validates the ArgoCD examples against the
 Application schema, renders their referenced values and inline Helm configuration,
 and validates built-in Kubernetes resources with kubeconform. That step skips
 custom-resource schemas; NebariApp admission and reconciliation are exercised

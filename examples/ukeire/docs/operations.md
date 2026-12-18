@@ -1,24 +1,32 @@
 # Operations
 
+## Quick triage
+
+| Symptom / Exit code | Status | Action |
+|---|---|---|
+| `validate_delivery` fails (exit `3`) | `held` | Inspect evidence below, fix source upstream, trigger a new DAG run |
+| `validate_delivery` logs `pending` (exit `1`) | `pending` | Inspect the stored report, fix the cause, then clear `validate_delivery` in the same run |
+| `publish_delivery` exits `0` with `stale` | `stale` | None — a newer delivery is already published |
+| `Registered delivery uses different executable contract` | Refused replay | Contract, gate functions, column types, or `datacontract-cli` changed; trigger a new DAG run |
+
+For other failures, start with task logs. See [Statuses](how-it-works.md#statuses) for state transitions.
+
 ## Held delivery
 
-validate_delivery fails with exit code 3. Airflow shows its termination message, for example:
+Task logs identify the failed rule and held delivery ID while readers keep seeing the prior publication:
 
 ```text
 Contract held for 1995-09: contract=contracts/orders.yaml rules=order-charge-match. 1 of 176 orders violate order-charge-match. Example order 1575. Publication unchanged. Delivery <delivery id>.
 ```
 
-Readers keep previously published delivery.
-
-1. Find each rule from `rules=` in named contract file, for example `id: order-charge-match` in contracts/orders.yaml.
-2. Query evidence of delivery named in message through Postgres port forward described in [Running](running.md#inspecting-results):
+1. Check the failed rule in `contracts/orders.yaml`.
+2. Connect to PostgreSQL ([Inspecting results](running.md#inspecting-results)) and inspect `evidence` (or `report` if `evidence_available` is `false`):
 
    ```sql
    SELECT jsonb_pretty(evidence) FROM delivery WHERE delivery_id = '<delivery id>';
    ```
 
-   Evidence fields are described in [Held diagnostics](data-contract.md#held-diagnostics). If evidence_available is false, inspect delivery.report for rule results.
-3. If the contract changed after validation, read rule definitions recorded by Data Contract CLI at validation time:
+3. If the contract changed since validation, read the rule definition captured at validation time:
 
    ```sql
    SELECT check_result ->> 'qualityId' AS rule, check_result ->> 'qualityDefinition' AS definition
@@ -26,50 +34,23 @@ Readers keep previously published delivery.
    WHERE delivery_id = '<delivery id>' AND check_result ->> 'result' = 'failed';
    ```
 
-4. Fix data upstream. The gate never edits a delivery.
-5. Start a new DAG run. Changed source data stages a new delivery.
-
-Clearing tasks of the failed run, or a new run over unchanged source data, returns the same held delivery.
-
-## Pending delivery
-
-validate_delivery fails with exit code 1 and status pending. Data Contract CLI report was incomplete or did not match the contract, for example a missing check or a check that ended in error.
-
-Fix the cause, then clear validate_delivery in the same run. The task has no automatic retries. A pending delivery runs its rules again. A new run over unchanged data resumes the same pending delivery.
-
-## Stale delivery
-
-publish_delivery succeeds with status stale when a newer delivery for the month is already published. No action needed.
-
-## Refused replay
-
-prepare_delivery, validate_delivery or publish_delivery fails with `Registered delivery uses different executable contract` when rules, functions, column types or datacontract-cli version changed after the run bound its delivery. Start a new DAG run.
+4. Fix source data upstream (deliveries are immutable) and trigger a new DAG run. Clearing the failed run or rerunning unchanged data returns the same `held` delivery.
 
 ## Identity rotation
 
-```bash
-make ENV_FILE=local.env airflow-identity-rotate CONFIRM_IDENTITY_ROTATE=kind-ukeire
-```
-
-Rotation replaces Airflow Variable ukeire_airflow_instance_id with a new UUID and pauses DAG. It refuses while runs are queued or running. Later runs bind under the new identity and cannot collide with bindings from earlier run ids, for example after Airflow metadata database was recreated. `make airflow-run` unpauses DAG.
+Keep `ukeire_airflow_instance_id` constant while retrying runs. If a fresh Airflow metadata DB connects to an existing Ukeire target database, assign a new UUID *before* triggering runs so reused run IDs cannot bind to old deliveries.
 
 ## Changes needing store reset
 
-`make store-init` runs once per store. `make store-up` refuses Secrets that differ from current settings. Changed passwords, role names, database names or initialization SQL need a disposable store reset.
+For the demo Kubernetes PostgreSQL store, `make store-init` runs once and `make store-up` refuses changes to existing credentials or database settings. Reset only a disposable demo store (keeping `UKEIRE_SOURCE_REVISION` matched to GitSync):
 
-Changes to deploy/sql/generate_tpch_source.sql or deploy/sql/prepare_tpch_source.sql also require reset. Completed initialization Job does not rerun them. If target initialization SQL under sql/setup/ changed, run `make ENV_FILE=local.env image image-load` before resetting. Target initialization reads those files from the application image.
+1. Let active runs finish, then pause `ukeire_orders`.
+2. Delete and reinitialize (wipes deliveries and publications; keeps Airflow Connections and Variables):
 
-```bash
-make ENV_FILE=local.env store-delete CONFIRM_STORE_DELETE=kind-ukeire:ukeire
-make ENV_FILE=local.env store-up store-init dag-deploy
-```
+   ```bash
+   make store-delete CONFIRM_STORE_DELETE='<context>:<store-namespace>'
+   make store-up
+   make store-init
+   ```
 
-Reset removes every delivery and publication.
-
-## Changes needing redeploy
-
-| Change | Command |
-|---|---|
-| Application code or contract | `make ENV_FILE=local.env image image-load` |
-| DAG file or APP_IMAGE setting | `make ENV_FILE=local.env dag-deploy` |
-| Demo source data | `make ENV_FILE=local.env source-apply-total-change`, `make ENV_FILE=local.env source-apply-line-change`, `make ENV_FILE=local.env source-reset` |
+3. Update [Airflow Connections](running.md#3-configure-airflow) if credentials changed, then unpause the DAG.

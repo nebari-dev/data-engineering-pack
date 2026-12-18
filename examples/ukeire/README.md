@@ -1,21 +1,19 @@
 # Ukeire
 
-Ukeire demonstrates contract gated delivery of monthly order data. A delivery is a frozen copy of one reporting month's orders and order lines. Each Airflow run binds to one delivery. Changed source data or executable rules create a new copy, and unchanged runs reuse the latest one. Data Contract CLI checks new deliveries against the contract, and PostgreSQL moves the month's publication pointer only when checks pass. Failed checks retain evidence while readers keep seeing the last published delivery.
+Ukeire validates monthly order data before publishing it. When a check fails, readers keep seeing the last accepted delivery. A replay with unchanged inputs reuses its delivery.
 
-The name comes from 受入検査 (*ukeire kensa*), receiving inspection in manufacturing, where incoming parts are checked before they reach the production line.
+## Start here
 
-Bundled synthetic source and target use separate PostgreSQL databases in one disposable store. Source commands simulate correction arriving in two steps: changed order total first, matching line charges later.
+- [Presentation](docs/ukeire-delivery-gate.html) — Visual walkthrough of the idea and architecture (open locally with the adjacent SVGs; share the whole `docs/` folder).
+- [Deploying & running](docs/running.md) — Bundled PostgreSQL setup and four demo runs on DE Pack.
 
-[Running demo](docs/running.md)
+## Guides
 
-[How it works](docs/how-it-works.md)
-
-[Data contract](docs/data-contract.md)
-
-[Permissions](docs/permissions.md)
-
-[Operations](docs/operations.md)
-
-[Development](docs/development.md)
-
-[Adoption](docs/adopting.md)
+| Guide | What you'll learn |
+|---|---|
+| [How it works](docs/how-it-works.md) | Immutable deliveries, the 3 pipeline phases, statuses, locking, and lineage |
+| [Data contract](docs/data-contract.md) | Validation rules, fingerprinting (when data is reused vs. restaged), and limits |
+| [Permissions](docs/permissions.md) | Why `validator` and `publisher` are separate roles, trust boundaries, and consumer access |
+| [Operations](docs/operations.md) | Handling held/failed runs, rotating Airflow identity, and resetting the demo store |
+| [Development](docs/development.md) | Local setup, unit tests, and Docker integration tests |
+| [Adoption](docs/adopting.md) | Adapting the pattern to your own dataset, validator, or production database |
