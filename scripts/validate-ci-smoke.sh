@@ -15,9 +15,9 @@ Useful overrides:
   CLEANUP=true
 
 Script builds chart dependencies, installs chart with NebariApp disabled,
-waits for Airflow and Marquez workloads, checks service health, emits sample
-dataset lineage, runs sample Airflow DAG, verifies DAG lineage in Marquez,
-and uninstalls unless CLEANUP=false.
+waits for Airflow and Marquez workloads, checks PostgreSQL and service health,
+emits sample dataset lineage, runs sample Airflow DAG, verifies DAG lineage
+in Marquez, and uninstalls unless CLEANUP=false.
 EOF
 }
 
@@ -122,6 +122,40 @@ check_wait_health() {
     echo "Smoke deployment did not become ready within ${timeout_seconds}s" >&2
     exit 1
   fi
+}
+
+check_bundled_postgresql() {
+  local values component database tag result version superuser
+  values="$(helm -n "${namespace}" get values "${release}" --all -o json)"
+  for component in airflow marquez; do
+    if [[ "$(jq -r --arg component "${component}" '.[$component].postgresql.enabled' <<< "${values}")" != true ]]; then
+      continue
+    fi
+    database="${release}-postgresql"
+    if [[ "${component}" == marquez ]]; then
+      database="${release}-marquez-postgresql"
+    fi
+    tag="$(jq -er --arg component "${component}" '.[$component].postgresql.image.tag' <<< "${values}")"
+    result="$(kubectl -n "${namespace}" exec "statefulset/${database}" -c postgresql -- sh -ec '
+      if [ -n "${POSTGRES_PASSWORD_FILE:-}" ]; then
+        POSTGRES_PASSWORD="$(cat "$POSTGRES_PASSWORD_FILE")"
+      fi
+      PGPASSWORD="${POSTGRES_PASSWORD:-}" psql -XAtw -F " " -v ON_ERROR_STOP=1 \
+        -h "$1" -p "$POSTGRESQL_PORT_NUMBER" -U "${POSTGRES_USER:-postgres}" \
+        -d "${POSTGRES_DB:-${POSTGRES_DATABASE:-postgres}}" -c "$2"
+    ' sh "${database}" "SELECT split_part(current_setting('server_version'), ' ', 1), rolsuper
+                        FROM pg_roles WHERE rolname = current_user")"
+    read -r version superuser <<< "${result}"
+    if [[ "${version}" != "${tag%%-*}" ]]; then
+      echo "${database} reported PostgreSQL ${version}, expected ${tag%%-*}" >&2
+      return 1
+    fi
+    if [[ "${component}" == marquez && "${superuser}" != f ]]; then
+      echo "Marquez PostgreSQL login must be a non-superuser" >&2
+      return 1
+    fi
+    echo "${database} verified PostgreSQL ${version}"
+  done
 }
 
 check_airflow_health() {
@@ -243,6 +277,7 @@ helm_upgrade_chart
 wait_for_airflow_jobs
 wait_for_workloads
 
+check_bundled_postgresql
 check_airflow_health
 NAMESPACE="${namespace}" RELEASE_NAME="${release}" ./scripts/emit-openlineage-smoke.sh
 lineage_namespace="${OPENLINEAGE_NAMESPACE:-}"

@@ -70,12 +70,6 @@ marquez:
       digest: sha256:7312112ca0e611b0a37b00d3da6a677485ae4a97622b23d3ae24d849a927868b
       pullPolicy: IfNotPresent
   postgresql:
-    image:
-      registry: docker.io
-      repository: bitnamilegacy/postgresql
-      tag: "14.17.0-debian-12-r3"
-      digest: sha256:277def15c4f58098f7f1829c60afc6a52e96ac92796d076dc5d06eecce761c26
-      pullPolicy: IfNotPresent
     auth:
       password: ci-marquez-password
     primary:

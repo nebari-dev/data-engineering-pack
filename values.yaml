@@ -291,6 +291,27 @@ airflow:
   # Use chart-managed PostgreSQL/Redis for scaffold convenience.
   postgresql:
     enabled: true
+    image: &bundledPostgresqlImage
+      registry: docker.io
+      repository: library/postgres
+      tag: "17.12-bookworm"
+      digest: sha256:d37cf83f425854e3332fe14def56d7f1562ee512fe7b7888b9754e3b62d32a85
+      pullPolicy: IfNotPresent
+    primary: &bundledPostgresqlCompatibility
+      command:
+        - /bin/bash
+        - -ec
+        - |
+          {{ include "nebari-data-engineering-pack.postgresql.start" . | indent 2 | trim }}
+      initdb:
+        scripts:
+          00-application-role.sql: |
+            {{ include "nebari-data-engineering-pack.postgresql.applicationRole" . | indent 2 | trim }}
+      extraVolumeMounts: |
+        {{- if not .Values.primary.persistence.enabled }}
+        - name: data
+          mountPath: {{ .Values.primary.persistence.mountPath }}
+        {{- end }}
   redis:
     enabled: true
   # GitOps-friendly behavior: avoid Helm hook jobs that can deadlock with
@@ -381,12 +402,7 @@ marquez:
     enabled: true
     # Avoid colliding with Airflow's data-eng-postgresql service/statefulset.
     nameOverride: marquez-postgresql
-    image:
-      registry: docker.io
-      repository: bitnamilegacy/postgresql
-      tag: "14.17.0-debian-12-r3"
-      digest: ""
-      pullPolicy: IfNotPresent
+    image: *bundledPostgresqlImage
     auth:
       username: marquez
       # Supply a password or an existing Secret containing password and postgres-password.
@@ -395,6 +411,7 @@ marquez:
       database: marquez
     resources: {}
     primary:
+      <<: *bundledPostgresqlCompatibility
       persistence:
         enabled: true
         size: 8Gi
