@@ -5,29 +5,29 @@ description: "Components, traffic paths, lineage data flow, and where state live
 
 ## Components
 
-```text
-                       Nebari platform
-  ┌────────────────────────────────────────────────────────────┐
-  │  nebari-operator   Envoy Gateway   cert-manager   Keycloak │
-  └──────┬───────────────────┬──────────────────────────┬──────┘
-         │ reconciles        │ routes + TLS             │ OIDC
-         ▼                   ▼                          │
-  ┌─────────────────────────────────────────────────────┴──────┐
-  │  data-engineering namespace (nebari.dev/managed=true)      │
-  │                                                            │
-  │  NebariApp ×3: HTTPRoutes, TLS, Keycloak clients           │
-  │  Launchpad: Airflow and Marquez Web                        │
-  │                                                            │
-  │  Airflow API server ◄── users     Marquez Web ◄── users    │
-  │  Scheduler, DAG processor             │                    │
-  │  Triggerer, workers                   ▼                    │
-  │  Airflow ── OpenLineage ─────────► Marquez API ◄── clients │
-  │    │                                  │                    │
-  │    ▼                                  ▼                    │
-  │  PostgreSQL (metadata)            Marquez PostgreSQL       │
-  │  Redis (Celery broker)                                     │
-  └────────────────────────────────────────────────────────────┘
-```
+<pre tabindex="0" aria-label="Nebari component and routing diagram" style="overflow-x: auto; line-height: 1.25">
+┌─────────────────────────────────────────────────────┐
+│ Nebari platform                                     │
+│ nebari-operator · cert-manager · Keycloak           │
+│ Envoy Gateway routes to each managed namespace      │
+└─────────────────────────────────────────────────────┘
+
+ Envoy Gateway → Airflow API / Marquez Web and API
+┌─────────────────────────────────────────────────────┐
+│ DE Pack namespace (nebari.dev/managed=true)         │
+│ NebariApp ×3 · Launchpad: Airflow and Marquez Web   │
+│                                                     │
+│ Airflow                      Marquez Web            │
+│  API server, scheduler,           │                 │
+│  DAG processor, triggerer,        ▼                 │
+│  workers                      Marquez API           │
+│                                   ▲    │            │
+│ Airflow ── OpenLineage ───────────┘    │            │
+│    │                                   ▼            │
+│    ▼                             Marquez PostgreSQL │
+│ PostgreSQL & Redis                                  │
+└─────────────────────────────────────────────────────┘
+</pre>
 
 | Component | Source | Role |
 | --- | --- | --- |
