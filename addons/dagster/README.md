@@ -1,6 +1,6 @@
 # Dagster on Nebari
 
-Experimental. Use one dedicated namespace and one trusted team. Gateway login protects browser access. Users who reach Dagster can launch runs. Restrict direct access to internal Services.
+Use one dedicated namespace and one trusted team. Gateway login protects browser access. Users who reach Dagster can launch runs. Restrict direct access to internal Services.
 
 Run from repository root with Helm 3.18.6. Set `KUBE_CONTEXT`, `DAGSTER_NAMESPACE` and `DAGSTER_HOSTNAME` for local Nebari. Choose hostname covered by gateway DNS and TLS. Chart validation fetches external Kubernetes schemas.
 
