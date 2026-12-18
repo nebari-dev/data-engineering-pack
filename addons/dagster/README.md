@@ -1,8 +1,17 @@
 # Dagster on Nebari
 
-Use one dedicated namespace and one trusted team. Any user who can sign in through Keycloak can launch runs by default. On shared clusters, restrict access with `nebariapp.auth.groups` in deployment values or add `--set-string 'nebariapp.auth.groups[0]=<keycloak-group>'` to Helm install. Restrict direct access to internal Services.
+Use one dedicated namespace and one trusted team. Any user who can sign in through Keycloak can launch runs by default. On shared clusters, set `nebariapp.auth.groups` to the groups allowed to use Dagster. Restrict direct access to internal Services.
 
-Run from repository root with Helm 3.18.6. For local Helm 4 previews, add `--skip-schema-validation` to `helm upgrade --install` because chart schemas contain external references. Set `KUBE_CONTEXT`, `DAGSTER_NAMESPACE` and `DAGSTER_HOSTNAME` for local Nebari. Choose a hostname covered by gateway DNS and TLS.
+Run from repository root with Helm 3.18.6. With Helm 4, add `--skip-schema-validation` to `helm upgrade --install` because chart schemas contain external references. Set `KUBE_CONTEXT` and `DAGSTER_NAMESPACE` for your Nebari cluster.
+
+Save these settings as `dagster-values.yaml`. Choose a hostname covered by gateway DNS and TLS. Set `groups` to `[]` to allow all authenticated users.
+
+```yaml
+nebariapp:
+  hostname: <dagster-hostname>
+  auth:
+    groups: [<keycloak-group>]
+```
 
 ```sh
 export HELM_KUBECONTEXT="${KUBE_CONTEXT:?}"
@@ -14,7 +23,7 @@ openssl rand -hex 32 | tr -d '\n' |
   kubectl --context "$KUBE_CONTEXT" -n "$DAGSTER_NAMESPACE" create secret generic dagster-db \
     --from-file=postgresql-password=/dev/stdin
 helm upgrade --install dagster addons/dagster -n "$DAGSTER_NAMESPACE" \
-  --set-string nebariapp.hostname="${DAGSTER_HOSTNAME:?}" --wait
+  -f dagster-values.yaml --wait
 kubectl --context "$KUBE_CONTEXT" -n "$DAGSTER_NAMESPACE" get nebariapp dagster \
   -o jsonpath='{range .status.conditions[*]}{.type}={.status}{"\n"}{end}'
 ```
