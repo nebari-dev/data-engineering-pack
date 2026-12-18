@@ -91,5 +91,4 @@ services own backups. See [Backup And Restore](/operations/#backup-and-restore).
 - **Envoy Gateway**, for routing and gateway auth.
 - **cert-manager**, for per-app TLS.
 - **Keycloak**, for login and client provisioning.
-- **Helm repositories**: `apache-airflow` for Airflow, `bitnami` for the Marquez
-  PostgreSQL subchart.
+- **Helm repository**: `apache-airflow` for Airflow. Marquez dependencies ship with the chart.

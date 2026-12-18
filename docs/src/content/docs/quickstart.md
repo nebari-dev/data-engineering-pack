@@ -12,15 +12,12 @@ keeps all state in the cluster. Do not use it for production. See
 
 You need:
 
-- A Nebari (NIC) cluster with the Nebari operator, Envoy Gateway,
-  cert-manager, and Keycloak running. CI pins the operator version it tests
-  against in the
-  [integration workflow](https://github.com/nebari-dev/data-engineering-pack/blob/main/.github/workflows/test-integration.yaml).
+- A Nebari (NIC) cluster that meets the [platform requirements](/installation/#nebari-platform).
 - DNS for `airflow.<baseDomain>`, `lineage.<baseDomain>`, and
   `api.lineage.<baseDomain>` pointing at the gateway.
 - A default StorageClass.
 - `helm` 3, `kubectl`, and a checkout of this repository.
-- A Keycloak user you can log in with.
+- A Keycloak account in an [Airflow access group](/airflow/#roles-and-groups).
 
 ## 1. Build chart dependencies
 
@@ -28,10 +25,7 @@ You need:
 git clone https://github.com/nebari-dev/data-engineering-pack.git
 cd data-engineering-pack
 
-helm repo add apache-airflow https://airflow.apache.org
-helm repo add bitnami https://charts.bitnami.com/bitnami
-helm dependency build charts/marquez
-helm dependency build .
+bash scripts/build-chart-dependencies.sh
 ```
 
 ## 2. Prepare the namespace
@@ -57,11 +51,6 @@ helm upgrade --install data-eng . \
 
 This turns off the demo profile's DAG GitSync and connection bootstrap, so you
 do not need the demo repository or its secrets.
-
-:::caution
-The demo profile gives every Keycloak user the Airflow **Admin** role. Read
-[Airflow Keycloak SSO](/airflow/#keycloak-sso) before you let other people in.
-:::
 
 ## 4. Wait for readiness
 

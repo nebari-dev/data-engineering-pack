@@ -90,8 +90,7 @@ This starts the Nebari demo profile with DAG GitSync and connection bootstrap
 disabled, so it does not require the demo repository or its secrets.
 
 ```bash
-helm repo add apache-airflow https://airflow.apache.org
-helm dependency build .
+bash scripts/build-chart-dependencies.sh
 
 kubectl create namespace data-engineering --dry-run=client -o yaml | kubectl apply -f -
 kubectl label namespace data-engineering nebari.dev/managed=true --overwrite

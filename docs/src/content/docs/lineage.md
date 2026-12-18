@@ -19,19 +19,9 @@ By default, the transport URL points to the in-cluster Marquez API Service and
 the endpoint is `api/v1/lineage`. The chart fails rendering if the endpoint is
 accidentally included in both values.
 
-If Marquez is disabled but Airflow remains enabled, point Airflow at an external
-OpenLineage backend or disable OpenLineage in Airflow config:
+## Disable bundled Marquez
 
-```yaml
-airflow:
-  config:
-    openlineage:
-      disabled: "True"
-```
-
-## Marquez
-
-Marquez can be disabled with:
+Disable both Marquez routes and Airflow lineage when running without a lineage backend:
 
 ```yaml
 marquez:
@@ -39,7 +29,29 @@ marquez:
 nebariapp:
   marquez:
     enabled: false
+  marquezApi:
+    enabled: false
+airflow:
+  config:
+    openlineage:
+      disabled: "True"
 ```
+
+To send events to an external backend, keep Marquez and both routes disabled.
+Replace the `airflow` block above with the backend's base URL and ingestion path:
+
+```yaml
+airflow:
+  config:
+    openlineage:
+      disabled: "False"
+  openlineage:
+    transport:
+      url: https://lineage.example.com
+      endpoint: api/v1/lineage
+```
+
+## Marquez
 
 The default profile deploys Marquez API, Marquez Web, and an in-cluster
 PostgreSQL database. Production installs should use managed PostgreSQL:

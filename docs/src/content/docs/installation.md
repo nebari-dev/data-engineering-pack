@@ -13,9 +13,9 @@ path, see the [Quickstart](/quickstart/).
 
 - A Nebari (NIC) cluster with the Nebari operator, Envoy Gateway, cert-manager,
   and Keycloak configured.
-- CI tests against nebari-operator `v0.1.0-alpha.19`. The pinned version lives
-  in the
-  [integration workflow](https://github.com/nebari-dev/data-engineering-pack/blob/main/.github/workflows/test-integration.yaml).
+- Airflow Keycloak group mapping requires nebari-operator `v0.2.0` or later.
+  The [integration workflow](https://github.com/nebari-dev/data-engineering-pack/blob/main/.github/workflows/test-integration.yaml)
+  still checks NebariApp reconciliation with an older operator and does not test Airflow login.
 - The target namespace must carry the `nebari.dev/managed=true` label. Without
   it the operator ignores the pack's `NebariApp` resources:
 
@@ -64,10 +64,7 @@ Today there are two sources:
 - **A repository checkout.** Build the dependencies and install from `.`:
 
   ```bash
-  helm repo add apache-airflow https://airflow.apache.org
-  helm repo add bitnami https://charts.bitnami.com/bitnami
-  helm dependency build charts/marquez
-  helm dependency build .
+  bash scripts/build-chart-dependencies.sh
   ```
 
 - **A GitHub release.** Each chart version is attached as a `.tgz` to a release
@@ -99,18 +96,7 @@ HTTPRoute, a TLS certificate, a Launchpad tile, and an optional Keycloak client.
 `global.nebari.baseDomain` has no default. Set it, or set every hostname
 explicitly under `nebariapp.<component>.hostname`.
 
-If you turn off a component, turn off its route too, unless the route points at
-a service you run elsewhere:
-
-```yaml
-marquez:
-  enabled: false
-nebariapp:
-  marquez:
-    enabled: false
-  marquezApi:
-    enabled: false
-```
+See [Disable bundled Marquez](/lineage/#disable-bundled-marquez) for the Marquez routes and Airflow lineage settings to change together.
 
 ## Auth configuration
 
@@ -121,7 +107,7 @@ Airflow uses its own Keycloak OAuth login, so its RBAC knows who the user is.
 The operator provisions the Keycloak client and writes its credentials to a
 Secret named `<NebariApp name>-oidc-client`. Only members of the
 `airflow-admin`, `airflow-op`, `airflow-user` and `airflow-viewer` Keycloak
-groups can sign in. Add yourself to `airflow-admin` before the first login.
+groups can sign in with default settings. Add each user to a group that grants the required role before sign-in.
 
 Rendering fails if `oidcClientSecretName` does not match the Secret the operator
 will create, and the error names the expected value.

@@ -22,10 +22,7 @@ themselves live in `scripts/`, so you can run each one locally.
 ## Build chart dependencies
 
 ```bash
-helm repo add apache-airflow https://airflow.apache.org
-helm repo add bitnami https://charts.bitnami.com/bitnami
-helm dependency build charts/marquez
-helm dependency build .
+bash scripts/build-chart-dependencies.sh
 ```
 
 Marquez is vendored under `charts/marquez`. Its local changes are recorded in
