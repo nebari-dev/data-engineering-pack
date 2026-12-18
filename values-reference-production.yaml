@@ -90,9 +90,3 @@ marquez:
       pullPolicy: IfNotPresent
   postgresql:
     enabled: false
-    image:
-      registry: docker.io
-      repository: bitnamilegacy/postgresql
-      tag: "14.17.0-debian-12-r3"
-      digest: sha256:277def15c4f58098f7f1829c60afc6a52e96ac92796d076dc5d06eecce761c26
-      pullPolicy: IfNotPresent
