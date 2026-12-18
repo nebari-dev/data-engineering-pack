@@ -4,8 +4,6 @@ Run from repository root after [Dagster setup](../../../addons/dagster/README.md
 
 ## Install code location
 
-Build the image from the same committed revision used for store initialization. The init Job needs access to a Python package index.
-
 Create `examples/ukeire/dagster.env` with these settings. Use `chmod 600 examples/ukeire/dagster.env` before entering credentials. Choose five distinct passwords using letters and digits and set `UKEIRE_INSTANCE_ID` to a new UUID. Reuse the file across upgrades.
 
 ```dotenv
@@ -27,7 +25,7 @@ export HELM_KUBECONTEXT="$KUBE_CONTEXT"
 export ENV_FILE=dagster.env
 ```
 
-For hosted demos, set `DAGSTER_IMAGE` to a tagged or digested image that Pods in `DAGSTER_NAMESPACE` can pull from a registry. Set `UKEIRE_SOURCE_REVISION` to the commit used to build that image.
+For hosted demos, set `DAGSTER_IMAGE` to a tagged or digested image that Pods in `DAGSTER_NAMESPACE` can pull from a registry.
 
 ### Local testing with Kind
 
@@ -43,7 +41,7 @@ UKEIRE_SOURCE_REVISION=$(git rev-parse HEAD)
 
 ### Initialize and deploy
 
-With Helm 4, add `HELM_VALIDATION_FLAGS=--skip-schema-validation` to the Make command.
+Set `UKEIRE_SOURCE_REVISION` to the commit used to build `DAGSTER_IMAGE`. The init Job needs access to a Python package index. With Helm 4, add `HELM_VALIDATION_FLAGS=--skip-schema-validation` to the Make command.
 
 ```sh
 export DAGSTER_IMAGE="${DAGSTER_IMAGE:?}"
@@ -93,18 +91,16 @@ helm upgrade dagster addons/dagster -n "${DAGSTER_NAMESPACE:?}" -f dagster-value
 
 ## Verify publication
 
-Run `make -C examples/ukeire dagster-check` to verify Dagster lists `ukeire_orders`. Open Dagster from Launchpad. For each step in the [demo scenario](running.md#demo-scenario), apply any listed source change with `make -C examples/ukeire`, then run the full `ukeire_orders` job for partition `1995-09`. Wait for each run to finish before changing source data.
+Run `make -C examples/ukeire dagster-check` to verify Dagster lists `ukeire_orders`. Open Dagster from Launchpad. For each step in the [demo scenario](running.md#demo-scenario), apply any listed source change with `make -C examples/ukeire` and run the full `ukeire_orders` job for partition `1995-09` to include preparation and validation. Wait for each run to finish before changing source data.
 
 * Inspect `order_contract` on `staged_orders`. A failed check blocks `accepted_orders`. Readers keep the previous delivery.
 * Reexecution stays bound to the original delivery. After correction, start a fresh run. Compare `accepted_orders` data versions after correction and replay.
 * If a newer delivery is already live, `accepted_orders` fails without recording a materialization for the older delivery.
 * [Check publication in PostgreSQL](running.md#inspecting-results) using the same environment file.
 
-Launching `accepted_orders` alone skips preparation and validation for that request. Partitioned checks are in preview. Dagster records native asset lineage. Marquez integration remains specific to Airflow.
-
 ## Teardown
 
-Drain queued and running Ukeire jobs. Remove only the Ukeire server and its tag limit from deployment values. Restore prior settings for an initially empty workspace. [Apply deployment values](#register-ukeire) and confirm other locations load before removing code and credentials. Store data has a [separate lifecycle](running.md#reset-and-teardown).
+Drain Ukeire runs. Remove its workspace entry and concurrency rule. Restore prior settings if the workspace was empty before Ukeire. [Apply the values](#register-ukeire) and verify other code locations still load, then uninstall Ukeire. [Clean up the store separately](running.md#reset-and-teardown).
 
 ```sh
 helm uninstall ukeire-code -n "${DAGSTER_NAMESPACE:?}" --wait

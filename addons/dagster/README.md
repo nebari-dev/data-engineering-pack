@@ -15,7 +15,7 @@ nebariapp:
 
 ## Install
 
-Set `KUBE_CONTEXT` to your Nebari context and `DAGSTER_NAMESPACE` to a dedicated namespace. Use Helm 3.18.6. With Helm 4, add `--skip-schema-validation` to `helm upgrade --install` for the chart's external schema references.
+Set `KUBE_CONTEXT` to your Nebari context and `DAGSTER_NAMESPACE` to a dedicated namespace. Use the Helm version pinned in [CI](../../.github/workflows/lint.yaml). With Helm 4, add `--skip-schema-validation` to `helm upgrade --install` for the chart's external schema references.
 
 ```sh
 export HELM_KUBECONTEXT="${KUBE_CONTEXT:?}"
@@ -33,10 +33,3 @@ kubectl --context "$KUBE_CONTEXT" -n "$DAGSTER_NAMESPACE" wait \
 ```
 
 Open Dagster from Launchpad and sign in with Keycloak. The workspace starts empty. To add a code location, follow the [Ukeire walkthrough](../../examples/ukeire/docs/dagster.md).
-
-## Operate
-
-- Upgrade with the same Helm command and retain `dagster-db` and its PostgreSQL volume.
-- Set run concurrency limits for cluster capacity. The default run queue has no limit.
-- View run events in Dagster and use Kubernetes Pod logs for stdout and stderr.
-- Review runtime licenses before redistribution. Dagster's PostgreSQL integration includes `psycopg2-binary`.
