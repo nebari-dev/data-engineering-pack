@@ -21,18 +21,11 @@ def run_store_command(tmp_path, mode="store-delete", **overrides):
         STORE_NAMESPACE="ukeire",
         STORE_OPERATION_TIMEOUT="17s",
         AIRFLOW_NAMESPACE="data-engineering",
-        SOURCE_DB_HOST="ukeire-store",
-        SOURCE_DB_PORT="5432",
         SOURCE_DB_NAME="tpch_source",
-        SOURCE_DB_SCHEMA="tpch_current",
         SOURCE_DB_USER="source_reader",
         SOURCE_DB_PASSWORD="source",
-        SOURCE_ADMIN_USER="postgres",
-        SOURCE_ADMIN_PASSWORD="admin",
         STORE_ADMIN_USER="postgres",
         STORE_ADMIN_PASSWORD="admin",
-        TARGET_DB_HOST="ukeire-store",
-        TARGET_DB_PORT="5432",
         TARGET_DB_NAME="orders_target",
         TARGET_DB_OWNER_ROLE="contract_owner",
         TARGET_PUBLISHER_USER="publisher",
@@ -110,14 +103,9 @@ def test_reset_scopes_confirmation_to_selected_store(tmp_path):
 @pytest.mark.parametrize(
     ("mode", "override"),
     [
-        ("store-up", {"TARGET_DB_HOST": "external-target"}),
         ("store-up", {"STORE_NAMESPACE": "other"}),
         ("store-up", {"STORE_NAMESPACE": "ukeire-demo", "AIRFLOW_NAMESPACE": "ukeire-demo"}),
         ("store-up", {"SOURCE_DB_NAME": "orders_target"}),
-        ("store-init", {"SOURCE_DB_HOST": "external-source"}),
-        ("store-init", {"TARGET_DB_HOST": "external-target"}),
-        ("store-delete", {"SOURCE_DB_HOST": "external-source"}),
-        ("store-delete", {"TARGET_DB_PORT": "15432"}),
         ("store-up", {"DAGSTER_NAMESPACE": "ukeire"}),
         ("store-init", {"DAGSTER_NAMESPACE": "ukeire"}),
         ("store-delete", {"DAGSTER_NAMESPACE": "ukeire"}),
@@ -126,17 +114,6 @@ def test_reset_scopes_confirmation_to_selected_store(tmp_path):
 def test_bundled_store_rejects_invalid_scope(tmp_path, mode, override):
     result, calls = run_store_command(tmp_path, mode, **override)
     assert result.returncode != 0
-    assert calls == []
-
-
-def test_store_up_requires_shared_administrator(tmp_path):
-    result, calls = run_store_command(
-        tmp_path,
-        mode="store-up",
-        SOURCE_ADMIN_PASSWORD="different-admin",
-    )
-    assert result.returncode != 0
-    assert "Shared PostgreSQL instance requires one administrator login" in result.stderr
     assert calls == []
 
 

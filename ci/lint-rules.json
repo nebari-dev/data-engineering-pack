@@ -9,6 +9,12 @@
       "args": ["-f", "values-nebari.yaml", "--set", "global.nebari.baseDomain=nebari.example.com", "--set", "marquez.postgresql.auth.existingSecret=data-eng-marquez-postgresql"]
     },
     {"name": "data-eng-nebari", "args": ["-f", "values-nebari.yaml"], "commonArgs": true},
+    {
+      "name": "data-eng-nebari-ca",
+      "args": ["-f", "values-nebari.yaml", "-f", "values-nebari-ca.yaml"],
+      "commonArgs": true,
+      "checkAirflowCATrust": true
+    },
     {"name": "data-eng-hardened", "args": ["-f", "values-nebari.yaml", "-f", "values-hardened.yaml"], "commonArgs": true},
     {"name": "data-eng-gitops", "args": ["-f", "values-nebari.yaml", "-f", "values-gitops.yaml"]},
     {"name": "data-eng-production", "args": ["-f", "values-production.yaml"]},
@@ -105,6 +111,13 @@
       "mustContain": ["airflow.keycloakWebSSO.oidcClientSecretName must resolve to \"custom-pack-airflow-oidc-client\""]
     },
     {
+      "name": "airflow-missing-pip-constraints",
+      "args": ["--set-string", "airflow.pipPackages.constraints="],
+      "commonArgs": true,
+      "includeProductionValues": false,
+      "mustContain": ["airflow.pipPackages.constraints is required"]
+    },
+    {
       "name": "marquez-missing-database-credentials",
       "args": ["-f", "values-nebari.yaml", "--set", "global.nebari.baseDomain=nebari.example.com"],
       "includeProductionValues": false,
@@ -146,6 +159,13 @@
     }
   ],
   "renderChecks": [
+    {
+      "name": "airflow-custom-image-tag",
+      "args": ["--set-string", "airflow.airflowVersion=3.4.42", "--set", "airflow.defaultAirflowRepository=registry.example.com/airflow", "--set-string", "airflow.defaultAirflowTag=2026.12.1", "--show-only", "charts/airflow/templates/api-server/api-server-deployment.yaml"],
+      "commonArgs": true,
+      "mustContain": ["image: registry.example.com/airflow:2026.12.1", "value: 'apache-airflow==3.4.42 --constraint "],
+      "mustNotContain": ["apache-airflow==2026.12.1"]
+    },
     {
       "name": "oidc-enabled",
       "args": ["-f", "values-nebari.yaml", "--show-only", "charts/airflow/templates/api-server/api-server-deployment.yaml"],

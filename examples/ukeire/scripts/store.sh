@@ -5,8 +5,11 @@ mode="${1:?Expected Ukeire deployment or source operation}"
 : "${KUBE_CONTEXT:?Set KUBE_CONTEXT explicitly}"
 kubectl_cmd=(kubectl --context "$KUBE_CONTEXT")
 store=("${kubectl_cmd[@]}" -n "$STORE_NAMESPACE")
+store_service=ukeire-store
+store_port=5432
+source_schema=tpch_current
 
-# Read named variables from exported Make settings. Keep passwords out of process arguments.
+# Read bare keys from exported Make settings. Keep passwords out of process arguments.
 ensure_config() {
     local target=("${kubectl_cmd[@]}" -n "$1")
     local kind="$2" name="$3" desired current
@@ -29,7 +32,6 @@ ensure_config() {
 }
 
 check_bundled_store() {
-    local expected_store=ukeire-store:5432
     if [[ ! "${TARGET_DB_OWNER_ROLE:-}" =~ ^[a-z_][a-z0-9_]{0,62}$ ]]; then
         printf 'TARGET_DB_OWNER_ROLE must be simple PostgreSQL identifier\n' >&2
         exit 1
@@ -43,17 +45,8 @@ check_bundled_store() {
         printf 'Use separate Dagster and store namespaces\n' >&2
         exit 1
     fi
-    if [ "$SOURCE_DB_HOST:$SOURCE_DB_PORT" != "$expected_store" ] ||
-        [ "$TARGET_DB_HOST:$TARGET_DB_PORT" != "$expected_store" ]; then
-        printf 'Bundled Ukeire store requires source and target at %s\n' "$expected_store" >&2
-        exit 1
-    fi
     if [ "$SOURCE_DB_NAME" = "$TARGET_DB_NAME" ]; then
         printf 'Source and target database names must differ\n' >&2
-        exit 1
-    fi
-    if [ "$SOURCE_DB_SCHEMA" != tpch_current ]; then
-        printf 'Bundled source uses tpch_current. Changing source requires separate setup.\n' >&2
         exit 1
     fi
 }
@@ -94,13 +87,14 @@ case "$mode" in
         require_runtime_passwords
         : "${DAGSTER_NAMESPACE:?Set DAGSTER_NAMESPACE explicitly}"
         : "${UKEIRE_INSTANCE_ID:?Set stable UUID for Dagster installation}"
+        store_host="$store_service.$STORE_NAMESPACE.svc"
         export DATACONTRACT_POSTGRES_USERNAME="$TARGET_READER_USER"
         export DATACONTRACT_POSTGRES_PASSWORD="$TARGET_READER_PASSWORD"
         ensure_config "$DAGSTER_NAMESPACE" secret ukeire-runtime \
             UKEIRE_INSTANCE_ID PGCONNECT_TIMEOUT PGOPTIONS \
-            "SOURCE_DB_HOST=$SOURCE_DB_HOST.$STORE_NAMESPACE.svc" SOURCE_DB_PORT SOURCE_DB_NAME \
-            SOURCE_DB_SCHEMA SOURCE_DB_USER SOURCE_DB_PASSWORD \
-            "TARGET_DB_HOST=$TARGET_DB_HOST.$STORE_NAMESPACE.svc" TARGET_DB_PORT TARGET_DB_NAME \
+            "SOURCE_DB_HOST=$store_host" "SOURCE_DB_PORT=$store_port" SOURCE_DB_NAME \
+            "SOURCE_DB_SCHEMA=$source_schema" SOURCE_DB_USER SOURCE_DB_PASSWORD \
+            "TARGET_DB_HOST=$store_host" "TARGET_DB_PORT=$store_port" TARGET_DB_NAME \
             TARGET_DB_SCHEMA TARGET_PUBLISHER_USER TARGET_PUBLISHER_PASSWORD \
             TARGET_VALIDATOR_USER TARGET_VALIDATOR_PASSWORD \
             DATACONTRACT_POSTGRES_USERNAME DATACONTRACT_POSTGRES_PASSWORD
@@ -108,16 +102,6 @@ case "$mode" in
     store-up)
         require_runtime_passwords
         : "${STORE_ADMIN_PASSWORD:?Set STORE_ADMIN_PASSWORD}"
-        if [ -z "${SOURCE_ADMIN_PASSWORD:-}" ]; then
-            SOURCE_ADMIN_PASSWORD="$STORE_ADMIN_PASSWORD"
-        fi
-        if {
-            [ "$SOURCE_ADMIN_USER" != "$STORE_ADMIN_USER" ] ||
-            [ "$SOURCE_ADMIN_PASSWORD" != "$STORE_ADMIN_PASSWORD" ];
-        }; then
-            printf 'Shared PostgreSQL instance requires one administrator login\n' >&2
-            exit 1
-        fi
         role_names=(administrator source_reader publisher reader validator)
         role_users=(
             "$STORE_ADMIN_USER" "$SOURCE_DB_USER" "$TARGET_PUBLISHER_USER"
@@ -152,8 +136,9 @@ case "$mode" in
             SOURCE_DB_USER SOURCE_DB_PASSWORD TARGET_PUBLISHER_USER TARGET_PUBLISHER_PASSWORD \
             TARGET_READER_USER TARGET_READER_PASSWORD TARGET_VALIDATOR_USER TARGET_VALIDATOR_PASSWORD
         ensure_config "$STORE_NAMESPACE" configmap ukeire-settings \
-            SOURCE_DB_HOST SOURCE_DB_PORT SOURCE_DB_NAME SOURCE_DB_SCHEMA \
-            TARGET_DB_HOST TARGET_DB_PORT TARGET_DB_NAME TARGET_DB_SCHEMA TARGET_DB_OWNER_ROLE \
+            "SOURCE_DB_HOST=$store_service" "SOURCE_DB_PORT=$store_port" "SOURCE_DB_SCHEMA=$source_schema" \
+            "TARGET_DB_HOST=$store_service" "TARGET_DB_PORT=$store_port" \
+            SOURCE_DB_NAME TARGET_DB_NAME TARGET_DB_SCHEMA TARGET_DB_OWNER_ROLE \
             PGCONNECT_TIMEOUT PGOPTIONS
         "${store[@]}" apply -f deploy/store-service.yaml
         "${store[@]}" set image --local -f deploy/store.yaml postgres="$POSTGRES_IMAGE" -o yaml |
@@ -167,18 +152,8 @@ case "$mode" in
             exit 1
         fi
         if [ -z "$existing_job" ]; then
-            init_image=${STORE_INIT_IMAGE:-}
-            if [ -z "$init_image" ]; then
-                init_image=$("${kubectl_cmd[@]}" -n "$AIRFLOW_NAMESPACE" get statefulsets,deployments \
-                    -l "tier=airflow,component=worker,release=$AIRFLOW_RELEASE" \
-                    -o 'jsonpath={range .items[*].spec.template.spec.containers[?(@.name=="worker")]}{.image}{"\n"}{end}' |
-                    sort -u)
-                if [[ -z "$init_image" || "$init_image" == *$'\n'* ]]; then
-                    printf 'Expected one distinct Airflow worker image for release %s\n' "$AIRFLOW_RELEASE" >&2
-                    exit 1
-                fi
-            fi
-            source_revision=${UKEIRE_SOURCE_REVISION:-HEAD}
+            : "${STORE_INIT_IMAGE:?Set STORE_INIT_IMAGE}"
+            source_revision=${UKEIRE_SOURCE_REVISION:?Set UKEIRE_SOURCE_REVISION to deployed commit}
             if ! revision=$(git rev-parse --quiet --verify --end-of-options "${source_revision}^{commit}"); then
                 printf 'UKEIRE_SOURCE_REVISION=%s is not a commit in the local DE Pack checkout.\n' \
                     "$source_revision" >&2
@@ -196,7 +171,7 @@ case "$mode" in
                 --from-file=bootstrap.tar.gz="$bundle_dir/bootstrap.tar.gz" \
                 --dry-run=client -o yaml | "${store[@]}" apply --server-side -f -
             "${store[@]}" set image --local -f deploy/init-job.yaml -o yaml \
-                source="$POSTGRES_IMAGE" initialize="$init_image" |
+                source="$POSTGRES_IMAGE" initialize="$STORE_INIT_IMAGE" |
                 "${store[@]}" create -f -
             printf 'Initializing Ukeire store from %s\n' "$revision"
         fi
@@ -244,7 +219,7 @@ case "$mode" in
             --ignore-not-found
         ;;
     store-port-forward)
-        "${store[@]}" port-forward --address 127.0.0.1 service/ukeire-store "$STORE_LOCAL_PORT:5432"
+        "${store[@]}" port-forward --address 127.0.0.1 "service/$store_service" "$STORE_LOCAL_PORT:$store_port"
         ;;
     source-apply-total-change | source-apply-line-change | source-reset)
         if [ "$(init_job_state)" != complete ]; then

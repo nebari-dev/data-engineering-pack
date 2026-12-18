@@ -119,17 +119,9 @@ Keycloak login before any request reaches the Service.
 
 Airflow uses its own Keycloak OAuth login, so its RBAC knows who the user is.
 The operator provisions the Keycloak client and writes its credentials to a
-Secret named `<NebariApp name>-oidc-client`. The demo profile turns this on
-with `defaultRole: Admin`, so every Keycloak user is an Airflow admin. Lower it
-on any shared cluster:
-
-```yaml
-airflow:
-  keycloakWebSSO:
-    enabled: true
-    oidcClientSecretName: "{{ .Release.Name }}-nebari-data-engineering-pack-airflow-oidc-client"
-    defaultRole: Viewer
-```
+Secret named `<NebariApp name>-oidc-client`. Only members of the
+`airflow-admin`, `airflow-op`, `airflow-user` and `airflow-viewer` Keycloak
+groups can sign in. Add yourself to `airflow-admin` before the first login.
 
 Rendering fails if `oidcClientSecretName` does not match the Secret the operator
 will create, and the error names the expected value.

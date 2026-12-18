@@ -80,8 +80,9 @@ under `nebariapp.<component>.hostname`.
 - A checkout of this repository, Helm, and `kubectl` access to create resources
   in the target namespace.
 - A Marquez database password and a Keycloak user for validating access.
-  Review [Airflow role mapping](https://packs.nebari.dev/data-engineering-pack/airflow/) before granting users access:
-  the demo profile assigns the Airflow Admin role by default.
+  Add Airflow users to the `airflow-admin`, `airflow-op`, `airflow-user` or `airflow-viewer`
+  Keycloak group. Other users cannot sign in to Airflow; see
+  [roles and groups](https://packs.nebari.dev/data-engineering-pack/airflow/#roles-and-groups).
 
 ### Install
 

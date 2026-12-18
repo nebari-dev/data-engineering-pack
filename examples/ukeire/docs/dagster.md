@@ -31,7 +31,8 @@ Create a private `examples/ukeire/dagster.env` once. Set distinct passwords for 
     python3 -c 'import uuid; print("UKEIRE_INSTANCE_ID=" + str(uuid.uuid4()))'
   } > examples/ukeire/dagster.env
 )
-make -C examples/ukeire ENV_FILE=dagster.env STORE_INIT_IMAGE="$DAGSTER_IMAGE" store-up store-init dagster-secret
+make -C examples/ukeire ENV_FILE=dagster.env \
+  UKEIRE_SOURCE_REVISION="$(git rev-parse HEAD)" store-up store-init dagster-secret
 
 make -C examples/ukeire ENV_FILE=dagster.env dagster-deploy
 ```

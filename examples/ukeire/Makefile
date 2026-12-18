@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 
-ENV_FILE ?= example.env
+ENV_FILE ?= $(or $(wildcard local.env),example.env)
 include $(ENV_FILE)
 ifneq ($(ENV_FILE),example.env)
 include example.env

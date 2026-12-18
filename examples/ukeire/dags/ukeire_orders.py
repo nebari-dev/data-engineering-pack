@@ -86,13 +86,12 @@ def run_delivery(command: str, request: str, parent: str) -> None:
         from airflow.providers.openlineage import conf as lineage_conf
 
         transport = lineage_conf.transport()
-        if transport.get("type") != "http":
-            raise ValueError("Ukeire requires Airflow OpenLineage HTTP transport")
-        env.update(OPENLINEAGE_PARENT_ID=parent, OPENLINEAGE_URL=transport["url"])
-        if endpoint := transport.get("endpoint"):
-            env["OPENLINEAGE_ENDPOINT"] = endpoint
-        if api_key := (transport.get("auth") or {}).get("apiKey"):
-            env["OPENLINEAGE_API_KEY"] = api_key
+        if transport.get("type") == "http" and (url := transport.get("url")):
+            env.update(OPENLINEAGE_PARENT_ID=parent, OPENLINEAGE_URL=url)
+            if endpoint := transport.get("endpoint"):
+                env["OPENLINEAGE_ENDPOINT"] = endpoint
+            if api_key := (transport.get("auth") or {}).get("apiKey"):
+                env["OPENLINEAGE_API_KEY"] = api_key
 
     subprocess.run(
         [str(venv / "bin/python"), "-m", "contract_delivery", command, request],

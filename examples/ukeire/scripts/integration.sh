@@ -90,6 +90,7 @@ docker exec -i "$source_container" psql -X --single-transaction -v ON_ERROR_STOP
 source_address="$(docker port "$source_container" 5432/tcp)"
 target_address="$(docker port "$target_container" 5432/tcp)"
 export SOURCE_DB_HOST="$POSTGRES_BIND_HOST" SOURCE_DB_PORT="${source_address##*:}"
+export SOURCE_DB_SCHEMA=tpch_current
 export TARGET_DB_HOST="$POSTGRES_BIND_HOST" TARGET_DB_PORT="${target_address##*:}"
 export DATACONTRACT_POSTGRES_USERNAME="$TARGET_READER_USER"
 export DATACONTRACT_POSTGRES_PASSWORD="$TARGET_READER_PASSWORD"
