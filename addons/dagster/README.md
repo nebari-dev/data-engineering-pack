@@ -1,10 +1,10 @@
 # Dagster on Nebari
 
-Use one dedicated namespace and one trusted team. Any user who can sign in through Keycloak can launch runs by default. On shared clusters, set `nebariapp.auth.groups` to the groups allowed to use Dagster. Restrict direct access to internal Services.
+Install Dagster as a separate Helm release on Nebari. The chart includes PostgreSQL for Dagster metadata and registers Dagster in Launchpad.
 
-Run from repository root with Helm 3.18.6. With Helm 4, add `--skip-schema-validation` to `helm upgrade --install` because chart schemas contain external references. Set `KUBE_CONTEXT` and `DAGSTER_NAMESPACE` for your Nebari cluster.
+## Configure
 
-Save these settings as `dagster-values.yaml`. Choose a hostname covered by gateway DNS and TLS. Set `groups` to `[]` to allow all authenticated users.
+From the repository root, save `dagster-values.yaml` with a hostname covered by Nebari gateway DNS and TLS. On a shared cluster, list the Keycloak groups allowed to launch runs. `groups: []` allows every authenticated user. Restrict direct access to internal Dagster Services.
 
 ```yaml
 nebariapp:
@@ -12,6 +12,10 @@ nebariapp:
   auth:
     groups: [<keycloak-group>]
 ```
+
+## Install
+
+Set `KUBE_CONTEXT` to your Nebari context and `DAGSTER_NAMESPACE` to a dedicated namespace. Use Helm 3.18.6. With Helm 4, add `--skip-schema-validation` to `helm upgrade --install` for the chart's external schema references.
 
 ```sh
 export HELM_KUBECONTEXT="${KUBE_CONTEXT:?}"
@@ -24,10 +28,15 @@ openssl rand -hex 32 | tr -d '\n' |
     --from-file=postgresql-password=/dev/stdin
 helm upgrade --install dagster addons/dagster -n "$DAGSTER_NAMESPACE" \
   -f dagster-values.yaml --wait
-kubectl --context "$KUBE_CONTEXT" -n "$DAGSTER_NAMESPACE" get nebariapp dagster \
-  -o jsonpath='{range .status.conditions[*]}{.type}={.status}{"\n"}{end}'
+kubectl --context "$KUBE_CONTEXT" -n "$DAGSTER_NAMESPACE" wait \
+  --for=condition=Ready nebariapp/dagster --timeout=5m
 ```
 
-Keep database Secret across upgrades. Confirm Ready, RoutingReady, TLSReady and AuthReady, then open Dagster in Launchpad. Default workspace starts empty. Upstream chart allows unlimited concurrent runs. Set limits in deployment values to match cluster capacity.
+Open Dagster from Launchpad and sign in with Keycloak. The workspace starts empty. To add a code location, follow the [Ukeire walkthrough](../../examples/ukeire/docs/dagster.md).
 
-Dagster stores structured events in PostgreSQL. Use Kubernetes logs for worker output. Review runtime licenses before redistribution. Dagster PostgreSQL integration includes `psycopg2-binary`.
+## Operate
+
+- Upgrade with the same Helm command and retain `dagster-db` and its PostgreSQL volume.
+- Set run concurrency limits for cluster capacity. The default run queue has no limit.
+- View run events in Dagster and use Kubernetes Pod logs for stdout and stderr.
+- Review runtime licenses before redistribution. Dagster's PostgreSQL integration includes `psycopg2-binary`.
