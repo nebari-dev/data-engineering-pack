@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import hashlib
 import json
 import re
 import subprocess
@@ -29,6 +30,32 @@ def render_args(rule, common_args):
     if rule.get("commonArgs"):
         args.extend(common_args)
     return args
+
+
+def marquez_config_checksum(name, args):
+    output = Path(tempfile.gettempdir()) / f"{name}.yaml"
+    helm_template("checksum", args, output)
+    docs = [doc for doc in yaml.safe_load_all(output.read_text()) if doc]
+    config = next(doc for doc in docs if doc["kind"] == "ConfigMap"
+                  and doc["metadata"]["name"] == "checksum-marquez-config")["data"]["config.yml"]
+    deployment = next(doc for doc in docs if doc["kind"] == "Deployment"
+                      and doc["metadata"]["name"] == "checksum-marquez")
+    checksum = deployment["spec"]["template"]["metadata"].get("annotations", {}).get("checksum/config")
+    if checksum != hashlib.sha256(config.encode()).hexdigest():
+        raise AssertionError(f"{name}: Marquez checksum/config must be the SHA-256 of config.yml, got {checksum!r}")
+    return checksum
+
+
+def assert_marquez_config_checksum(common_args):
+    # Marquez reads config.yml only at startup: a config change must replace
+    # the pod, and an unchanged render must not.
+    def retention(enabled):
+        return ["--set", f"marquez.marquez.dbRetention.enabled={enabled}", *common_args]
+    disabled = marquez_config_checksum("checksum-retention-disabled", retention("false"))
+    if marquez_config_checksum("checksum-retention-disabled-again", retention("false")) != disabled:
+        raise AssertionError("Marquez checksum/config changed between identical renders")
+    if marquez_config_checksum("checksum-retention-enabled", retention("true")) == disabled:
+        raise AssertionError("Marquez checksum/config did not change with the retention setting")
 
 
 def assert_contains(path, needles):
@@ -101,6 +128,43 @@ def assert_bootstrap_jobs(path, release, expected):
                                  f"must be after the migration hook (wave {migration_wave}), got {wave}")
 
 
+def assert_airflow_ca_trust(path):
+    deployment = next(
+        (doc for doc in yaml.safe_load_all(path.read_text())
+         if doc and doc["kind"] == "Deployment"
+         and doc["metadata"].get("labels", {}).get("component") == "api-server"),
+        None,
+    )
+    if deployment is None:
+        raise AssertionError(f"{path}: expected Airflow API server Deployment")
+    pod = deployment["spec"]["template"]["spec"]
+
+    bundle = next(
+        (volume for volume in pod.get("volumes", [])
+         if volume.get("configMap", {}).get("name") == "nebari-trust-bundle"),
+        {},
+    )
+    config_map = bundle.get("configMap", {})
+    cert_file = next(
+        (item["path"] for item in config_map.get("items", [])
+         if item["key"] == "ca-certificates.crt"),
+        None,
+    )
+    if config_map.get("optional", False) or not cert_file:
+        raise AssertionError(f"{path}: API server must require nebari-trust-bundle key ca-certificates.crt")
+
+    api = next(container for container in pod["containers"] if container["name"] == "api-server")
+    mount = next((m for m in api.get("volumeMounts", []) if m["name"] == bundle["name"]), {})
+    if not mount.get("readOnly") or "subPath" in mount or "subPathExpr" in mount:
+        raise AssertionError(f"{path}: API server must mount trust bundle as read only directory")
+
+    bundle_path = f"{mount['mountPath'].rstrip('/')}/{cert_file}"
+    env = {entry["name"]: entry.get("value") for entry in api.get("env", [])}
+    for name in ("REQUESTS_CA_BUNDLE", "SSL_CERT_FILE"):
+        if env.get(name) != bundle_path:
+            raise AssertionError(f"{path}: API server {name} must point to {bundle_path}")
+
+
 def expect_failure(name, args, must_contain=()):
     out_path = Path(tempfile.gettempdir()) / f"{name}.yaml"
     err_path = Path(tempfile.gettempdir()) / f"{name}.err"
@@ -136,6 +200,8 @@ def main():
         run(["kubeconform", "-strict", "-ignore-missing-schemas", str(output)])
         if "bootstrapJobs" in profile:
             assert_bootstrap_jobs(output, profile["name"], profile["bootstrapJobs"])
+        if profile.get("checkAirflowCATrust"):
+            assert_airflow_ca_trust(output)
 
     gitops_a = Path(tempfile.gettempdir()) / "gitops-a.yaml"
     gitops_b = Path(tempfile.gettempdir()) / "gitops-b.yaml"
@@ -157,6 +223,8 @@ def main():
         if failure.get("commonArgs"):
             args.extend(common_args)
         expect_failure(failure["name"], args, failure.get("mustContain", []))
+
+    assert_marquez_config_checksum(common_args)
 
     for check in rules["renderChecks"]:
         output = Path(tempfile.gettempdir()) / f"{check['name']}.yaml"

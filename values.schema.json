@@ -177,9 +177,17 @@
             "oidcClientSecretName": {
               "type": "string"
             },
+            "roleGroups": {
+              "type": "object",
+              "description": "Keycloak groups that grant each Airflow role. A bare name is a top-level group. Matching is exact.",
+              "additionalProperties": {
+                "type": "array",
+                "items": {"type": "string", "minLength": 1}
+              }
+            },
             "defaultRole": {
               "type": "string",
-              "enum": ["Admin", "Op", "User", "Viewer", "Public"]
+              "enum": ["", "Admin", "Op", "User", "Viewer", "Public"]
             },
             "internalIssuerURL": {
               "type": "string",
