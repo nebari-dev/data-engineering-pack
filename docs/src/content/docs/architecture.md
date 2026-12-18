@@ -7,25 +7,25 @@ description: "Components, traffic paths, lineage data flow, and where state live
 
 ```text
                        Nebari platform
-  ┌───────────────────────────────────────────────────────────┐
+  ┌────────────────────────────────────────────────────────────┐
   │  nebari-operator   Envoy Gateway   cert-manager   Keycloak │
-  └──────┬───────────────────┬──────────────────────────┬─────┘
+  └──────┬───────────────────┬──────────────────────────┬──────┘
          │ reconciles        │ routes + TLS             │ OIDC
          ▼                   ▼                          │
-  ┌─────────────────────────────────────────────────────┴─────┐
+  ┌─────────────────────────────────────────────────────┴──────┐
   │  data-engineering namespace (nebari.dev/managed=true)      │
   │                                                            │
-  │  NebariApp ×3 ──► HTTPRoute, Certificate, Keycloak client   │
+  │  NebariApp ×3: HTTPRoutes, TLS, Keycloak clients           │
+  │  Launchpad: Airflow and Marquez Web                        │
   │                                                            │
-  │  Airflow                         Marquez                   │
-  │   api-server  ◄── users           web  ◄── users            │
-  │   scheduler                        │                       │
-  │   dag-processor                    ▼                       │
-  │   triggerer                       api  ◄── API clients      │
-  │   workers ── OpenLineage ────────► │                        │
-  │     │                              ▼                       │
-  │     ▼                          PostgreSQL                  │
-  │  PostgreSQL, Redis                                         │
+  │  Airflow API server ◄── users     Marquez Web ◄── users    │
+  │  Scheduler, DAG processor             │                    │
+  │  Triggerer, workers                   ▼                    │
+  │  Airflow ── OpenLineage ─────────► Marquez API ◄── clients │
+  │    │                                  │                    │
+  │    ▼                                  ▼                    │
+  │  PostgreSQL (metadata)            Marquez PostgreSQL       │
+  │  Redis (Celery broker)                                     │
   └────────────────────────────────────────────────────────────┘
 ```
 
@@ -42,9 +42,10 @@ description: "Components, traffic paths, lineage data flow, and where state live
 
 ## Request paths
 
+These paths describe the Nebari demo and production profiles.
+
 - **Airflow UI.** Browser to `airflow.<baseDomain>`, through Envoy Gateway, to
-  the Airflow API server on port 8080. The gateway does not enforce login. Airflow
-  runs its own Keycloak OAuth flow so its RBAC knows the user and their groups.
+  the Airflow API server on port 8080. Airflow handles Keycloak login through FAB OAuth and maps groups to application roles.
 - **Marquez Web.** Browser to `lineage.<baseDomain>`, through Envoy Gateway,
   which enforces Keycloak login, to Marquez Web on port 80. Marquez Web calls the
   Marquez API inside the cluster.
@@ -56,9 +57,8 @@ See [Auth Flow](/auth-flow/) for the login sequence.
 
 ## Lineage data flow
 
-1. An Airflow task runs.
-2. The OpenLineage provider builds start and complete events describing the
-   job, the run, and its input and output datasets.
+1. A DAG run or task changes state in Airflow.
+2. The OpenLineage provider emits run events. Task events can include input and output datasets.
 3. The provider posts them to `airflow.openlineage.transport.url` plus
    `transport.endpoint`. By default that is
    `http://<release>-marquez:80/api/v1/lineage`, inside the cluster.
