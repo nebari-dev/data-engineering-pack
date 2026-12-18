@@ -5,44 +5,45 @@ description: "Components, traffic paths, lineage data flow, and where state live
 
 ## Components
 
-```text
-                       Nebari platform
-  ┌────────────────────────────────────────────────────────────┐
-  │  nebari-operator   Envoy Gateway   cert-manager   Keycloak │
-  └──────┬───────────────────┬─────────────────────────────────┘
-         │ reconciles        │ routes + TLS
-         │                   ┬─────────────────────────────────────┐
-  ┌──────┴───────────────────┴─────────────────────────────────┐   │
-  │  data-engineering namespace (nebari.dev/managed=true)      │   │
-  │                                                            │   │
-  │  NebariApp ×3: HTTPRoutes, TLS, Keycloak clients           │   │
-  │  Launchpad: Airflow and Marquez Web                        │   │
-  │                                                            │   │
-  │  Airflow API server ◄── users     Marquez Web ◄── users    │   │
-  │  Scheduler, DAG processor             │                    │   │
-  │  Triggerer, workers                   ▼                    │   │
-  │  Airflow ── OpenLineage ─────────► Marquez API ◄── clients │   │
-  │    │                                  │                    │   │
-  │    ▼                                  ▼                    │   │
-  │  PostgreSQL (metadata)            Marquez PostgreSQL       │   │
-  │  Redis (Celery broker)                                     │   │
-  └────────────────────────────────────────────────────────────┘   │
-                                                                   │
-  ┌────────────────────────────────────────────────────────────┐   │
-  │  Dagster namespace (nebari.dev/managed=true)               │   │
-  │  NebariApp: webserver route and Launchpad tile             │   │
-  │                                                            │   │
-  │  Webserver ◄───────────────────────────────────────────────┤───┘
-  │    │ queues runs                                           │
-  │    ▼                                                       │
-  │  Dagster PostgreSQL ◄── run events ── Kubernetes run Jobs  │
-  │    │ queued runs                            ▲              │
-  │    ▼                                        │ launches     │
-  │  Dagster daemon ────────────────────────────┘              │
-  │                                                            │
-  │  Webserver and daemon ──gRPC──► optional code location     │
-  └────────────────────────────────────────────────────────────┘
-```
+<pre tabindex="0" aria-label="Nebari component and routing diagram" style="overflow-x: auto; line-height: 1.25">
+┌─────────────────────────────────────────────────────┐
+│ Nebari platform                                     │
+│ nebari-operator · cert-manager · Keycloak           │
+│ Envoy Gateway routes to each managed namespace      │
+└─────────────────────────────────────────────────────┘
+
+ Envoy Gateway → Airflow API / Marquez Web and API
+┌─────────────────────────────────────────────────────┐
+│ DE Pack namespace (nebari.dev/managed=true)         │
+│ NebariApp ×3 · Launchpad: Airflow and Marquez Web   │
+│                                                     │
+│ Airflow                      Marquez Web            │
+│  API server, scheduler,           │                 │
+│  DAG processor, triggerer,        ▼                 │
+│  workers                      Marquez API           │
+│                                   ▲    │            │
+│ Airflow ── OpenLineage ───────────┘    │            │
+│    │                                   ▼            │
+│    ▼                             Marquez PostgreSQL │
+│ PostgreSQL & Redis                                  │
+└─────────────────────────────────────────────────────┘
+
+ Envoy Gateway → Dagster webserver
+┌─────────────────────────────────────────────────────┐
+│ Dagster namespace (nebari.dev/managed=true)         │
+│ NebariApp · Launchpad: Dagster                      │
+│                                                     │
+│ Webserver                                           │
+│   │ queues runs                                     │
+│   ▼                                                 │
+│ Dagster PostgreSQL ◄── events ── Kubernetes Jobs    │
+│   │ queued runs                         ▲           │
+│   ▼                                     │ launches  │
+│ Dagster daemon ─────────────────────────┘           │
+│                                                     │
+│ Webserver and daemon ── gRPC ──► code location      │
+└─────────────────────────────────────────────────────┘
+</pre>
 
 | Component | Source | Role |
 | --- | --- | --- |
@@ -98,6 +99,7 @@ other side. See [OpenLineage and Marquez](/lineage/).
 | Airflow task logs | Pod or volume | Local logs by default. Configure [remote logging](/airflow/#remote-logs) for production. |
 | DAG code | GitSync or image | GitSync or image |
 | Marquez lineage | Chart-managed PostgreSQL | External PostgreSQL |
+| Dagster metadata and run events | Add-on PostgreSQL with the `dagster-db` Secret | External PostgreSQL can be configured in the add-on |
 | Keycloak client credentials | Operator-created Secret | Operator-created Secret |
 
 The chart does not back up production state. The teams that run those external
