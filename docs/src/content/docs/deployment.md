@@ -108,8 +108,9 @@ synchronization, provision Secrets referenced by selected configuration through
 External Secrets, Sealed Secrets, SOPS or cluster secret manager.
 
 Migration Job runs as `Sync` hook in wave `0`, alongside database resources.
-Airflow API server, scheduler, DAG processor, triggerer and workers sync in
-wave `1`, after migration succeeds. Optional user creation runs in wave `2`,
+Airflow API server, scheduler, DAG processor, triggerer, workers and any
+chart managed DAG and log claims sync in wave `1`, after migration succeeds.
+Optional user creation runs in wave `2`,
 after workload readiness. Nebari SSO profile disables user creation. Both Jobs disable Helm hooks,
 Kubernetes TTL cleanup and shared environment injection.
 `BeforeHookCreation` deletes existing Job before creating its replacement.

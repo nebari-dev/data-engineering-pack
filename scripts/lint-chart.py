@@ -127,6 +127,13 @@ def assert_bootstrap_jobs(path, release, expected):
             raise AssertionError(f"{doc['metadata']['name']}: waits for migrations, so its sync wave "
                                  f"must be after the migration hook (wave {migration_wave}), got {wave}")
 
+    for doc in docs:
+        if (doc["kind"] == "PersistentVolumeClaim"
+                and doc["metadata"].get("labels", {}).get("component") in ("dags-pvc", "logs-pvc")):
+            wave = doc["metadata"].get("annotations", {}).get("argocd.argoproj.io/sync-wave", "0")
+            if wave != "1":
+                raise AssertionError(f"{doc['metadata']['name']}: must sync with its Airflow pods in wave 1, got {wave}")
+
 
 def assert_airflow_ca_trust(path):
     deployment = next(
