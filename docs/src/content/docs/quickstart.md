@@ -88,6 +88,8 @@ Open `https://airflow.<baseDomain>/` and choose **Sign In with keycloak**.
 
 - Load your own DAGs with [GitSync](/airflow/#dag-delivery).
 - Run the DAG-based lineage check in [Smoke Test](/lineage/#smoke-test).
+- Try [Ukeire](https://github.com/nebari-dev/data-engineering-pack/blob/main/examples/ukeire/README.md),
+  an optional Airflow example that validates monthly order data before publishing it.
 - Move to a [hardened or production profile](/deployment/).
 
 ## Clean up
