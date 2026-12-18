@@ -291,6 +291,27 @@ airflow:
   # Use chart-managed PostgreSQL/Redis for scaffold convenience.
   postgresql:
     enabled: true
+    image: &bundledPostgresqlImage
+      registry: docker.io
+      repository: library/postgres
+      tag: "17.12-bookworm"
+      digest: sha256:d37cf83f425854e3332fe14def56d7f1562ee512fe7b7888b9754e3b62d32a85
+      pullPolicy: IfNotPresent
+    primary: &bundledPostgresqlCompatibility
+      command:
+        - /bin/bash
+        - -ec
+        - |
+          {{ include "nebari-data-engineering-pack.postgresql.start" . | indent 2 | trim }}
+      initdb:
+        scripts:
+          00-application-role.sql: |
+            {{ include "nebari-data-engineering-pack.postgresql.applicationRole" . | indent 2 | trim }}
+      extraVolumeMounts: |
+        {{- if not .Values.primary.persistence.enabled }}
+        - name: data
+          mountPath: {{ .Values.primary.persistence.mountPath }}
+        {{- end }}
   redis:
     enabled: true
   # GitOps-friendly behavior: avoid Helm hook jobs that can deadlock with
@@ -381,12 +402,7 @@ marquez:
     enabled: true
     # Avoid colliding with Airflow's data-eng-postgresql service/statefulset.
     nameOverride: marquez-postgresql
-    image:
-      registry: docker.io
-      repository: library/postgres
-      tag: "17.12-bookworm"
-      digest: sha256:d37cf83f425854e3332fe14def56d7f1562ee512fe7b7888b9754e3b62d32a85
-      pullPolicy: IfNotPresent
+    image: *bundledPostgresqlImage
     auth:
       username: marquez
       # Supply a password or an existing Secret containing password and postgres-password.
@@ -395,34 +411,7 @@ marquez:
       database: marquez
     resources: {}
     primary:
-      command:
-        - /bin/bash
-        - -ec
-        - |
-          # Keep postgres as administrator and create the Marquez login at initialization.
-          source /usr/local/bin/docker-entrypoint.sh
-          if [ "${POSTGRES_USER:-postgres}" != postgres ]; then
-            file_env POSTGRES_PASSWORD
-            file_env POSTGRES_POSTGRES_PASSWORD
-            export MARQUEZ_DB_USER="$POSTGRES_USER" MARQUEZ_DB_PASSWORD="$POSTGRES_PASSWORD"
-            export POSTGRES_USER=postgres POSTGRES_PASSWORD="$POSTGRES_POSTGRES_PASSWORD"
-          fi
-          exec docker-entrypoint.sh postgres
-      initdb:
-        scripts:
-          00-marquez-role.sql: |
-            \getenv marquez_user MARQUEZ_DB_USER
-            \getenv marquez_password MARQUEZ_DB_PASSWORD
-            \getenv marquez_database POSTGRES_DB
-            \if :{?marquez_user}
-            CREATE ROLE :"marquez_user" LOGIN PASSWORD :'marquez_password';
-            ALTER DATABASE :"marquez_database" OWNER TO :"marquez_user";
-            \endif
-      extraVolumeMounts: |
-        {{- if not .Values.primary.persistence.enabled }}
-        - name: data
-          mountPath: {{ .Values.primary.persistence.mountPath }}
-        {{- end }}
+      <<: *bundledPostgresqlCompatibility
       persistence:
         enabled: true
         size: 8Gi
