@@ -108,7 +108,3 @@ marquez:
       limits:
         cpu: 1
         memory: 1Gi
-    primary:
-      persistence:
-        enabled: true
-        size: 20Gi

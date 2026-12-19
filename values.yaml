@@ -354,7 +354,6 @@ marquez:
       enabled: false
       frequencyMins: 15
       numberOfRowsPerBatch: 1000
-      retentionDays: 7
     port: 5000
     adminPort: 5001
     migrateOnStartup: true

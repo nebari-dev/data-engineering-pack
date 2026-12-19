@@ -1,45 +1,25 @@
-# Nebari deployment profile for nebari-data-engineering-pack.
-
-global:
-  nebari:
-    # Required: set this to your Nebari base domain.
-    baseDomain: ""
-
 airflow:
+  workers:
+    celery:
+      persistence:
+        size: 2Gi
+      logGroomerSidecar:
+        retentionDays: 7
+  triggerer:
+    persistence:
+      size: 1Gi
+    logGroomerSidecar:
+      retentionDays: 7
   openlineage:
     namespace: "data-platform"
   keycloakWebSSO:
     enabled: true
     oidcClientSecretName: "{{ .Release.Name }}-nebari-data-engineering-pack-airflow-oidc-client"
-  # Keycloak supplies user registration.
   createUserJob:
     enabled: false
 
-  # Keep ingress off; NebariApp handles routing + auth.
-  ingress:
-    enabled: false
-    web:
-      enabled: false
-    apiServer:
-      enabled: false
-
-networkPolicy:
-  enabled: false
-  allowedNamespaces: []
-
 marquez:
-  service:
-    type: ClusterIP
   postgresql:
-    auth:
-      username: marquez
-      # Supply a password or an existing Secret containing password and postgres-password.
-      password: ""
-      existingSecret: ""
-      database: marquez
-    resources: {}
     primary:
       persistence:
-        enabled: true
-        size: 20Gi
-        storageClass: ""
+        size: 2Gi
