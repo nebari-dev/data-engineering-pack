@@ -227,7 +227,6 @@ airflow:
       credentialsSecret: ""
       sshKeySecret: ""
 
-  # OpenLineage instrumentation defaults.
   config:
     core:
       # Allow DAG repos that ship a local ./plugins directory.
@@ -236,52 +235,13 @@ airflow:
       disabled: "False"
       namespace: "{{ .Values.openlineage.namespace }}"
       transport: >-
-        {"type":"http","url":"{{ if .Values.openlineage.transport.url }}{{ .Values.openlineage.transport.url }}{{ else }}http://{{ .Release.Name }}-marquez:80{{ end }}","endpoint":"{{ .Values.openlineage.transport.endpoint }}"}
+        {{ include "nebari-data-engineering-pack.airflowOpenLineageTransport" . }}
 
   extraEnv: |
-    {{- if .Values.pipPackages.installAtRuntime }}
-    {{- $constraints := required "airflow.pipPackages.constraints is required when airflow.pipPackages.installAtRuntime=true" (.Values.pipPackages.constraints | default "" | trim) -}}
-    {{- $reqs := .Values.pipPackages.base | default (list) -}}
-    {{- range $profile := (.Values.pipPackages.enabledProfiles | default (list)) }}
-    {{- $reqs = concat $reqs (index $.Values.pipPackages.profiles $profile | default (list)) -}}
-    {{- end }}
-    - name: _PIP_ADDITIONAL_REQUIREMENTS
-      value: 'apache-airflow=={{ .Values.airflowVersion }} --constraint {{ $constraints }} {{ join " " (uniq $reqs) }}'
-    {{- end }}
-    - name: AIRFLOW_KEYCLOAK_ENABLED
-      value: "{{ .Values.keycloakWebSSO.enabled }}"
-    {{- if and .Values.keycloakWebSSO.enabled .Values.keycloakWebSSO.oidcClientSecretName }}
-    - name: AIRFLOW_KEYCLOAK_CLIENT_ID
-      valueFrom:
-        secretKeyRef:
-          name: "{{ tpl .Values.keycloakWebSSO.oidcClientSecretName . }}"
-          key: client-id
-          optional: true
-    - name: AIRFLOW_KEYCLOAK_CLIENT_SECRET
-      valueFrom:
-        secretKeyRef:
-          name: "{{ tpl .Values.keycloakWebSSO.oidcClientSecretName . }}"
-          key: client-secret
-          optional: true
-    - name: AIRFLOW_KEYCLOAK_ISSUER_URL
-      valueFrom:
-        secretKeyRef:
-          name: "{{ tpl .Values.keycloakWebSSO.oidcClientSecretName . }}"
-          key: issuer-url
-          optional: true
-    - name: AIRFLOW_AUTH_DEFAULT_ROLE
-      value: "{{ .Values.keycloakWebSSO.defaultRole }}"
-    - name: AIRFLOW_KEYCLOAK_ROLE_GROUPS
-      value: {{ .Values.keycloakWebSSO.roleGroups | default dict | toJson | quote }}
-    - name: AIRFLOW_KEYCLOAK_INTERNAL_ISSUER_URL
-      value: "{{ .Values.keycloakWebSSO.internalIssuerURL }}"
-    {{- end }}
+    {{ include "nebari-data-engineering-pack.airflowExtraEnv" . }}
 
   extraEnvFrom: |
-    {{- if and .Values.connections.enabled (or .Values.connections.existingSecretName (gt (len .Values.connections.entries) 0)) }}
-    - secretRef:
-        name: "{{ if .Values.connections.existingSecretName }}{{ .Values.connections.existingSecretName }}{{ else }}{{ .Release.Name }}-airflow-connections{{ end }}"
-    {{- end }}
+    {{ include "nebari-data-engineering-pack.airflowExtraEnvFrom" . }}
 
   # Configure Airflow FAB authentication according to keycloakWebSSO.enabled.
   apiServer:
