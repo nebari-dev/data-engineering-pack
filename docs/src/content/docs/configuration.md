@@ -40,7 +40,7 @@ There is one block per route: `nebariapp.airflow`, `nebariapp.marquez`, and
 | `nebariapp.<app>.routing.tls.enabled` | `true` | Request a TLS certificate. |
 | `nebariapp.<app>.auth.enabled` | `true` | Use Keycloak for this route. |
 | `nebariapp.<app>.auth.provisionClient` | `true` | Have the operator create the Keycloak client and its Secret. |
-| `nebariapp.<app>.auth.enforceAtGateway` | `false` for Airflow, `true` otherwise | Run the login at Envoy Gateway. |
+| `nebariapp.<app>.auth.enforceAtGateway` | Airflow: unset, `true` otherwise | Run the login at Envoy Gateway. Unset for Airflow means on unless `airflow.keycloakWebSSO.enabled=true`. |
 | `nebariapp.<app>.auth.redirectURI` | `/auth/oauth-authorized/keycloak` for Airflow, `/oauth2/callback` otherwise | Callback registered on the Keycloak client. |
 | `nebariapp.<app>.auth.scopes` | `openid`, `profile`, `email`, `groups` | Requested scopes. |
 | `nebariapp.<app>.landingPage` | enabled for Airflow and Marquez Web | Launchpad tile and health check. |
@@ -76,6 +76,7 @@ These keys are added by this chart, or have defaults this chart depends on.
 | `airflow.postgresql.enabled` | `true` | Chart-managed PostgreSQL. Production requires `false`. |
 | `airflow.redis.enabled` | `true` | Chart-managed Redis. Production requires `false`. |
 | `airflow.migrateDatabaseJob.useHelmHooks` | `false` | Run migrations as a plain Job so GitOps controllers do not deadlock. |
+| `airflow.createUserJob.enabled` | `false` | Create the upstream chart's bootstrap Admin user. Leave off and sign in through Keycloak, or create users yourself. |
 | `airflow.createUserJob.useHelmHooks` | `false` | Same for the user creation Job. |
 
 The [Airflow](/airflow/) guide covers each area in depth.
