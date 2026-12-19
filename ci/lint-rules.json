@@ -22,8 +22,8 @@
     {"name": "data-eng-ci-smoke", "args": ["-f", "values-ci-smoke.yaml"]},
     {
       "name": "data-eng-argocd",
-      "args": ["-f", "values-ci-smoke.yaml", "-f", "values-argocd.yaml"],
-      "bootstrapJobs": {"run-airflow-migrations": 0, "create-user": 1}
+      "args": ["-f", "values-ci-smoke.yaml", "-f", "values-argocd.yaml", "--set", "airflow.dags.persistence.enabled=true,airflow.logs.persistence.enabled=true"],
+      "bootstrapJobs": {"run-airflow-migrations": 0, "create-user": 2}
     },
     {
       "name": "data-eng-nebari-argocd",
