@@ -38,9 +38,7 @@ disables demo GitSync and connection injection. If enabled, supply
 ## Get the chart
 
 From repository root, run `bash scripts/build-chart-dependencies.sh` before
-installing from `.`. For packaged releases, download matching `.tgz` from
-[GitHub releases](https://github.com/nebari-dev/data-engineering-pack/releases)
-and pass its path to Helm.
+installing from `.`.
 
 For GitOps deployment, see
 [Argo CD example](https://github.com/nebari-dev/data-engineering-pack/blob/main/examples/argocd/README.md)

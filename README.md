@@ -55,7 +55,9 @@ helm upgrade --install data-eng . \
   --set airflow.connections.enabled=false \
   --set-string marquez.postgresql.auth.password="${MARQUEZ_POSTGRES_PASSWORD:?}"
 
-kubectl -n data-engineering get pods,nebariapp
+kubectl -n data-engineering wait nebariapp -l app.kubernetes.io/instance=data-eng \
+  --for=condition=Ready --timeout=180s
+kubectl -n data-engineering get pods
 ```
 
 Wait for workloads to become ready and all three NebariApps to report `Ready`.

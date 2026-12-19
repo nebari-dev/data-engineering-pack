@@ -123,7 +123,6 @@ Load profiles from repository root with `-f`. Later files override earlier value
 | `values-hardened.yaml` | Resource requests and limits for generic Kubernetes. |
 | `values-gitops.yaml` | External PostgreSQL databases, bundled Redis and stable Secret references. |
 | `values-argocd.yaml` | Argo CD hook lifecycle for bootstrap Jobs. Load after the other profiles. |
-| `values-production.yaml` | Digest-pinned images, external state, strict validation. |
-| `values-reference-production.yaml` | Production example with environment specific endpoints and Secret names. |
+| `values-production.yaml` or `values-reference-production.yaml` | Both use identical settings. Replace domain, database endpoints and Secret names before deployment. |
 | `values-ci-smoke.yaml` | CI only: standalone k3d smoke test. |
 | `values-ci-integration.yaml` | CI only: operator integration overrides. |

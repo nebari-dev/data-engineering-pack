@@ -50,7 +50,9 @@ These overrides skip demo [GitSync](/airflow/#dag-delivery) and
 ## 4. Wait for readiness
 
 ```bash
-kubectl -n data-engineering get pods,nebariapp
+kubectl -n data-engineering wait nebariapp -l app.kubernetes.io/instance=data-eng \
+  --for=condition=Ready --timeout=180s
+kubectl -n data-engineering get pods
 ```
 
 Wait for migrations to complete, workloads to become ready and each
