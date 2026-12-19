@@ -1,20 +1,13 @@
-# ArgoCD Example
+# Argo CD Example
 
-This folder contains a GitOps example for deploying `nebari-data-engineering-pack` as an ArgoCD `Application`.
-
-## Files
-
-- `application.yaml`: baseline ArgoCD Application with Nebari namespace metadata
-
-## Usage
-
-1. Register the pack's Git repository with ArgoCD. Supply repository credentials
-   when required. The Application uses the `nebari-apps` AppProject, which NIC
-   creates for packs. NIC locks down the `default` project, so Applications in it
-   fail to sync.
-2. Set `global.nebari.baseDomain` in the inline `spec.source.helm.values` block.
-3. Create the `data-engineering` namespace and provision these Secrets there,
-   using your secret manager. Keep their values stable across syncs.
+1. Register pack repository with Argo CD. Confirm NIC's `nebari-apps`
+   AppProject permits this repository and destination namespace. If your
+   cluster uses another project for packs, adjust `spec.project`.
+2. Set `spec.source.targetRevision` to reviewed commit and
+   `global.nebari.baseDomain` in `spec.source.helm.values`.
+3. Create and label destination namespace `data-engineering` with
+   `nebari.dev/managed=true`. Provision these Secrets there and keep values
+   stable across syncs.
 
    | Secret | Key | Value |
    |---|---|---|
@@ -25,10 +18,13 @@ This folder contains a GitOps example for deploying `nebari-data-engineering-pac
    | `data-eng-airflow-redis` | `password` | Redis password |
    | `data-eng-airflow-broker-url` | `connection` | `redis://:<redis-password>@data-eng-redis:6379/0`, with the same password |
 
-   For a test cluster without a secret manager:
+   For disposable test clusters, generate credentials once before initial sync.
 
    ```bash
    ns=data-engineering
+   kubectl -n "$ns" create secret generic data-eng-marquez-postgresql \
+     --from-literal=postgres-password="$(openssl rand -hex 24)" \
+     --from-literal=password="$(openssl rand -hex 24)"
    redis_password="$(openssl rand -hex 16)"
    kubectl -n "$ns" create secret generic data-eng-airflow-fernet-key \
      --from-literal=fernet-key="$(openssl rand -base64 32 | tr '+/' '-_')"
@@ -42,29 +38,15 @@ This folder contains a GitOps example for deploying `nebari-data-engineering-pac
      --from-literal=connection="redis://:${redis_password}@data-eng-redis:6379/0"
    ```
 
-4. Apply the Application from a cluster with ArgoCD installed:
+4. Apply Application to target cluster.
 
-```bash
-kubectl apply -f examples/argocd/application.yaml
-```
+   ```bash
+   kubectl apply -f examples/argocd/application.yaml
+   ```
 
-## Notes
-
-- Application tracks `main` and renders chart root with `values-nebari.yaml`
-  followed by `values-argocd.yaml`. Pin `targetRevision` to reviewed release commit.
-- DAG GitSync and connection bootstrap are disabled to avoid requiring the
-  demo repository and its secrets. Enable them with your own repository
-  settings and connection Secret when needed.
-- The Helm release name is fixed to `data-eng` so generated NebariApp names are predictable.
-- The destination namespace is labeled with `nebari.dev/managed=true` through ArgoCD managed namespace metadata.
-- Hostnames are derived as `airflow.<baseDomain>`, `lineage.<baseDomain>`, and
-  `api.lineage.<baseDomain>` unless explicitly overridden.
-- Inline `helm.values` overrides selected profile settings.
-- The Application uses sync wave `10`, matching the NIC software-pack ordering convention.
-- `ServerSideApply=true` is enabled to align with Nebari/NIC reconciliation patterns.
-- If your DAG repo is private, create and reference `airflow.dags.gitSync.credentialsSecret`.
-  For private GitHub organizations that disable deploy keys, use HTTPS
-  credentials from a fine-scoped token or GitHub App installation token.
+Demo GitSync and connection injection are disabled. Enable them with your
+own repository settings and Secret references. For configuration, see
+[Airflow guide](https://packs.nebari.dev/data-engineering-pack/airflow/).
 
 ## Upgrading From Generated Secrets
 
@@ -81,9 +63,10 @@ with new random values on every new revision. Before syncing this version:
        -o jsonpath='{.data.fernet-key}' | base64 -d)"
    ```
 
-   If connections already fail with `InvalidToken`, the key was replaced
-   earlier. Recreate those connections.
-2. Create the other four Secrets with new values, as in step 3 above.
+   If decryption fails with `InvalidToken`, recover original Fernet key
+   from backup before replacing saved connections or variables.
+2. Create Airflow API, JWT, Redis and broker Secrets from step 3.
+   Keep existing Marquez PostgreSQL credentials when reusing storage.
 
 Redis and the Airflow pods restart once during the sync. Users sign in again.
 Argo CD prunes the old API secret key and JWT Secrets. The old hook Secrets

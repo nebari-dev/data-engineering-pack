@@ -12,42 +12,35 @@ for triggers and tool pins.
 
 ### What CI does not cover
 
-- Browser login and group-based access. Run
-  [Local E2E Validation](/operations/#local-e2e-validation) against a real
-  cluster.
-- Argo CD sync behavior. Run `scripts/validate-local-argocd.sh`. See
-  [ArgoCD / GitOps](/deployment/#argocd--gitops).
+- Browser login and Airflow roles. [Verify access](/operations/#browser-validation)
+  on target cluster.
+- Argo CD synchronization and recovery. See [Argo CD deployment](/deployment/#argocd--gitops).
 - Production profiles against real external databases and secrets.
 
 ## Releasing the chart
 
-1. Update `version` in `Chart.yaml`. Use a SemVer pre-release suffix, such as
-   `0.1.0-alpha.2`, while the pack is experimental.
+1. Update `version` in `Chart.yaml` following
+   [pack version conventions](https://github.com/nebari-dev/software-pack-template/blob/main/docs/release-readiness-checklist.md#version-tagging-convention).
 2. If dependencies changed, rebuild and commit `Chart.lock`.
 3. Add an entry to
    [`CHANGELOG.md`](https://github.com/nebari-dev/data-engineering-pack/blob/main/CHANGELOG.md).
 4. Merge to `main`.
 
-The Release Chart workflow then builds dependencies, packages the chart, and
-creates a GitHub release named `nebari-data-engineering-pack-<version>` with the
-`.tgz` attached and generated notes. It skips the release if one with that name
-already exists, so re-running is safe.
-
-The chart is not yet pushed to a Helm repository. See
-[issue #6](https://github.com/nebari-dev/data-engineering-pack/issues/6).
+Changes to `Chart.yaml` or `Chart.lock` on `main` trigger
+[Release Chart](https://github.com/nebari-dev/data-engineering-pack/blob/main/.github/workflows/release.yaml).
+It attaches packaged chart to GitHub release `nebari-data-engineering-pack-<version>`
+and updates `index.yaml` on `gh-pages`. If release already exists, workflow
+skips both steps. Check index separately after partial publication.
 
 ## Docs deploys
 
-The docs site deploys to the `data-engineering-pack` Cloudflare Pages project.
+Changes under `docs/`, to `scripts/check-links.sh` or to
+[Docs workflow](https://github.com/nebari-dev/data-engineering-pack/blob/main/.github/workflows/docs.yml)
+trigger builds and link checks.
 
-- **Pull requests** from branches in this repository build with `BASE=/` and
-  deploy a preview to `https://<branch>.data-engineering-pack.pages.dev`. The
-  workflow comments the preview URL on the PR. PRs from forks build and check
-  links but do not deploy.
-- **Merges to `main`** build with `BASE=/data-engineering-pack/` and deploy to
-  production. [packs.nebari.dev](https://packs.nebari.dev/data-engineering-pack/)
-  proxies that path to the Pages project.
-- **Closed PRs** have their previews deleted by the cleanup workflow.
+- Pull requests from this repository publish Cloudflare Pages previews and
+  update one preview comment. Forks run build and link checks only.
+- Pushes to `main` publish [pack documentation](https://packs.nebari.dev/data-engineering-pack/).
+- Closing pull requests triggers preview cleanup for branches in this repository.
 
-The workflows need the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`
-repository secrets.
+Deployment requires `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.

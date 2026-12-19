@@ -3,184 +3,110 @@ title: Operations
 description: "Production checks, monitoring, backup, migration, upgrade, and rollback."
 ---
 
-This page describes the production operating model for the pack. It is not a
-replacement for your platform runbooks, but it lists the service-specific checks
-and release steps this chart expects.
-
 ## Production Checklist
 
-Before installing with `global.production=true`, confirm:
+Check [production inputs](/deployment/#production), test database restores
+and verify gateway and Launchpad access in staging.
 
-- `global.nebari.baseDomain` is the real Nebari base domain.
-- Airflow uses the official pinned image or a digest-pinned derivative image
-  with required providers installed.
-- `airflow.pipPackages.installAtRuntime=false`.
-- Airflow metadata database, result backend, broker, Fernet, API, and JWT
-  secrets exist before sync.
-- Airflow remote logging is configured for task logs.
-- Marquez uses managed PostgreSQL with `marquez.postgresql.enabled=false`,
-  `marquez.marquez.db.host`, and `marquez.marquez.existingSecretName`.
-- Airflow, Marquez API, and Marquez Web images are pinned by digest.
-- `marquez.marquez.migrateOnStartup=false`.
-- Any Marquez database migration is handled as a controlled release step around
-  a managed PostgreSQL backup.
-- NetworkPolicies include the real gateway namespace and any extra approved
-  namespaces.
-- ArgoCD or Helm has a tested rollback path.
+## Browser validation
+
+For existing installations, use Node.js with `playwright` resolvable from
+`scripts/` and Chromium installed. Export `NEBARI_BASE_DOMAIN`,
+`KEYCLOAK_USERNAME` and `KEYCLOAK_PASSWORD` for your test account with
+[Airflow access](/airflow/#roles-and-groups).
+
+```bash
+./scripts/validate-nebari-browser.cjs
+```
+
+Playwright checks Launchpad, Airflow and Marquez. It ignores certificate
+errors and can accept Airflow login screen. Verify TLS in your browser,
+complete Airflow login and confirm expected permissions. With default
+group mappings, also confirm users outside all mapped groups cannot sign in.
+Keep screenshots and `storage-state.json` in `ARTIFACT_DIR` private.
 
 ## Local E2E Validation
 
-Use the local wrapper when validating against a real Nebari/NIC cluster:
+:::caution[Disposable Nebari clusters only]
+`scripts/validate-nebari-e2e.sh` uninstalls any matching release before
+installation, even with `KEEP_INSTALLED=true`. Defaults target `data-eng`
+in `data-engineering`.
+:::
+
+Use [browser validation](#browser-validation) credentials and export
+`MARQUEZ_POSTGRES_PASSWORD`. For private CA trust, also export
+`VALUES_FILES="values-nebari.yaml values-nebari-ca.yaml"`.
 
 ```bash
-NEBARI_BASE_DOMAIN=<nebari-base-domain> \
-./scripts/validate-nebari-e2e.sh
+HELM_EXTRA_ARGS='--set airflow.dags.gitSync.enabled=false --set airflow.connections.enabled=false' \
+  ./scripts/validate-nebari-e2e.sh
 ```
 
-The wrapper installs from the current working tree, waits for readiness, emits
-an OpenLineage smoke event, validates Airflow and Marquez in a browser with
-Playwright, performs a harmless Helm upgrade, validates again, and uninstalls.
-
-The wrapper does not delete PVCs unless `DELETE_PVCS=true`.
-If a local test operator leaves NebariApp finalizers stuck during uninstall,
-rerun with `FORCE_NEBARIAPP_FINALIZER_CLEANUP=true`.
-
-Set `KEEP_INSTALLED=true` when you want to inspect the deployed Airflow and
-Marquez URLs after validation. Set `VALIDATE_DAG_LINEAGE=true` to also copy the
-sample DAG into Airflow, trigger it, and verify that DAG-emitted OpenLineage
-appears in Marquez.
-
-For hardened local validation, include NetworkPolicies:
-
-```bash
-NEBARI_BASE_DOMAIN=<nebari-base-domain> \
-VALIDATE_DAG_LINEAGE=true \
-HELM_EXTRA_ARGS='--set networkPolicy.enabled=true --set networkPolicy.allowSameNamespace=false --set networkPolicy.allowedNamespaces[0]=envoy-gateway-system --set networkPolicy.allowedNamespaces[1]=nebari-system' \
-./scripts/validate-nebari-e2e.sh
-```
-
-Also include the namespace that runs Nebari Launchpad health checks, commonly
-`nebari-system`, when `allowSameNamespace=false`. Otherwise the public routes
-can work while Launchpad still marks the services unhealthy.
-
-The Airflow-to-Marquez NetworkPolicy selector is configurable through
-`networkPolicy.airflowPodSelector`, and the Airflow API Server selector through
-`networkPolicy.airflowApiServerPodSelector`. Override these values if the
-upstream Airflow chart changes pod labels in a future version.
+Wrapper runs browser and sample lineage checks after install and upgrade. Set `VALIDATE_DAG_LINEAGE=true` to run sample DAG.
+`KEEP_INSTALLED=true` skips final uninstall. PVC deletion requires
+`DELETE_PVCS=true` and Bash with `mapfile` support.
 
 ## Monitoring
 
-At minimum, production monitoring should cover:
-
-- Airflow API/UI availability
-- Airflow scheduler heartbeat
-- queued, running, failed, and retrying task counts
-- worker capacity and pod restarts
-- Airflow metadata database connectivity
-- Airflow broker/result backend connectivity
-- Marquez API admin health endpoint
-- Marquez Web availability
-- Marquez PostgreSQL connection count, storage, latency, and backups
-- OpenLineage event ingestion failures
-- NebariApp `Ready`, `RoutingReady`, `TLSReady`, and `AuthReady` conditions
+- **Airflow** · Monitor API availability, scheduler heartbeat, task backlog,
+  failures, retries, worker capacity and restarts. Check database, broker
+  and result backend connectivity.
+- **Marquez** · Monitor API health, Web availability, OpenLineage ingestion
+  failures, PostgreSQL connections, storage, latency and backups.
+- **NebariApp** · Check `Ready`, `RoutingReady`, `TLSReady` and `AuthReady`.
 
 ## Backup And Restore
 
-The pack does not own production backups. In production mode it requires the
-stateful stores to be external services, so the platform team that operates
-those services owns backup scheduling, retention, restore testing, encryption,
-and access control. The chart's responsibility is to make the state boundaries
-clear and to avoid hiding production state inside disposable pods.
+Back up databases and Secrets before changing versions, schemas,
+credentials or storage. Use managed backup and restore procedures in production.
 
-Back up before every controlled migration or chart upgrade that changes a
-stateful service version, schema, secret, or persistence setting.
+- **Airflow** · Back up metadata, stored logs and referenced Secrets.
+  Test decryption of saved connections and variables with restored Fernet key.
+  Include durable Celery result data in restore plan.
+- **Marquez** · Back up PostgreSQL. Record deployed chart and image versions.
+  Restore in staging and verify Marquez Web can read runs, jobs and datasets.
 
-Airflow:
+### Demo backups
 
-- Back up the external metadata database. This contains DAG run history, task
-  instance state, schedules, variables, connections metadata, and other Airflow
-  control-plane state.
-- Confirm Fernet/API/JWT secrets are stored outside Helm and can be restored.
-  The Fernet key is required to decrypt encrypted Airflow connection and
-  variable values.
-- Keep DAGs in version control.
-- Store task logs remotely and verify read access after restore.
-- Treat broker state as transient unless your executor/backend requires a
-  different recovery procedure. If your result backend stores durable records,
-  include it in your platform backup plan.
-
-Marquez:
-
-- Back up the managed PostgreSQL database. This contains namespaces, jobs,
-  datasets, runs, and ingested OpenLineage event state.
-- Record the Marquez image tag and chart version used for each migration.
-- Test restoring Marquez into a staging namespace and verify the Web UI can read
-  restored jobs, datasets, and runs.
-
-The chart-managed PostgreSQL instances in demo/local profiles are not the
-production backup model. They are useful for development and CI only.
-
-For local/demo profiles that use chart-managed PostgreSQL, the helper below can
-create SQL dumps for Airflow metadata and Marquez:
+`scripts/backup-local-databases.sh` expects bundled PostgreSQL instances,
+default database names and generated Secret names. Back up signing keys and
+Fernet key separately.
 
 ```bash
 scripts/backup-local-databases.sh backup
 ```
 
-Restore is intentionally guarded because it overwrites local database state:
+Restore overwrites database contents. Set `RESTORE_DIR` to backup directory
+printed by previous command.
 
 ```bash
-CONFIRM_RESTORE=true RESTORE_DIR=/tmp/nebari-pack-backups/<timestamp> \
-scripts/backup-local-databases.sh restore
+CONFIRM_RESTORE=true RESTORE_DIR="${RESTORE_DIR:?}" scripts/backup-local-databases.sh restore
 ```
-
-Do not use that helper as a substitute for managed database snapshot and restore
-procedures in production.
 
 ## Migration Validation
 
-There are two migration paths to account for:
+- Verify Airflow migration Job against restored metadata in staging.
+- Demo Marquez runs migrations at API startup. Production profiles disable
+  startup migrations. Apply required migrations during planned release window.
 
-- Airflow metadata database migrations are handled by the upstream Airflow Helm
-  chart. Before upgrading Airflow or the Airflow chart in production, back up
-  the external Airflow metadata database and verify the Airflow migration job
-  succeeds in staging.
-- Marquez database migrations are provided by the official Marquez chart. The
-  local/demo profiles allow startup migrations by default; production mode
-  requires `marquez.marquez.migrateOnStartup=false` so migrations happen during
-  an explicit release window after a managed PostgreSQL backup.
-
-CI smoke validator exercises install path against temporary k3d cluster.
-It installs chart, checks Airflow and Marquez health, emits sample dataset
-lineage, runs sample Airflow DAG, verifies completed DAG lineage in Marquez,
-and checks Marquez Web:
-
-```bash
-scripts/validate-ci-smoke.sh
-```
+[Standalone smoke](/local-development/#run-the-pack-without-nebari)
+covers fresh installs and Marquez configuration changes. Validate upgrades
+with retained data separately.
 
 ## Upgrade Procedure
 
-1. Render the new chart and compare the diff.
-2. Confirm production guardrails pass with `global.production=true`.
-3. Back up Airflow metadata and Marquez PostgreSQL through the managed database
-   services that own those stores.
-4. If Marquez migrations are required, run them as a controlled database change
-   using the Marquez image version being deployed.
-5. Upgrade the release.
-6. Wait for Airflow, Marquez, and NebariApp readiness.
-7. Run `scripts/validate-nebari-browser.cjs` or the equivalent staging gate.
-8. Verify dashboards and logs.
+1. Render with `global.production=true` and review changes.
+2. [Back up both databases](#backup-and-restore). Run required Marquez
+   migrations with incoming Marquez image.
+3. Upgrade and wait for Airflow, Marquez and NebariApp readiness.
+4. Verify [browser access](#browser-validation), Airflow roles and lineage.
 
 ## Rollback Procedure
 
-1. Stop additional deploy automation for the release.
-2. Roll back the Helm release or ArgoCD revision.
-3. If the failed upgrade ran irreversible database migrations, restore the
-   matching database backup instead of relying only on workload rollback.
-4. Wait for Airflow, Marquez, and NebariApp readiness.
-5. Run browser validation and OpenLineage smoke validation.
-6. Resume deploy automation only after the rollback is verified.
+1. Pause deployment automation. Roll back Helm release or Argo CD revision.
+2. Restore matching backups for databases with irreversible migrations.
+3. Confirm readiness, browser access and OpenLineage delivery before
+   resuming automation.
 
 ## Capacity Notes
 

@@ -3,21 +3,15 @@ title: Quickstart
 description: "Install the demo profile on a Nebari cluster and see a lineage event in Marquez."
 ---
 
-This is the shortest path from nothing to Airflow and Marquez running on a
-Nebari cluster, with one lineage event visible. It uses the demo profile, which
-keeps all state in the cluster. Do not use it for production. See
-[Deployment Profiles](/deployment/) for that.
+Demo installs keep state in Kubernetes. See [Production](/deployment/#production)
+for external databases and durable credentials.
 
 ## Before you start
 
-You need:
-
-- A Nebari (NIC) cluster that meets the [platform requirements](/installation/#nebari-platform).
-- DNS for `airflow.<baseDomain>`, `lineage.<baseDomain>`, and
-  `api.lineage.<baseDomain>` pointing at the gateway.
-- A default StorageClass.
-- `helm` 3, `kubectl`, and a checkout of this repository.
-- A Keycloak account in an [Airflow access group](/airflow/#roles-and-groups).
+- Check [Nebari prerequisites](/installation/#prerequisites), including DNS and storage.
+- Install Git, Bash, Helm and `kubectl`. Confirm permission to create and label namespaces.
+- Set `NEBARI_BASE_DOMAIN` to your cluster domain. Use random alphanumeric
+  characters for `MARQUEZ_POSTGRES_PASSWORD` and reuse this password for upgrades.
 
 ## 1. Build chart dependencies
 
@@ -30,8 +24,6 @@ bash scripts/build-chart-dependencies.sh
 
 ## 2. Prepare the namespace
 
-The operator only reconciles `NebariApp` resources in namespaces that opt in.
-
 ```bash
 kubectl create namespace data-engineering --dry-run=client -o yaml | kubectl apply -f -
 kubectl label namespace data-engineering nebari.dev/managed=true --overwrite
@@ -39,28 +31,34 @@ kubectl label namespace data-engineering nebari.dev/managed=true --overwrite
 
 ## 3. Install
 
+For [private CA trust](/airflow/#private-ca-trust), confirm `nebari-trust-bundle`
+exists in `data-engineering` and add `-f values-nebari-ca.yaml` after `-f values-nebari.yaml`.
+
 ```bash
 helm upgrade --install data-eng . \
   --namespace data-engineering \
   -f values-nebari.yaml \
-  --set global.nebari.baseDomain=<nebari-base-domain> \
+  --set-string global.nebari.baseDomain="${NEBARI_BASE_DOMAIN:?}" \
   --set airflow.dags.gitSync.enabled=false \
   --set airflow.connections.enabled=false \
-  --set marquez.postgresql.auth.password=<marquez-password>
+  --set-string marquez.postgresql.auth.password="${MARQUEZ_POSTGRES_PASSWORD:?}"
 ```
 
-This turns off the demo profile's DAG GitSync and connection bootstrap, so you
-do not need the demo repository or its secrets.
+These overrides skip demo [GitSync](/airflow/#dag-delivery) and
+[connection](/airflow/#connections) Secrets.
 
 ## 4. Wait for readiness
 
 ```bash
-kubectl -n data-engineering get pods -w
-kubectl -n data-engineering get nebariapp
+kubectl -n data-engineering get pods,nebariapp
 ```
 
-Each `NebariApp` should report `Ready`. If one does not, see
+Wait for migrations to complete, workloads to become ready and each
+`NebariApp` to report `Ready`. For troubleshooting, see
 [NebariApp Is Not Ready](/troubleshooting/#nebariapp-is-not-ready).
+
+Before first login, ask your Keycloak administrator to add your account to
+`airflow-viewer` or another [Airflow access group](/airflow/#roles-and-groups).
 
 ## 5. Send a lineage event
 
@@ -68,22 +66,17 @@ Each `NebariApp` should report `Ready`. If one does not, see
 ./scripts/emit-openlineage-smoke.sh
 ```
 
-Open `https://lineage.<baseDomain>/`, log in through Keycloak, and look for the
-`nebari_pack_smoke` job.
+Open `https://lineage.<baseDomain>/` through Keycloak. Look for job
+`nebari_pack_smoke` in namespace `nebari-pack-smoke`.
 
-Open `https://airflow.<baseDomain>/` and choose **Sign In with keycloak**.
-
-## Next steps
-
-- Load your own DAGs with [GitSync](/airflow/#dag-delivery).
-- Run the DAG-based lineage check in [Smoke Test](/lineage/#smoke-test).
-- Move to a [hardened or production profile](/deployment/).
+Open `https://airflow.<baseDomain>/`, complete Keycloak login and confirm
+Airflow UI opens. To check lineage from Airflow execution, run
+[Smoke Test](/lineage/#smoke-test).
 
 ## Clean up
 
 ```bash
 helm -n data-engineering uninstall data-eng
-kubectl delete namespace data-engineering
 ```
 
-Deleting the namespace also deletes the PostgreSQL volumes and their data.
+Check retained volume claims before reinstalling. Keep shared namespaces intact.
