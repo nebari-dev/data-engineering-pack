@@ -45,10 +45,8 @@ Marquez API/Web resource settings.
 
 ## Production
 
-Use `values-production.yaml` or `values-reference-production.yaml` as a
-renderable production baseline. These profiles set `global.production=true`,
-use official Airflow and Marquez images pinned by digest, externalize runtime
-state, and fail fast when unsafe demo defaults are reintroduced.
+Start with `values-production.yaml`. It pins official Airflow and Marquez
+images by digest, requires external state and enables production validation.
 
 ```bash
 helm upgrade --install data-eng . \

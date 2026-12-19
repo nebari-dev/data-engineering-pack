@@ -133,8 +133,6 @@ For ArgoCD deployment, use the [Application example](examples/argocd/README.md).
   deployment profiles.
 - `values-production.yaml` - production-oriented profile with digest-pinned
   images, external Airflow and Marquez state, and stricter validation.
-- `values-reference-production.yaml` - renderable production reference without
-  local test values.
 - `values-ci-smoke.yaml` - CI-only k3d smoke-test profile.
 - `values-ci-integration.yaml` - operator integration overrides for the CI profiles.
 

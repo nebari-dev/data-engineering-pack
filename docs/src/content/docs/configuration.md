@@ -139,6 +139,5 @@ winning.
 | `values-gitops.yaml` | Stable Secret references for deterministic GitOps rendering. |
 | `values-argocd.yaml` | Argo CD hook lifecycle for bootstrap Jobs. Load after the other profiles. |
 | `values-production.yaml` | Digest-pinned images, external state, strict validation. |
-| `values-reference-production.yaml` | Renderable production reference without local test values. |
 | `values-ci-smoke.yaml` | CI only: standalone k3d smoke test. |
 | `values-ci-integration.yaml` | CI only: operator integration overrides. |

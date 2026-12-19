@@ -18,7 +18,6 @@
     {"name": "data-eng-hardened", "args": ["-f", "values-nebari.yaml", "-f", "values-hardened.yaml"], "commonArgs": true},
     {"name": "data-eng-gitops", "args": ["-f", "values-nebari.yaml", "-f", "values-gitops.yaml"]},
     {"name": "data-eng-production", "args": ["-f", "values-production.yaml"]},
-    {"name": "data-eng-reference-production", "args": ["-f", "values-reference-production.yaml"]},
     {"name": "data-eng-ci-smoke", "args": ["-f", "values-ci-smoke.yaml"]},
     {
       "name": "data-eng-argocd",
