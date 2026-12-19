@@ -126,8 +126,7 @@ For ArgoCD deployment, use the [Application example](examples/argocd/README.md).
 
 - `values-nebari.yaml` configures Airflow Keycloak SSO, OpenLineage namespace
   and [demo storage and retention](https://packs.nebari.dev/data-engineering-pack/deployment/#storage).
-- `values-hardened.yaml` - generic hardened baseline with resource requests and
-  limits.
+- `values-hardened.yaml` sets resource requests, limits and ingress policies.
 - `values-gitops.yaml` - deterministic GitOps values that rely on externally
   created secrets.
 - `values-argocd.yaml`: ArgoCD bootstrap Job lifecycle. Load after selected

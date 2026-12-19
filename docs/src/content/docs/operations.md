@@ -50,23 +50,14 @@ Marquez URLs after validation. Set `VALIDATE_DAG_LINEAGE=true` to also copy the
 sample DAG into Airflow, trigger it, and verify that DAG-emitted OpenLineage
 appears in Marquez.
 
-For hardened local validation, include NetworkPolicies:
+Use [hardened settings](/deployment/#hardened-baseline) for local validation.
 
 ```bash
-NEBARI_BASE_DOMAIN=<nebari-base-domain> \
+NEBARI_BASE_DOMAIN='<nebari-base-domain>' \
 VALIDATE_DAG_LINEAGE=true \
-HELM_EXTRA_ARGS='--set networkPolicy.enabled=true --set networkPolicy.allowSameNamespace=false --set networkPolicy.allowedNamespaces[0]=envoy-gateway-system --set networkPolicy.allowedNamespaces[1]=nebari-system' \
+HELM_EXTRA_ARGS='-f values-hardened.yaml' \
 ./scripts/validate-nebari-e2e.sh
 ```
-
-Also include the namespace that runs Nebari Launchpad health checks, commonly
-`nebari-system`, when `allowSameNamespace=false`. Otherwise the public routes
-can work while Launchpad still marks the services unhealthy.
-
-The Airflow-to-Marquez NetworkPolicy selector is configurable through
-`networkPolicy.airflowPodSelector`, and the Airflow API Server selector through
-`networkPolicy.airflowApiServerPodSelector`. Override these values if the
-upstream Airflow chart changes pod labels in a future version.
 
 ## Monitoring
 

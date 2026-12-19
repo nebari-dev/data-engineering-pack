@@ -105,8 +105,8 @@ See [OpenLineage and Marquez](/lineage/).
 | Key | Default | Description |
 | --- | --- | --- |
 | `networkPolicy.enabled` | `false` | Create NetworkPolicies. Production requires `true`. |
-| `networkPolicy.allowSameNamespace` | `true` | Allow all traffic within the namespace. Production requires `false`. |
-| `networkPolicy.allowedNamespaces` | `[]` | Namespaces allowed to reach user-facing ports. Include the gateway and Launchpad health check namespaces. |
+| `networkPolicy.allowSameNamespace` | `true` | Allow all pods in this namespace to reach Airflow and Marquez HTTP ports. Production requires `false`. |
+| `networkPolicy.allowedNamespaces` | `[]` | Allow all pods in listed namespaces to reach Airflow and Marquez HTTP ports. |
 | `networkPolicy.allowAirflowToMarquez` | `true` | Let Airflow send OpenLineage events to the Marquez API. |
 | `networkPolicy.allowMarquezWebToApi` | `true` | Let Marquez Web query the API. |
 | `networkPolicy.airflowPodSelector` | `release`, `tier: airflow` | Labels for Airflow pods. Override if the upstream chart changes them. |
@@ -135,7 +135,7 @@ winning.
 | --- | --- |
 | `values-nebari.yaml` | Airflow Keycloak SSO, OpenLineage namespace, [storage and retention](/deployment/#storage). |
 | `values-nebari-ca.yaml` | API server CA trust. Requires NIC trust bundle. See [Private CA trust](/airflow/#private-ca-trust). |
-| `values-hardened.yaml` | Resource requests and limits for generic Kubernetes. |
+| `values-hardened.yaml` | Resource requests, limits and [ingress policies](/deployment/#hardened-baseline). |
 | `values-gitops.yaml` | Stable Secret references for deterministic GitOps rendering. |
 | `values-argocd.yaml` | Argo CD hook lifecycle for bootstrap Jobs. Load after the other profiles. |
 | `values-production.yaml` | Digest-pinned images, external state, strict validation. |

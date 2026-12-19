@@ -37,8 +37,13 @@ and [package bundles](/airflow/#runtime-packages) explicitly as needed.
 
 ## Hardened Baseline
 
-Layer `values-hardened.yaml` for a production-oriented baseline that is still
-usable on generic Kubernetes storage:
+`values-hardened.yaml` sets resource requests and limits. On clusters that
+enforce NetworkPolicies, it restricts access to Airflow API, Marquez Web,
+Marquez API and bundled Marquez PostgreSQL.
+
+Set [`networkPolicy.allowedNamespaces`](/configuration/#networkpolicy) to match
+Envoy Gateway and Launchpad namespaces. All pods in listed namespaces can
+reach Airflow and Marquez HTTP ports.
 
 ```bash
 helm upgrade --install data-eng . \
@@ -48,9 +53,6 @@ helm upgrade --install data-eng . \
   --set global.nebari.baseDomain=<nebari-base-domain> \
   --set marquez.postgresql.auth.password=<marquez-password>
 ```
-
-This profile adds predictable resources, GitOps-friendly Airflow jobs, and
-Marquez API/Web resource settings.
 
 ## Production
 

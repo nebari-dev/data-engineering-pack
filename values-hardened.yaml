@@ -1,10 +1,13 @@
-# Generic hardened profile for nebari-data-engineering-pack.
-# This is intentionally environment-agnostic: set base domain, DAG repo,
-# and (optionally) storage classes in your own overlay.
-
 global:
   nebari:
     baseDomain: nebari.example.com
+
+networkPolicy:
+  enabled: true
+  allowSameNamespace: false
+  allowedNamespaces:
+    - envoy-gateway-system
+    - nebari-system
 
 airflow:
   # Keep Nebari gateway in control of ingress/auth policy.
