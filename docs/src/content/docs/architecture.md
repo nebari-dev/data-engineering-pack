@@ -43,8 +43,10 @@ description: "Components, traffic paths, lineage data flow, and where state live
 ## Request paths
 
 - **Airflow UI.** Browser to `airflow.<baseDomain>`, through Envoy Gateway, to
-  the Airflow API server on port 8080. The gateway does not enforce login. Airflow
-  runs its own Keycloak OAuth flow so its RBAC knows the user and their groups.
+  the Airflow API server on port 8080. With Airflow's Keycloak SSO on, the
+  gateway does not enforce login and Airflow runs its own Keycloak OAuth flow so
+  its RBAC knows the user and their groups. With SSO off, the gateway enforces
+  login first.
 - **Marquez Web.** Browser to `lineage.<baseDomain>`, through Envoy Gateway,
   which enforces Keycloak login, to Marquez Web on port 80. Marquez Web calls the
   Marquez API inside the cluster.

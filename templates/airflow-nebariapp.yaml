@@ -1,6 +1,12 @@
 {{- if and .Values.nebariapp.enabled .Values.nebariapp.airflow.enabled }}
 {{- $values := deepCopy .Values.nebariapp.airflow }}
 {{- $sso := .Values.airflow.keycloakWebSSO }}
+{{- /* Without Airflow's own Keycloak login, users would land on its local
+  database login, so put the gateway login in front unless enforceAtGateway is
+  set explicitly. */}}
+{{- if and $values.auth (dig "enabled" true $values.auth) (not (hasKey $values.auth "enforceAtGateway")) }}
+{{- $_ := set $values.auth "enforceAtGateway" (not $sso.enabled) }}
+{{- end }}
 {{- /* Declare the groups that grant Airflow roles, so the operator creates
   bare-named groups and shows the landing page tile only to their members.
   Skipped when defaultRole admits every Keycloak user. */}}
