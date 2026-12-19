@@ -16,14 +16,7 @@ nebariapp:
 
 ## DAG Delivery
 
-GitSync is configured but disabled by default:
-
-- `airflow.dags.gitSync.enabled=false`
-- `airflow.dags.gitSync.repo`
-- `airflow.dags.gitSync.branch`
-- `airflow.dags.gitSync.subPath`
-
-Enable it with:
+GitSync is opt in. Enable it with your DAG repository, revision and directory.
 
 ```yaml
 airflow:
@@ -32,6 +25,7 @@ airflow:
       enabled: true
       repo: https://github.com/YOUR-ORG/YOUR-AIRFLOW-DAGS.git
       branch: main
+      ref: main
       subPath: dags
 ```
 
@@ -44,7 +38,7 @@ read access to the DAG repository.
 apiVersion: v1
 kind: Secret
 metadata:
-  name: airflow-git-https-secret
+  name: airflow-dags-git
 type: Opaque
 stringData:
   GITSYNC_USERNAME: <username>
@@ -63,7 +57,7 @@ airflow:
     gitSync:
       enabled: true
       repo: https://github.com/YOUR-ORG/YOUR-AIRFLOW-DAGS.git
-      credentialsSecret: airflow-git-https-secret
+      credentialsSecret: airflow-dags-git
 ```
 
 `PYTHONPATH` has no default. Configure custom module paths through
@@ -79,7 +73,8 @@ installs should set `airflow.pipPackages.installAtRuntime=false` and use the
 official pinned image unless your DAGs require extra packages. Build and pin a
 derivative image only for those extra dependencies.
 
-Optional dependency profiles are available:
+Select optional dependency bundles through `airflow.pipPackages.enabledProfiles`.
+Default selection is empty.
 
 - `trino-iceberg`
 - `s3-object-store`
@@ -97,8 +92,8 @@ airflow:
 
 ## Connections
 
-Airflow connections can be bootstrapped from `AIRFLOW_CONN_*` environment
-variables through a Secret:
+Enable `airflow.connections.enabled` to inject `AIRFLOW_CONN_*` variables
+from Secret.
 
 ```yaml
 airflow:

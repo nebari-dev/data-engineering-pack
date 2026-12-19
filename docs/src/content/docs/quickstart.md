@@ -50,13 +50,8 @@ helm upgrade --install data-eng . \
   --namespace data-engineering \
   -f values-nebari.yaml \
   --set global.nebari.baseDomain=<nebari-base-domain> \
-  --set airflow.dags.gitSync.enabled=false \
-  --set airflow.connections.enabled=false \
   --set marquez.postgresql.auth.password=<marquez-password>
 ```
-
-This turns off the demo profile's DAG GitSync and connection bootstrap, so you
-do not need the demo repository or its secrets.
 
 :::caution
 The demo profile gives every Keycloak user the Airflow **Admin** role. Read

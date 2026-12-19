@@ -145,6 +145,7 @@
       "values": {
         "airflow": {
           "connections": {
+            "enabled": true,
             "createSecret": true,
             "entries": {
               "db-1": "postgresql://example",
@@ -228,6 +229,8 @@
       ],
       "mustNotContain": [
         "data-eng-nebari-data-engineering-pack-airflow-oidc-client",
+        "name: git-sync",
+        "airflow-demo-connections",
         "customrel-marquez-test-connection",
         "Get the application URL",
         "\n    dbRetention:\n"

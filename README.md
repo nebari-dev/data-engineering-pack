@@ -86,9 +86,6 @@ under `nebariapp.<component>.hostname`.
 
 ### Install
 
-This starts the Nebari demo profile with DAG GitSync and connection bootstrap
-disabled, so it does not require the demo repository or its secrets.
-
 ```bash
 helm repo add apache-airflow https://airflow.apache.org
 helm dependency build .
@@ -100,8 +97,6 @@ helm upgrade --install data-eng . \
   --namespace data-engineering \
   -f values-nebari.yaml \
   --set global.nebari.baseDomain=<nebari-base-domain> \
-  --set airflow.dags.gitSync.enabled=false \
-  --set airflow.connections.enabled=false \
   --set marquez.postgresql.auth.password=<marquez-password>
 ```
 
@@ -129,8 +124,7 @@ For ArgoCD deployment, use the [Application example](examples/argocd/README.md).
 
 ## Profiles
 
-- `values-nebari.yaml` - Nebari demo profile with Airflow app-native Keycloak
-  SSO, DAG GitSync, and in-cluster Marquez PostgreSQL.
+- `values-nebari.yaml` configures Airflow Keycloak SSO and bundled Marquez PostgreSQL.
 - `values-hardened.yaml` - generic hardened baseline with resource requests and
   limits.
 - `values-gitops.yaml` - deterministic GitOps values that rely on externally

@@ -1,36 +1,9 @@
-# Opinionated Nebari profile for nebari-data-engineering-pack.
-#
-# Update base domain and DAG repo before use.
+# Nebari deployment profile for nebari-data-engineering-pack.
 
 global:
   nebari:
     # Required: set this to your Nebari base domain.
     baseDomain: ""
-
-nebariapp:
-  airflow:
-    # Optional explicit override; defaults to airflow.<global.nebari.baseDomain>
-    hostname: ""
-    auth:
-      # Airflow has its own RBAC/session layer. Let Airflow perform app-native
-      # Keycloak OAuth so users do not hit the local Airflow DB login after
-      # already authenticating to Nebari.
-      enabled: true
-      provider: keycloak
-      provisionClient: true
-      enforceAtGateway: false
-      redirectURI: /auth/oauth-authorized/keycloak
-      scopes:
-        - openid
-        - profile
-        - email
-        - groups
-  marquez:
-    # Optional explicit override; defaults to lineage.<global.nebari.baseDomain>
-    hostname: ""
-  marquezApi:
-    # Optional explicit override; defaults to api.lineage.<global.nebari.baseDomain>
-    hostname: ""
 
 airflow:
   openlineage:
@@ -38,32 +11,6 @@ airflow:
   keycloakWebSSO:
     enabled: true
     oidcClientSecretName: "{{ .Release.Name }}-nebari-data-engineering-pack-airflow-oidc-client"
-  dags:
-    gitSync:
-      enabled: true
-      # GitOps-first DAG source.
-      # Set to your DAG repository when enabling gitSync.
-      repo: https://github.com/openteams-ai/lvpetroleum-demo.git
-      branch: main
-      ref: main
-      subPath: airflow/dags
-      # Private GitHub orgs that disable deploy keys should use HTTPS
-      # credentials backed by a fine-scoped GitHub token or GitHub App token.
-      credentialsSecret: airflow-git-https-secret
-      sshKeySecret: ""
-  # Optional dependency profiles for common data-engineering stacks.
-  pipPackages:
-    enabledProfiles:
-      - trino-iceberg
-      - s3-object-store
-      - pandas
-  # Optional Airflow connections bootstrap from secret.
-  connections:
-    enabled: true
-    createSecret: false
-    existingSecretName: airflow-demo-connections
-    entries: {}
-
   # Keycloak supplies user registration.
   createUserJob:
     enabled: false

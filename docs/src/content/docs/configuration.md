@@ -133,7 +133,7 @@ winning.
 
 | File | Use |
 | --- | --- |
-| `values-nebari.yaml` | Nebari demo: Airflow Keycloak SSO, DAG GitSync, in-cluster Marquez PostgreSQL. |
+| `values-nebari.yaml` | Airflow Keycloak SSO and bundled Marquez PostgreSQL. |
 | `values-nebari-ca.yaml` | API server CA trust. Requires NIC trust bundle. See [Private CA trust](/airflow/#private-ca-trust). |
 | `values-hardened.yaml` | Resource requests and limits for generic Kubernetes. |
 | `values-gitops.yaml` | Stable Secret references for deterministic GitOps rendering. |

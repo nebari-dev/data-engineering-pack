@@ -52,9 +52,9 @@ kubectl apply -f examples/argocd/application.yaml
 
 - Application tracks `main` and renders chart root with `values-nebari.yaml`
   followed by `values-argocd.yaml`. Pin `targetRevision` to reviewed release commit.
-- DAG GitSync and connection bootstrap are disabled to avoid requiring the
-  demo repository and its secrets. Enable them with your own repository
-  settings and connection Secret when needed.
+- Configure [GitSync](https://packs.nebari.dev/data-engineering-pack/airflow/#dag-delivery)
+  and [connection injection](https://packs.nebari.dev/data-engineering-pack/airflow/#connections)
+  in deployment values when needed.
 - The Helm release name is fixed to `data-eng` so generated NebariApp names are predictable.
 - The destination namespace is labeled with `nebari.dev/managed=true` through ArgoCD managed namespace metadata.
 - Hostnames are derived as `airflow.<baseDomain>`, `lineage.<baseDomain>`, and
