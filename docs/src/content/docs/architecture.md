@@ -5,36 +5,36 @@ description: "Components, traffic paths, lineage data flow, and where state live
 
 ## Components
 
-```text
-                       Nebari platform
-  ┌───────────────────────────────────────────────────────────┐
-  │  nebari-operator   Envoy Gateway   cert-manager   Keycloak │
-  └──────┬───────────────────┬──────────────────────────┬─────┘
-         │ reconciles        │ routes + TLS             │ OIDC
-         ▼                   ▼                          │
-  ┌─────────────────────────────────────────────────────┴─────┐
-  │  data-engineering namespace (nebari.dev/managed=true)      │
-  │                                                            │
-  │  NebariApp ×3 ──► HTTPRoute, Certificate, Keycloak client   │
-  │                                                            │
-  │  Airflow                         Marquez                   │
-  │   api-server  ◄── users           web  ◄── users            │
-  │   scheduler                        │                       │
-  │   dag-processor                    ▼                       │
-  │   triggerer                       api  ◄── API clients      │
-  │   workers ── OpenLineage ────────► │                        │
-  │     │                              ▼                       │
-  │     ▼                          PostgreSQL                  │
-  │  PostgreSQL, Redis                                         │
-  └────────────────────────────────────────────────────────────┘
-```
+<pre tabindex="0" aria-label="Nebari component and routing diagram" style="overflow-x: auto; line-height: 1.25">
+┌─────────────────────────────────────────────────────┐
+│ Nebari platform                                     │
+│ nebari-operator · cert-manager · Keycloak           │
+│ Envoy Gateway routes to each managed namespace      │
+└─────────────────────────────────────────────────────┘
+
+ Envoy Gateway → Airflow API / Marquez Web and API
+┌─────────────────────────────────────────────────────┐
+│ DE Pack namespace (nebari.dev/managed=true)         │
+│ NebariApp ×3 · Launchpad: Airflow and Marquez Web   │
+│                                                     │
+│ Airflow                      Marquez Web            │
+│  API server, scheduler,           │                 │
+│  DAG processor, triggerer,        ▼                 │
+│  workers                      Marquez API           │
+│                                   ▲    │            │
+│ Airflow ── OpenLineage ───────────┘    │            │
+│    │                                   ▼            │
+│    ▼                             Marquez PostgreSQL │
+│ PostgreSQL & Redis                                  │
+└─────────────────────────────────────────────────────┘
+</pre>
 
 | Component | Source | Role |
 | --- | --- | --- |
-| Airflow | Upstream Apache Airflow chart 1.21.0 | Schedules and runs DAGs. Emits OpenLineage events through `apache-airflow-providers-openlineage`. |
-| Marquez API | Vendored Marquez chart 0.51.1 | Receives OpenLineage events and stores jobs, runs, and datasets. |
-| Marquez Web | Vendored Marquez chart 0.51.1 | Lineage UI. Proxies `/api` calls to the Marquez API. |
-| `NebariApp` resources | This chart | Ask the operator for routes, TLS, Launchpad tiles, and Keycloak clients. |
+| Airflow | Upstream Apache Airflow chart | Schedules and runs DAGs. Emits OpenLineage events through `apache-airflow-providers-openlineage`. |
+| Marquez API | Vendored Marquez chart | Receives OpenLineage events and stores jobs, runs, and datasets. |
+| Marquez Web | Vendored Marquez chart | Lineage UI. Proxies `/api` calls to Marquez API. |
+| `NebariApp` resources | This chart | Request routes, TLS, and Keycloak clients for Airflow, Marquez Web, and Marquez API. Airflow and Marquez Web also get Launchpad tiles. |
 | Airflow API server config | This chart | ConfigMap mounted as `webserver_config.py` that wires FAB OAuth to Keycloak. |
 | Connections Secret | This chart | Optional `AIRFLOW_CONN_*` variables. |
 | NetworkPolicies | This chart | Optional allow rules for gateway, Launchpad, Airflow to Marquez, and Web to API. |
@@ -42,9 +42,10 @@ description: "Components, traffic paths, lineage data flow, and where state live
 
 ## Request paths
 
+These paths describe the Nebari demo and production profiles.
+
 - **Airflow UI.** Browser to `airflow.<baseDomain>`, through Envoy Gateway, to
-  the Airflow API server on port 8080. The gateway does not enforce login. Airflow
-  runs its own Keycloak OAuth flow so its RBAC knows the user and their groups.
+  the Airflow API server on port 8080. Airflow handles Keycloak login through FAB OAuth and maps groups to application roles.
 - **Marquez Web.** Browser to `lineage.<baseDomain>`, through Envoy Gateway,
   which enforces Keycloak login, to Marquez Web on port 80. Marquez Web calls the
   Marquez API inside the cluster.
@@ -56,18 +57,15 @@ See [Auth Flow](/auth-flow/) for the login sequence.
 
 ## Lineage data flow
 
-1. An Airflow task runs.
-2. The OpenLineage provider builds start and complete events describing the
-   job, the run, and its input and output datasets.
+1. A DAG run or task changes state in Airflow.
+2. The OpenLineage provider emits run events. Task events can include input and output datasets.
 3. The provider posts them to `airflow.openlineage.transport.url` plus
    `transport.endpoint`. By default that is
    `http://<release>-marquez:80/api/v1/lineage`, inside the cluster.
 4. Marquez stores them in its PostgreSQL database.
 5. Marquez Web reads them back through the API.
 
-OpenLineage is the contract between the two halves. Point Airflow at a
-different OpenLineage backend, or add another emitter, without changing the
-other side. See [OpenLineage and Marquez](/lineage/).
+For external backends, see [OpenLineage and Marquez](/lineage/#disable-bundled-marquez).
 
 ## Where state lives
 
@@ -76,8 +74,8 @@ other side. See [OpenLineage and Marquez](/lineage/).
 | Airflow metadata | Chart-managed PostgreSQL | External PostgreSQL |
 | Celery broker and results | Chart-managed Redis and PostgreSQL | External services |
 | Airflow Fernet, API, and JWT keys | Generated by the Airflow chart | Pre-created Secrets |
-| Airflow task logs | Pod or volume | Remote store, such as S3 |
-| DAG code | GitSync or image | GitSync or image |
+| Airflow logs | Worker and triggerer volume claims | Same claims by default. Configure [remote logging](/airflow/#remote-logs) for task logs. |
+| DAG code | GitSync enabled in Nebari profile, disabled in Quickstart | GitSync off by default. Supply DAGs through image or enable GitSync. |
 | Marquez lineage | Chart-managed PostgreSQL | External PostgreSQL |
 | Keycloak client credentials | Operator-created Secret | Operator-created Secret |
 
@@ -91,5 +89,4 @@ services own backups. See [Backup And Restore](/operations/#backup-and-restore).
 - **Envoy Gateway**, for routing and gateway auth.
 - **cert-manager**, for per-app TLS.
 - **Keycloak**, for login and client provisioning.
-- **Helm repositories**: `apache-airflow` for Airflow, `bitnami` for the Marquez
-  PostgreSQL subchart.
+- **Helm dependencies** · `scripts/build-chart-dependencies.sh` downloads Airflow. Marquez dependencies ship with this chart.

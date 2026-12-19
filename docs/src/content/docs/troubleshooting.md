@@ -5,10 +5,7 @@ description: "Real failure modes with symptoms and fixes."
 
 ## Namespace Is Not Managed By Nebari
 
-Symptom: NebariApps do not become Ready, or status mentions
-`NamespaceNotOptedIn`.
-
-Fix:
+Apply required label to opt in.
 
 ```bash
 kubectl label namespace data-engineering nebari.dev/managed=true --overwrite
@@ -16,62 +13,44 @@ kubectl label namespace data-engineering nebari.dev/managed=true --overwrite
 
 ## NebariApp Is Not Ready
 
-Check conditions:
+Inspect conditions for all three Quickstart routes.
 
 ```bash
-kubectl -n data-engineering get nebariapp data-eng-nebari-data-engineering-pack-airflow -o yaml
-kubectl -n data-engineering get nebariapp data-eng-nebari-data-engineering-pack-marquez -o yaml
-kubectl -n data-engineering get nebariapp data-eng-nebari-data-engineering-pack-marquez-api -o yaml
+kubectl -n data-engineering get nebariapp -l app.kubernetes.io/instance=data-eng -o yaml
 ```
 
-Common causes:
-
-- backend Service name or port does not exist
-- namespace is not labeled
-- Gateway, TLS, or Keycloak dependencies are not healthy
-- referenced auth or database secrets are missing
-- the component is disabled but the matching NebariApp route is still enabled
+Check backend Service names and ports, namespace label, gateway, TLS,
+Keycloak client and group resolution. NebariApp readiness alone does
+not establish workload health. Check pods separately for database errors.
 
 ## Browser Validation Credentials
 
-`scripts/validate-nebari-browser.cjs` requires an ordinary test user's
-`KEYCLOAK_USERNAME` and `KEYCLOAK_PASSWORD`. It does not read the realm-admin
-secret by default; CI and shared validation runs should use an unprivileged user
-that has access to Airflow and Marquez.
+Use [browser validation](/operations/#browser-validation) credentials.
+For Airflow access errors, check [group membership](/airflow/#roles-and-groups)
+and sign in again after role changes.
 
 ## Airflow Login Loop
 
-Gateway login and Airflow app-native login are separate. The Nebari demo profile
-intentionally sets `nebariapp.airflow.auth.enforceAtGateway=false` so Airflow
-can use app-native Keycloak OAuth for its own RBAC instead of gateway OAuth plus
-a second Airflow login. Browser validation may still need to complete both when
-gateway enforcement is enabled in another profile:
-
-1. Nebari/Keycloak login for the route
-2. Airflow `Sign In with keycloak` for Airflow RBAC
-
-For production, enable `airflow.keycloakWebSSO.enabled=true` and use a Keycloak
-client whose redirect URI includes:
-
-```text
-https://<airflow-host>/auth/oauth-authorized/keycloak
-```
+Nebari profile delegates login to Airflow. Check that Airflow client
+registers `https://<airflow-host>/auth/oauth-authorized/keycloak`.
+If gateway login is also enabled, verify each flow uses its
+[own client and callback](/airflow/#client-credentials).
 
 ## GitSync Failures
 
-Check the scheduler, worker, triggerer, and DAG processor pods:
+With GitSync enabled, check DAG processor, worker and triggerer pods.
 
 ```bash
-kubectl -n data-engineering logs deploy/data-eng-scheduler -c git-sync
+kubectl -n data-engineering logs deploy/data-eng-dag-processor -c git-sync
 kubectl -n data-engineering describe pod -l release=data-eng,tier=airflow
 ```
 
 Common causes:
 
 - `airflow.dags.gitSync.enabled=true` without `repo`
-- private HTTPS repo without `credentialsSecret`
+- missing [HTTPS Secret keys](/airflow/#dag-delivery) or inherited demo credentials on public repositories
 - SSH repo without `sshKeySecret`
-- SSH repo without `knownHosts`
+- Configuring `sshKeySecret` without `knownHosts` fails Helm validation.
 - wrong `subPath`
 
 ## Marquez Migration Failures
@@ -96,8 +75,7 @@ Check:
 - the Airflow task actually emits OpenLineage events
 - the lineage backend is reachable from Airflow pods
 
-Use the bundled smoke emitter to isolate backend/API connectivity from DAG
-scheduling:
+For bundled Marquez, check ingestion separately from DAG scheduling.
 
 ```bash
 ./scripts/emit-openlineage-smoke.sh
@@ -113,28 +91,24 @@ Cause: the API server started before the operator wrote the OIDC Secret, or the
 Secret is missing a key or has a blank value. The API server refuses to start
 instead of falling back to database login.
 
-Fix: confirm the Secret has `client-id`, `client-secret`, and `issuer-url`. The
-API server recovers on its next container restart. Restart it yourself to skip
-the Kubernetes restart backoff:
+Check key names and sizes without printing credentials. Confirm
+`client-id`, `client-secret` and `issuer-url` contain nonblank values.
+After correction, API server retries on container restart. Restart
+Deployment to skip Kubernetes backoff.
 
 ```bash
-kubectl -n data-engineering get secret data-eng-nebari-data-engineering-pack-airflow-oidc-client -o jsonpath='{.data}'
+kubectl -n data-engineering describe secret data-eng-nebari-data-engineering-pack-airflow-oidc-client
 kubectl -n data-engineering rollout restart deploy/data-eng-api-server
 ```
 
 ## Marquez Ignores A Config Change
 
-Symptom: you changed a Marquez setting, such as retention, and upgraded, but
-Marquez still behaves the old way.
-
-Cause: Marquez reads its config only at startup, and the Deployment does not
-restart when its ConfigMap changes. Tracked in
-[issue #30](https://github.com/nebari-dev/data-engineering-pack/issues/30).
-
-Fix: restart Marquez after any config change:
+Helm upgrades replace Marquez API pods when rendered `config.yml` changes.
+Check effective retention settings and rollout status. Direct ConfigMap
+edits bypass Deployment checksum and require manual restart.
 
 ```bash
-kubectl -n data-engineering rollout restart deploy/data-eng-marquez
+kubectl -n data-engineering rollout status deploy/data-eng-marquez
 ```
 
 ## Argo CD Regenerates Airflow Secrets
