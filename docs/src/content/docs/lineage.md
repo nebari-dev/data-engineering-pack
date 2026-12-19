@@ -84,12 +84,10 @@ marquez:
     migrateOnStartup: false
 ```
 
-Retention can be enabled with `marquez.marquez.dbRetention.enabled=true` and
-tuned with:
-
-- `marquez.marquez.dbRetention.frequencyMins`
-- `marquez.marquez.dbRetention.numberOfRowsPerBatch`
-- `marquez.marquez.dbRetention.retentionDays`
+Marquez cleanup is disabled by default. To delete eligible lineage records,
+set `marquez.marquez.dbRetention.enabled=true` in deployment values.
+Under `marquez.marquez.dbRetention`, set `retentionDays` for record age,
+`frequencyMins` for cleanup interval and `numberOfRowsPerBatch` for batch size.
 
 ## Smoke Test
 

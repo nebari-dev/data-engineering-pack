@@ -3,12 +3,7 @@ title: Deployment Profiles
 description: "Demo, hardened, production, and Argo CD install profiles for the pack."
 ---
 
-This chart is meant to support a few deployment shapes without changing the
-core install workflow.
-
 ## Nebari Demo
-
-Use `values-nebari.yaml` for a Nebari-friendly demo baseline:
 
 ```bash
 helm upgrade --install data-eng . \
@@ -22,8 +17,22 @@ For existing Marquez database credentials, replace password flag with
 `marquez.postgresql.auth.existingSecret`. Supply Secret keys `password` and
 `postgres-password`.
 
-Before upgrading deployments that used demo defaults, set
-[GitSync](/airflow/#dag-delivery), [connection injection](/airflow/#connections)
+### Storage
+
+| Volume claim | Requested | Pack retention policy |
+| --- | ---: | --- |
+| Airflow PostgreSQL | 8 GiB | Unset |
+| Marquez PostgreSQL | 2 GiB | Cleanup disabled by default |
+| Redis | 1 GiB | Unset |
+| Airflow worker logs | 2 GiB | 7 days |
+| Airflow triggerer logs | 1 GiB | 7 days |
+| **Total (one replica each)** | **14 GiB** | |
+
+### Upgrades
+
+Keep existing StatefulSet claim sizes.
+
+Configure [GitSync](/airflow/#dag-delivery), [connection injection](/airflow/#connections)
 and [package bundles](/airflow/#runtime-packages) explicitly as needed.
 
 ## Hardened Baseline

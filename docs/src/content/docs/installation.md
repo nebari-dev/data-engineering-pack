@@ -34,8 +34,8 @@ The pack also installs on clusters without the Nebari operator. Set
 Minimum sizing has not been established. Needs depend on DAG concurrency, task
 memory, and metadata volume. Start from the requests and limits in
 [`values-hardened.yaml`](https://github.com/nebari-dev/data-engineering-pack/blob/main/values-hardened.yaml)
-and size workers for your DAGs. The demo profile also needs a default
-StorageClass for the Airflow and Marquez PostgreSQL volumes.
+and size workers for your DAGs. Configure default StorageClass for
+[Nebari demo volumes](/deployment/#storage).
 
 ### External dependencies
 
