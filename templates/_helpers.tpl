@@ -61,11 +61,8 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end -}}
 
 {{/*
-Apache Airflow Helm chart 1.21.0 names the Airflow 3 API/UI Service
-<release>-api-server. Keep templates/validate.yaml in sync with this pinned
-dependency assumption so chart bumps fail fast unless this default is rechecked.
-Allow an explicit override for chart/version drift or clusters that customize
-the upstream Airflow service name.
+Upstream Airflow chart names its API/UI Service <release>-api-server.
+Recheck this default when updating the chart pin in templates/validate.yaml.
 */}}
 {{- define "nebari-data-engineering-pack.airflowServiceName" -}}
 {{- if .Values.nebariapp.airflow.service.name -}}
