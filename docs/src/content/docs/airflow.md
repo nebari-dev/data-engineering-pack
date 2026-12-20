@@ -135,11 +135,17 @@ Default group mappings come from
 | `airflow-user` | User |
 | `airflow-viewer` | Viewer |
 
-Assign users to default groups in Keycloak. For subgroups, create them in
+Airflow reads full group paths from Keycloak's UserInfo `groups` claim.
+NebariApp configures this mapping for Airflow clients it provisions.
+For external clients, enable full group paths and UserInfo on Keycloak's
+group mapper.
+
+Nebari operator creates default groups. Assign users in Keycloak.
+Subgroups require operator support for nested groups. Create subgroups in
 Keycloak and specify full paths in `roleGroups`, such as `/data-team/airflow-op`.
 Airflow matches paths exactly. Sign in again after role changes.
 
-For Keycloak group provisioning, claim mapping and `GroupsNotResolved`, see
+Missing subgroup paths can trigger `GroupsNotResolved`. See
 [Nebari operator group configuration](https://github.com/nebari-dev/nebari-operator/blob/main/docs/configuration-reference.md#authgroups).
 
 ### Client credentials

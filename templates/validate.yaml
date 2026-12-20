@@ -12,7 +12,7 @@ used to fail fast when value combinations would produce misleading manifests.
 {{- $airflowChartVersion = .Version -}}
 {{- end -}}
 {{- end -}}
-{{- $pinnedAirflowChartVersion := "1.21.0" -}}
+{{- $pinnedAirflowChartVersion := "1.22.0" -}}
 
 {{- if and .Values.nebariapp.enabled .Values.nebariapp.airflow.enabled (not $airflowEnabled) (not .Values.nebariapp.airflow.service.name) -}}
 {{- fail "nebariapp.airflow.enabled=true requires airflow.enabled=true unless nebariapp.airflow.service.name points at an externally managed Airflow service" -}}

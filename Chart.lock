@@ -1,9 +1,9 @@
 dependencies:
 - name: airflow
   repository: https://airflow.apache.org
-  version: 1.21.0
+  version: 1.22.0
 - name: marquez
   repository: file://charts/marquez
   version: 0.51.1
-digest: sha256:a6d6747104c4ff8b43c56c257e4fa06449090f8152a3674b45f162ccb55b036e
-generated: "2026-05-19T18:33:35.228930344Z"
+digest: sha256:03f0dd39c1744d79ec03090cb0578e57827c7da36408d5c5455d1fafe29746a4
+generated: "2026-12-19T21:32:43.3663-08:00"

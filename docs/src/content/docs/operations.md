@@ -98,8 +98,10 @@ with retained data separately.
 1. Render with `global.production=true` and review changes.
 2. [Back up both databases](#backup-and-restore). Run required Marquez
    migrations with incoming Marquez image.
-3. Upgrade and wait for Airflow, Marquez and NebariApp readiness.
-4. Verify [browser access](#browser-validation), Airflow roles and lineage.
+3. Before running `helm upgrade`, wait for Kubernetes to remove completed
+   Airflow bootstrap Jobs.
+4. Upgrade and wait for Airflow, Marquez and NebariApp readiness.
+5. Verify [browser access](#browser-validation), Airflow roles and lineage.
 
 ## Rollback Procedure
 

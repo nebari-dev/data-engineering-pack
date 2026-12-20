@@ -13,6 +13,7 @@
 {{- $_ := set $values.auth "groups" (uniq $groups | sortAlpha) }}
 {{- end }}
 {{- end }}
+{{- $airflowCallback := and $values.auth (eq $values.auth.redirectURI "/auth/oauth-authorized/keycloak") }}
 apiVersion: reconcilers.nebari.dev/v1
 kind: NebariApp
 metadata:
@@ -28,5 +29,6 @@ spec:
     "serviceName" (include "nebari-data-engineering-pack.airflowServiceName" .)
     "servicePort" ($values.service.port | default 8080)
     "clientSecretRefDefault" (include "nebari-data-engineering-pack.airflowOIDCSecretName" .)
+    "fullGroupPaths" (and .Values.airflow.enabled $sso.enabled $airflowCallback)
   ) | nindent 2 }}
 {{- end }}

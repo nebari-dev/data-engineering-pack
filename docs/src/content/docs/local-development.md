@@ -5,7 +5,7 @@ description: "Run the pack on a local cluster and run the same checks CI runs."
 
 ## Tools
 
-- Bash, Helm and `kubectl`
+- Bash, Helm 3.19 or later and `kubectl`
 - Python, `PyYAML` and [kubeconform](https://github.com/yannh/kubeconform) for chart lint
 - Docker, `jq` and [k3d](https://k3d.io) for standalone smoke
 - Node.js and npm for docs
