@@ -219,6 +219,8 @@
         "enforceAtGateway: false",
         "redirectURI: /auth/oauth-authorized/keycloak",
         "customrel-nebari-data-engineering-pack-airflow-oidc-client",
+        "inspect ping -d celery@",
+        "socket.gethostname()",
         "name: customrel-nebari-data-engineering-pack-marquez-api",
         "hostname: api.lineage.nebari.example.com",
         "\"url\":\"http://customrel-marquez:80\"",

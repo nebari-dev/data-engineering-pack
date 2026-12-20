@@ -9,7 +9,7 @@ themselves live in `scripts/`, so you can run each one locally.
 
 ## Tools
 
-- `helm` 3.18 or later
+- `helm` 3.19 or later
 - `kubectl`
 - [k3d](https://k3d.io) for the standalone smoke test, or
   [kind](https://kind.sigs.k8s.io) for the NebariApp integration test

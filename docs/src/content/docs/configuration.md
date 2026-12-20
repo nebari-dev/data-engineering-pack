@@ -5,10 +5,9 @@ description: "The values this chart owns, the upstream pass-through, and the pro
 
 The chart is an umbrella over two subcharts:
 
-- `airflow`: the upstream
-  [Apache Airflow chart](https://airflow.apache.org/docs/helm-chart/stable/parameters-ref.html)
-  1.21.0. Anything under `airflow:` that this page does not list passes straight
-  through.
+- `airflow`: [Apache Airflow chart](https://airflow.apache.org/docs/helm-chart/stable/parameters-ref.html).
+  See [Chart.yaml](https://github.com/nebari-dev/data-engineering-pack/blob/main/Chart.yaml)
+  for chart version. Unlisted Airflow settings pass through to upstream chart.
 - `marquez`: the official Marquez chart 0.51.1, vendored under `charts/marquez`.
 
 The full defaults are in
@@ -54,8 +53,7 @@ These keys are added by this chart, or have defaults this chart depends on.
 | Key | Default | Description |
 | --- | --- | --- |
 | `airflow.enabled` | `true` | Install Airflow. |
-| `airflow.airflowVersion` | `3.4.0` | Airflow release used by chart and runtime pip. |
-| `airflow.defaultAirflowTag` | `3.4.0-python3.12` | Image tag. Custom tags are supported. |
+| `airflow.airflowVersion`, `airflow.defaultAirflowTag` | See [values.yaml](https://github.com/nebari-dev/data-engineering-pack/blob/main/values.yaml) | Airflow version and image tag. Keep runtime constraints aligned. |
 | `airflow.openlineage.namespace` | `default` | OpenLineage namespace for emitted events. |
 | `airflow.openlineage.transport.url` | `""` | Lineage API base URL. Empty means the in-cluster Marquez API. |
 | `airflow.openlineage.transport.endpoint` | `api/v1/lineage` | Path appended to the URL. |

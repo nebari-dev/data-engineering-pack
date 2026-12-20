@@ -167,7 +167,8 @@ scripts/validate-ci-smoke.sh
    services that own those stores.
 4. If Marquez migrations are required, run them as a controlled database change
    using the Marquez image version being deployed.
-5. Upgrade the release.
+5. Upgrade release. Before running `helm upgrade`, wait for Kubernetes to remove
+   completed Airflow bootstrap Jobs.
 6. Wait for Airflow, Marquez, and NebariApp readiness.
 7. Run `scripts/validate-nebari-browser.cjs` or the equivalent staging gate.
 8. Verify dashboards and logs.
