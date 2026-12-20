@@ -141,10 +141,12 @@ routing:
   {{- toYaml . | nindent 2 }}
 {{- end }}
 {{- with $values.auth }}
+{{- $enabled := dig "enabled" true . }}
+{{- $provisionClient := dig "provisionClient" true . }}
 auth:
-  enabled: {{ if hasKey . "enabled" }}{{ .enabled }}{{ else }}true{{ end }}
+  enabled: {{ $enabled }}
   provider: {{ .provider | default "keycloak" }}
-  provisionClient: {{ if hasKey . "provisionClient" }}{{ .provisionClient }}{{ else }}true{{ end }}
+  provisionClient: {{ $provisionClient }}
   {{- if hasKey . "enforceAtGateway" }}
   enforceAtGateway: {{ .enforceAtGateway }}
   {{- end }}
@@ -162,6 +164,18 @@ auth:
   {{- with .groups }}
   groups:
     {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- if and $.fullGroupPaths $enabled $provisionClient }}
+  keycloakConfig:
+    protocolMappers:
+      - name: group-membership
+        protocolMapper: oidc-group-membership-mapper
+        config:
+          claim.name: groups
+          full.path: "true"
+          id.token.claim: "true"
+          access.token.claim: "true"
+          userinfo.token.claim: "true"
   {{- end }}
 {{- end }}
 {{- with $values.landingPage }}
