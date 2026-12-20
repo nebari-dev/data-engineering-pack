@@ -31,7 +31,7 @@ description: "Components, traffic paths, lineage data flow, and where state live
 
 | Component | Source | Role |
 | --- | --- | --- |
-| Airflow | Upstream Apache Airflow chart 1.21.0 | Schedules and runs DAGs. Emits OpenLineage events through `apache-airflow-providers-openlineage`. |
+| Airflow | Upstream Apache Airflow chart | Schedules and runs DAGs. Emits OpenLineage events through `apache-airflow-providers-openlineage`. |
 | Marquez API | Vendored Marquez chart 0.51.1 | Receives OpenLineage events and stores jobs, runs, and datasets. |
 | Marquez Web | Vendored Marquez chart 0.51.1 | Lineage UI. Proxies `/api` calls to the Marquez API. |
 | `NebariApp` resources | This chart | Ask the operator for routes, TLS, Launchpad tiles, and Keycloak clients. |

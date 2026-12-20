@@ -191,15 +191,17 @@ airflow:
       Viewer: [airflow-viewer]
 ```
 
-The operator creates these top-level groups. Add users to them in Keycloak.
-For a subgroup, use its full path, such as `/data-team/airflow-op`, and create
-it yourself. Until it exists, the Airflow NebariApp reports `GroupsNotResolved`.
-Matching is exact: members of a subgroup need their own entry.
+Airflow reads full group paths from Keycloak's UserInfo `groups` claim.
+NebariApp configures this mapper for clients it provisions. For external
+clients, enable full group paths and UserInfo on Keycloak's group mapper.
+
+Nebari operator creates default groups. Assign users in Keycloak.
+Subgroups require operator support for nested groups. Create subgroups in
+Keycloak and specify full paths in `roleGroups`, such as `/data-team/airflow-op`.
+Missing subgroup paths can trigger `GroupsNotResolved`.
+Airflow matches paths exactly. Sign in again after role changes.
 
 `defaultRole` gives every Keycloak user that role on top of their groups.
-
-Role changes take effect at the user's next Airflow login. Group matching needs
-nebari-operator v0.2.0 or later, which puts full group paths in the token.
 
 When NebariApp provisions client with `/auth/oauth-authorized/keycloak` callback,
 `airflow.keycloakWebSSO.oidcClientSecretName` must resolve to
