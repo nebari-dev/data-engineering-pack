@@ -14,11 +14,12 @@ nebariapp:
     auth:
       # Airflow has its own RBAC/session layer. Let Airflow perform app-native
       # Keycloak OAuth so users do not hit the local Airflow DB login after
-      # already authenticating to Nebari.
+      # already authenticating to Nebari. enforceAtGateway is left unset so
+      # it follows airflow.keycloakWebSSO.enabled: off here, and back on if
+      # Airflow SSO is turned off.
       enabled: true
       provider: keycloak
       provisionClient: true
-      enforceAtGateway: false
       redirectURI: /auth/oauth-authorized/keycloak
       scopes:
         - openid

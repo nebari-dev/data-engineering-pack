@@ -41,9 +41,12 @@ nebariapp:
       enabled: true
       provider: keycloak
       provisionClient: true
-      # Airflow owns its FAB OAuth/session flow. NebariApp provisions the
-      # Keycloak client, but gateway enforcement stays off for this app.
-      enforceAtGateway: false
+      # NebariApp provisions the Keycloak client either way. When unset,
+      # gateway enforcement follows airflow.keycloakWebSSO.enabled: off while
+      # Airflow runs its own Keycloak login, on otherwise, so Airflow's local
+      # database login is never the only thing in front of a public hostname.
+      # Set true or false to override.
+      # enforceAtGateway:
       redirectURI: /auth/oauth-authorized/keycloak
       scopes:
         - openid
@@ -293,9 +296,13 @@ airflow:
     enabled: true
   redis:
     enabled: true
+  # Do not create the upstream chart's bootstrap user (an Admin with a fixed
+  # password). Sign in through Keycloak (keycloakWebSSO), or create a user with
+  # `airflow users create` and your own credentials.
   # GitOps-friendly behavior: avoid Helm hook jobs that can deadlock with
   # controller-driven deployers; create normal K8s jobs instead.
   createUserJob:
+    enabled: false
     useHelmHooks: false
   migrateDatabaseJob:
     useHelmHooks: false

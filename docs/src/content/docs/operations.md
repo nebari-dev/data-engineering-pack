@@ -173,6 +173,24 @@ scripts/validate-ci-smoke.sh
 7. Run `scripts/validate-nebari-browser.cjs` or the equivalent staging gate.
 8. Verify dashboards and logs.
 
+### Bootstrap user and gateway login defaults
+
+The chart no longer creates the upstream bootstrap Admin user
+(`airflow.createUserJob.enabled=false`), and the gateway enforces login in front
+of Airflow whenever `airflow.keycloakWebSSO.enabled` is `false`. If an install
+used the plain chart defaults before this change:
+
+- Turning off the user Job does not delete a user it already created. Delete
+  that user, or reset its password, from the Airflow UI or with
+  `airflow users delete` / `airflow users reset-password` in an Airflow pod.
+- Users now pass the Nebari Keycloak login at the gateway before they reach
+  Airflow's own login page. Scripts that call the Airflow API on the public
+  hostname with Airflow credentials are stopped at the gateway. Turn on
+  `airflow.keycloakWebSSO` (see `values-nebari.yaml`), or set
+  `nebariapp.airflow.auth.enforceAtGateway` explicitly to keep the old behavior.
+- To keep a bootstrap user, set `airflow.createUserJob.enabled=true` with your
+  own `airflow.createUserJob.defaultUser` values.
+
 ## Rollback Procedure
 
 1. Stop additional deploy automation for the release.

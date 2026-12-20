@@ -193,6 +193,30 @@
       "mustNotContain": ["protocolMappers:", "name: AIRFLOW_KEYCLOAK_CLIENT_", "name: AIRFLOW_KEYCLOAK_ISSUER_URL"]
     },
     {
+      "name": "default-no-bootstrap-user",
+      "args": [],
+      "commonArgs": true,
+      "mustNotContain": ["airflow users create"]
+    },
+    {
+      "name": "default-airflow-gateway-auth",
+      "args": ["--show-only", "templates/airflow-nebariapp.yaml"],
+      "commonArgs": true,
+      "mustContain": ["enforceAtGateway: true"]
+    },
+    {
+      "name": "oidc-disabled-gateway-auth",
+      "args": ["-f", "values-nebari.yaml", "--set", "airflow.keycloakWebSSO.enabled=false", "--show-only", "templates/airflow-nebariapp.yaml"],
+      "commonArgs": true,
+      "mustContain": ["enforceAtGateway: true"]
+    },
+    {
+      "name": "airflow-gateway-auth-override",
+      "args": ["--set", "nebariapp.airflow.auth.enforceAtGateway=false", "--show-only", "templates/airflow-nebariapp.yaml"],
+      "commonArgs": true,
+      "mustContain": ["enforceAtGateway: false"]
+    },
+    {
       "name": "oidc-migration",
       "args": ["-f", "values-nebari.yaml", "--set", "airflow.env[0].name=BOOTSTRAP_ENV_CHECK", "--set", "airflow.env[0].value=preserved", "--show-only", "charts/airflow/templates/jobs/migrate-database-job.yaml"],
       "commonArgs": true,
