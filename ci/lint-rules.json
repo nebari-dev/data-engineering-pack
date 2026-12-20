@@ -168,9 +168,14 @@
     },
     {
       "name": "oidc-enabled",
-      "args": ["-f", "values-nebari.yaml", "--show-only", "charts/airflow/templates/api-server/api-server-deployment.yaml"],
+      "args": ["-f", "values-nebari.yaml", "--show-only", "charts/airflow/templates/api-server/api-server-deployment.yaml", "--show-only", "templates/airflow-nebariapp.yaml"],
       "commonArgs": true,
       "mustContain": [
+        "protocolMapper: oidc-group-membership-mapper",
+        "claim.name: groups",
+        "full.path: \"true\"",
+        "access.token.claim: \"true\"",
+        "userinfo.token.claim: \"true\"",
         "name: AIRFLOW_KEYCLOAK_ENABLED\n              value: \"true\"",
         "name: AIRFLOW_KEYCLOAK_CLIENT_ID",
         "name: AIRFLOW_KEYCLOAK_CLIENT_SECRET",
@@ -182,10 +187,10 @@
     },
     {
       "name": "oidc-disabled",
-      "args": ["-f", "values-nebari.yaml", "--set", "airflow.keycloakWebSSO.enabled=false", "--show-only", "charts/airflow/templates/api-server/api-server-deployment.yaml"],
+      "args": ["-f", "values-nebari.yaml", "--set", "airflow.keycloakWebSSO.enabled=false", "--show-only", "charts/airflow/templates/api-server/api-server-deployment.yaml", "--show-only", "templates/airflow-nebariapp.yaml"],
       "commonArgs": true,
       "mustContain": ["name: AIRFLOW_KEYCLOAK_ENABLED\n              value: \"false\""],
-      "mustNotContain": ["name: AIRFLOW_KEYCLOAK_CLIENT_", "name: AIRFLOW_KEYCLOAK_ISSUER_URL"]
+      "mustNotContain": ["protocolMappers:", "name: AIRFLOW_KEYCLOAK_CLIENT_", "name: AIRFLOW_KEYCLOAK_ISSUER_URL"]
     },
     {
       "name": "oidc-migration",
