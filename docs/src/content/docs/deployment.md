@@ -30,7 +30,12 @@ For existing Marquez database credentials, replace password flag with
 
 ### Upgrades
 
-Keep existing StatefulSet claim sizes.
+Kubernetes rejects upgrades that change StatefulSet claim sizes. Existing
+installs that use `values-nebari.yaml`, including the Argo CD example, must set
+their current sizes in `airflow.workers.celery.persistence.size`,
+`airflow.triggerer.persistence.size` and
+`marquez.postgresql.primary.persistence.size`. Earlier defaults were 100Gi,
+100Gi and 20Gi. With Argo CD, set them in the Application's `helm.values`.
 
 Configure [GitSync](/airflow/#dag-delivery), [connection injection](/airflow/#connections)
 and [package bundles](/airflow/#runtime-packages) explicitly as needed.
