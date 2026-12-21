@@ -268,6 +268,9 @@
         "app: \"airflow-api\"",
         "app.kubernetes.io/name: marquez-postgresql",
         "app.kubernetes.io/component: primary",
+        "app.kubernetes.io/component: airflow-postgresql",
+        "app.kubernetes.io/component: airflow-redis",
+        "port: 6379",
         "namespaceSelector:"
       ],
       "mustNotContain": ["podSelector: {}"]

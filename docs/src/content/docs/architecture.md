@@ -37,7 +37,7 @@ description: "Components, traffic paths, lineage data flow, and where state live
 | `NebariApp` resources | This chart | Ask the operator for routes, TLS, Launchpad tiles, and Keycloak clients. |
 | Airflow API server config | This chart | ConfigMap mounted as `webserver_config.py` that wires FAB OAuth to Keycloak. |
 | Connections Secret | This chart | Optional `AIRFLOW_CONN_*` variables. |
-| NetworkPolicies | This chart | Optional allow rules for gateway, Launchpad, Airflow to Marquez, and Web to API. |
+| NetworkPolicies | This chart | Optional allow rules for gateway, Launchpad, Airflow to Marquez, Web to API, and bundled databases. |
 | Render validation | This chart | `templates/validate.yaml` fails the render on unsafe or inconsistent values. |
 
 ## Request paths

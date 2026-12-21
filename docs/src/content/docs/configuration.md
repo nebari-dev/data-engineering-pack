@@ -109,7 +109,7 @@ See [OpenLineage and Marquez](/lineage/).
 | `networkPolicy.allowedNamespaces` | `[]` | Allow all pods in listed namespaces to reach Airflow and Marquez HTTP ports. |
 | `networkPolicy.allowAirflowToMarquez` | `true` | Let Airflow send OpenLineage events to the Marquez API. |
 | `networkPolicy.allowMarquezWebToApi` | `true` | Let Marquez Web query the API. |
-| `networkPolicy.airflowPodSelector` | `release`, `tier: airflow` | Labels for Airflow pods. Override if the upstream chart changes them. |
+| `networkPolicy.airflowPodSelector` | `release`, `tier: airflow` | Labels for Airflow pods. Only these pods reach bundled Airflow PostgreSQL and Redis. Override if the upstream chart changes them. |
 | `networkPolicy.airflowApiServerPodSelector` | adds `component: api-server` | Labels for the Airflow API server. |
 
 ## Render-time checks

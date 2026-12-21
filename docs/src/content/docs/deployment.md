@@ -39,7 +39,7 @@ and [package bundles](/airflow/#runtime-packages) explicitly as needed.
 
 `values-hardened.yaml` sets resource requests and limits. On clusters that
 enforce NetworkPolicies, it restricts access to Airflow API, Marquez Web,
-Marquez API and bundled Marquez PostgreSQL.
+Marquez API, both bundled PostgreSQL databases and Redis.
 
 Set [`networkPolicy.allowedNamespaces`](/configuration/#networkpolicy) to match
 Envoy Gateway and Launchpad namespaces. All pods in listed namespaces can

@@ -274,8 +274,9 @@ networkPolicy:
   allowedNamespaces: []
   # Allow Airflow pods in this release to send OpenLineage events to Marquez API.
   allowAirflowToMarquez: true
-  # Upstream Airflow pod labels used by allowAirflowToMarquez and the Airflow
-  # API Server ingress policy. Override this if the Airflow chart changes labels.
+  # Upstream Airflow pod labels used by allowAirflowToMarquez, the Airflow API
+  # Server ingress policy, and the bundled Airflow PostgreSQL/Redis policies.
+  # Override this if the Airflow chart changes labels.
   airflowPodSelector:
     release: "{{ .Release.Name }}"
     tier: airflow
