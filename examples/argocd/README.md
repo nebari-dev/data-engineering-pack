@@ -5,6 +5,8 @@
    cluster uses another project for packs, adjust `spec.project`.
 2. Set `spec.source.targetRevision` to reviewed commit and
    `global.nebari.baseDomain` in `spec.source.helm.values`.
+   For [private CA trust](https://packs.nebari.dev/data-engineering-pack/airflow/#private-ca-trust),
+   add `values-nebari-ca.yaml` after `values-nebari.yaml` in `valueFiles`.
 3. Create and label destination namespace `data-engineering` with
    `nebari.dev/managed=true`. Provision these Secrets there and keep values
    stable across syncs.
