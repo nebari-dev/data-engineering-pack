@@ -155,3 +155,34 @@ as the [ArgoCD example](https://github.com/nebari-dev/data-engineering-pack/blob
 existing Secrets for Airflow Fernet/API/JWT/database/broker values. To move an
 existing install, follow
 [Upgrading From Generated Secrets](https://github.com/nebari-dev/data-engineering-pack/blob/main/examples/argocd/README.md#upgrading-from-generated-secrets).
+
+## PostgreSQL Fails After Upgrade
+
+Symptom: after an upgrade, `data-eng-postgresql-0` or
+`data-eng-marquez-postgresql-0` crash loops with
+`FATAL: database files are incompatible with server`.
+
+Cause: bundled PostgreSQL is 17 and can't open data from earlier chart
+versions (PostgreSQL 16 for Airflow, 14 for Marquez).
+
+Fix (Helm installs): roll back, back up, recreate both volumes, and restore
+into the empty databases before Airflow migrates them. If you haven't upgraded
+yet, skip the first three commands. To start empty instead, skip the rollback,
+backup and restore, and upgrade once without extra flags.
+
+```bash
+kubectl -n data-engineering delete job -l tier=airflow
+helm rollback data-eng -n data-engineering
+kubectl -n data-engineering delete pod data-eng-postgresql-0 data-eng-marquez-postgresql-0
+export BACKUP_DIR=/tmp/pg17-backup
+scripts/backup-local-databases.sh backup
+kubectl -n data-engineering delete job -l tier=airflow
+kubectl -n data-engineering scale statefulset data-eng-postgresql data-eng-marquez-postgresql --replicas=0
+kubectl -n data-engineering delete pvc data-data-eng-postgresql-0 data-data-eng-marquez-postgresql-0
+# Rerun your helm upgrade --install command with the new chart, without --wait, adding:
+#   --set airflow.migrateDatabaseJob.enabled=false --set airflow.createUserJob.enabled=false
+kubectl -n data-engineering wait --for=condition=Ready pod/data-eng-postgresql-0 pod/data-eng-marquez-postgresql-0 --timeout=5m
+CONFIRM_RESTORE=true RESTORE_DIR="$BACKUP_DIR" scripts/backup-local-databases.sh restore
+# Rerun your helm upgrade --install command without those two flags.
+kubectl -n data-engineering rollout restart deploy/data-eng-marquez
+```
