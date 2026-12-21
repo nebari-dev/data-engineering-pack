@@ -3,35 +3,17 @@ title: OpenLineage and Marquez
 description: "Lineage transport settings, Marquez routing, database, and retention."
 ---
 
-OpenLineage is the lineage contract for this pack. Airflow is the current
-emitter, and Marquez is the current bundled lineage backend. Both can evolve
-independently as additional emitters or backends are added.
-
 ## OpenLineage Settings
 
-Airflow is configured with:
+Airflow sends events to bundled Marquez API by default. Set
+`airflow.openlineage.namespace` to group events. Keep base URL in
+`airflow.openlineage.transport.url` and ingestion path in
+`airflow.openlineage.transport.endpoint`. Helm rejects URLs containing
+configured endpoint.
 
-- `airflow.openlineage.namespace`
-- `airflow.openlineage.transport.url`
-- `airflow.openlineage.transport.endpoint`
+## Disable bundled Marquez
 
-By default, the transport URL points to the in-cluster Marquez API Service and
-the endpoint is `api/v1/lineage`. The chart fails rendering if the endpoint is
-accidentally included in both values.
-
-If Marquez is disabled but Airflow remains enabled, point Airflow at an external
-OpenLineage backend or disable OpenLineage in Airflow config:
-
-```yaml
-airflow:
-  config:
-    openlineage:
-      disabled: "True"
-```
-
-## Marquez
-
-Marquez can be disabled with:
+To run without lineage, disable Marquez, both routes and Airflow emission.
 
 ```yaml
 marquez:
@@ -39,10 +21,36 @@ marquez:
 nebariapp:
   marquez:
     enabled: false
+  marquezApi:
+    enabled: false
+airflow:
+  config:
+    openlineage:
+      disabled: "True"
 ```
 
-The default profile deploys Marquez API, Marquez Web, and an in-cluster
-PostgreSQL database. Production installs should use managed PostgreSQL:
+For external lineage, keep Marquez and both routes disabled. Replace only
+`airflow` block above with your backend settings.
+
+```yaml
+airflow:
+  config:
+    openlineage:
+      disabled: "False"
+  openlineage:
+    transport:
+      url: https://lineage.example.com
+      endpoint: api/v1/lineage
+```
+
+## Marquez
+
+For bundled PostgreSQL, supply `marquez.postgresql.auth.password` or set
+`marquez.postgresql.auth.existingSecret` to your Secret containing `password`
+and `postgres-password`.
+
+Production profiles require managed PostgreSQL. Supply password under
+`marquez-db-password` in Secret named by `marquez.marquez.existingSecretName`.
 
 ```yaml
 marquez:
@@ -57,32 +65,11 @@ marquez:
       user: marquez
 ```
 
-On Nebari installs, Marquez Web and Marquez API are exposed through separate
-NebariApps:
+Marquez Web proxies `/api` calls to Marquez API inside Kubernetes.
+External clients use [separate API route](/architecture/#request-paths).
 
-- `lineage.<baseDomain>` routes to Marquez Web.
-- `api.lineage.<baseDomain>` routes to Marquez API.
-
-The separate API hostname is intentional. The NebariApp CRD routes every path in
-one app to one backend Service, so external API clients need their own route.
-Marquez Web still proxies browser `/api` calls to the in-cluster Marquez API
-Service by default, and Airflow sends OpenLineage events to that in-cluster
-Service as well.
-
-When using the in-cluster database, explicitly set:
-
-- `marquez.postgresql.auth.password`
-
-The official Marquez chart can run migrations at API startup through
-`marquez.marquez.migrateOnStartup=true`. Production profiles set it to `false`
-so database migration timing is controlled by the release process around a
-managed PostgreSQL backup and staged rollout.
-
-```yaml
-marquez:
-  marquez:
-    migrateOnStartup: false
-```
+Bundled demo runs migrations at API startup. Production requires
+`marquez.marquez.migrateOnStartup=false` and [controlled migrations](/operations/#migration-validation).
 
 Retention can be enabled with `marquez.marquez.dbRetention.enabled=true` and
 tuned with:
@@ -93,22 +80,21 @@ tuned with:
 
 ## Smoke Test
 
-After install, emit a deterministic OpenLineage event:
+For [Quickstart](/quickstart/) installations, submit one event from Airflow
+API pod directly to Marquez and read back job details.
 
 ```bash
 ./scripts/emit-openlineage-smoke.sh
 ```
 
-Then validate that the browser UI includes the emitted job:
+On disposable Quickstart clusters with GitSync disabled, verify DAG
+execution and OpenLineage delivery together.
 
 ```bash
-EXPECT_MARQUEZ_TEXT=nebari_pack_smoke \
-KEYCLOAK_USERNAME=<test-user> \
-KEYCLOAK_PASSWORD=<test-password> \
-NEBARI_BASE_DOMAIN=<nebari-base-domain> \
-./scripts/validate-nebari-browser.cjs
+./scripts/validate-airflow-dag-lineage.sh
 ```
 
-For a DAG-based test, copy
-`examples/airflow-dags/openlineage_smoke.py` into your configured DAG repository
-and trigger `openlineage_smoke` in Airflow.
+This copies sample DAG into running pods, triggers `openlineage_smoke` and
+checks Marquez for completed lineage from that run. With GitSync enabled,
+deliver `examples/airflow-dags/openlineage_smoke.py` through your DAG
+repository instead.

@@ -3,100 +3,24 @@ title: Auth Flow
 description: "How NebariApp routing, gateway auth, and app-native Keycloak OAuth fit together."
 ---
 
-The chart uses NebariApp resources for user-facing endpoints. For each enabled
-endpoint, nebari-operator reconciles route, TLS, Launchpad metadata, and
-optional Keycloak auth.
-
-Important values:
-
-- `nebariapp.enabled`
-- `nebariapp.<component>.enabled`
-- `nebariapp.<component>.hostname`
-- `nebariapp.<component>.auth`
-
-Default auth behavior:
-
-- `provider: keycloak`
-- `provisionClient: true`
-- `enforceAtGateway: true` for gateway-protected apps
-- `redirectURI: /oauth2/callback` for gateway-protected apps
-- scopes: `openid`, `profile`, `email`, `groups`
-
-Airflow is the exception in this pack: it defaults to
-`enforceAtGateway=false` and `/auth/oauth-authorized/keycloak` because Airflow
-uses app-native FAB OAuth for its own RBAC/session flow.
-
-When `provisionClient=true`, nebari-operator creates a Keycloak client and a
-Secret named `<nebariapp-name>-oidc-client` with:
-
-- `client-id`
-- `client-secret`
-- `issuer-url` when available
-
-When `enforceAtGateway=true`, Envoy Gateway enforces login before traffic reaches
-the backend Service.
+[NebariApp settings](/configuration/#nebariapp) control routing and gateway
+authentication. Airflow controls its own login separately.
 
 ## Gateway Auth Flow
 
-1. User opens the component hostname.
-2. Envoy Gateway checks for valid OIDC session cookies.
-3. If no valid session exists, the user is redirected to Keycloak.
-4. Keycloak authenticates the user and redirects back to the component hostname.
-5. Envoy Gateway stores session tokens in cookies and forwards traffic to the backend Service.
-
-Applications can read the `IdToken-*` cookie when they need basic identity
-claims. Applications that need their own RBAC should use app-native OAuth.
+Marquez Web and Marquez API use `enforceAtGateway=true`. Envoy Gateway
+redirects unauthenticated requests to Keycloak. After login, Keycloak
+returns to `/oauth2/callback` on that hostname. Envoy establishes browser
+session and forwards requests to Marquez.
 
 ## App-Native OAuth
 
-Applications with native OAuth can use operator credentials when provisioned
-client registers their callback. Airflow uses `/auth/oauth-authorized/keycloak`.
-With operator provisioning enabled, combining Airflow OAuth with gateway
-authentication requires distinct callbacks and separately provisioned Airflow
-client and Secret. See
-[Airflow Keycloak SSO](/airflow/#keycloak-sso) for configuration and ownership.
+With [SSO enabled](/installation/#auth-configuration), Airflow redirects users
+to Keycloak and handles `/auth/oauth-authorized/keycloak`.
+FAB maps group paths to Airflow roles at login.
 
-Gateway-only auth:
-
-```yaml
-auth:
-  enabled: true
-  provider: keycloak
-  provisionClient: true
-  enforceAtGateway: true
-```
-
-App-native auth without gateway enforcement:
-
-```yaml
-auth:
-  enabled: true
-  provider: keycloak
-  provisionClient: true
-  enforceAtGateway: false
-```
-
-Typical environment wiring:
-
-```yaml
-extraEnvRaw:
-  - name: OAUTH_CLIENT_ID
-    valueFrom:
-      secretKeyRef:
-        name: <nebariapp-name>-oidc-client
-        key: client-id
-  - name: OAUTH_CLIENT_SECRET
-    valueFrom:
-      secretKeyRef:
-        name: <nebariapp-name>-oidc-client
-        key: client-secret
-  - name: OAUTH_ISSUER_URL
-    valueFrom:
-      secretKeyRef:
-        name: <nebariapp-name>-oidc-client
-        key: issuer-url
-        optional: true
-```
-
-Use chart-specific raw environment fields, such as `extraEnvRaw`, when the
-upstream chart requires `valueFrom.secretKeyRef` syntax.
+With `provisionClient=true`, Nebari operator registers configured callback
+and writes credentials to `<NebariApp name>-oidc-client`. With operator
+provisioning, enabling both Airflow login flows requires separate clients
+and callbacks.
+See [Airflow Keycloak SSO](/airflow/#keycloak-sso).
