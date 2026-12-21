@@ -1,168 +1,84 @@
 # data-engineering-pack
 
-> **Experimental** — for contributor development. Installation and behavior are
-> not yet guaranteed. See the [maturity levels](https://github.com/nebari-dev/software-pack-template/blob/main/docs/release-readiness-checklist.md#maturity-levels).
+> **Experimental** · For contributor development. See [maturity levels](https://github.com/nebari-dev/software-pack-template/blob/main/docs/release-readiness-checklist.md#maturity-levels).
 
-A Nebari software pack for standing up a data-engineering workspace with
-orchestration, lineage, metadata, and Nebari-native access patterns.
+Data engineers can schedule workflows in Airflow and inspect lineage in
+Marquez. Nebari provides routing, TLS and Keycloak login.
 
-The pack is organized around data-engineering concerns rather than a fixed
-toolset. It is intentionally modular: operators can enable or disable individual
-components, and integrations should use open standards such as OpenLineage so
-tools serving the same concern can be interchanged as the pack evolves. Airflow
-is the current orchestration engine; the pack is intended to support other
-orchestrators too.
+## Versions
 
-## Components
+| Component | Version source |
+| --- | --- |
+| NIC and Nebari operator | `v0.19.0` with operator `v0.2.0` for [Airflow login and role tests](https://github.com/nebari-dev/data-engineering-pack/pull/42) |
+| Nebari operator in CI | [Integration workflow](.github/workflows/test-integration.yaml) |
+| Airflow and Marquez | [Chart dependencies](Chart.yaml) and [runtime images](values.yaml) |
+| Helm, Python, PyYAML and kubeconform | [Lint workflow](.github/workflows/lint.yaml) |
+| Node.js for documentation | [docs/package.json](docs/package.json) |
 
-### Orchestration
+## Prerequisites
 
-Apache Airflow for workflow scheduling, task execution, and an operator UI.
+- Nebari with Envoy Gateway serving HTTPS on port 443, cert-manager and Keycloak
+  configured to return full group paths for Airflow.
+- DNS pointing `airflow.<baseDomain>`, `lineage.<baseDomain>` and
+  `api.lineage.<baseDomain>` to Envoy Gateway.
+- Default StorageClass for PostgreSQL, Redis and Airflow logs.
+  See [storage sizing](https://packs.nebari.dev/data-engineering-pack/installation/#sizing).
+- Access to PyPI and GitHub for Airflow runtime dependencies.
 
-### Lineage and metadata
+## Quick start
 
-Marquez for metadata storage and lineage exploration, with OpenLineage defaults
-for events describing jobs, runs, datasets, and dependencies.
+### Helm
 
-### Platform access
+Use Bash, Helm and `kubectl` with permission to create and label namespaces.
 
-NebariApp integration for service discovery, gateway routing, TLS, health checks,
-and Keycloak-backed authentication.
+Set `NEBARI_BASE_DOMAIN` to your cluster domain. Use random alphanumeric
+characters for `MARQUEZ_POSTGRES_PASSWORD` and reuse this password for upgrades.
 
-### Deployment and operations
-
-Demo, hardened, GitOps, and production-oriented profiles, including support for
-managed databases and Kubernetes Secrets.
-
-## Component Configuration
-
-Components are controlled independently:
-
-```yaml
-airflow:
-  enabled: true
-
-marquez:
-  enabled: true
-
-nebariapp:
-  enabled: true
-  airflow:
-    enabled: true
-  marquez:
-    enabled: true
-```
-
-If a backend component is disabled, disable its matching `nebariapp` route too
-unless that route points at an externally managed service.
-
-The default Nebari-facing endpoints are:
-
-- `https://airflow.<global.nebari.baseDomain>/`
-- `https://lineage.<global.nebari.baseDomain>/`
-
-`global.nebari.baseDomain` has no default. Set it, or set explicit hostnames
-under `nebariapp.<component>.hostname`.
-
-## Quick Start
-
-### Prerequisites
-
-- A Nebari/NIC cluster with the Nebari operator, gateway, cert-manager, and
-  Keycloak configured. A fresh install is tested on NIC v0.19.0
-  (nebari-operator v0.2.0). The [integration workflow](.github/workflows/test-integration.yaml)
-  records the operator version CI runs against.
-- DNS for the Airflow, Marquez UI, and Marquez API hostnames pointing to the
-  gateway, with the operator configured to issue TLS certificates for them.
-- A default StorageClass for persistent volumes and capacity for Airflow,
-  Marquez, and their databases. Use [the resource settings](values-hardened.yaml)
-  as a starting point and size workers for your DAGs.
-- A checkout of this repository, Helm, and `kubectl` access to create resources
-  in the target namespace.
-- A Marquez database password and a Keycloak user for validating access.
-  Add Airflow users to the `airflow-admin`, `airflow-op`, `airflow-user` or `airflow-viewer`
-  Keycloak group. Other users cannot sign in to Airflow; see
-  [roles and groups](https://packs.nebari.dev/data-engineering-pack/airflow/#roles-and-groups).
-
-### Install
+Run from repository root.
 
 ```bash
-helm repo add apache-airflow https://airflow.apache.org
-helm dependency build .
-
+bash scripts/build-chart-dependencies.sh
 kubectl create namespace data-engineering --dry-run=client -o yaml | kubectl apply -f -
 kubectl label namespace data-engineering nebari.dev/managed=true --overwrite
+```
 
+For [private CA trust](https://packs.nebari.dev/data-engineering-pack/airflow/#private-ca-trust),
+confirm NIC provides `nebari-trust-bundle` in `data-engineering` and add
+`-f values-nebari-ca.yaml` after `-f values-nebari.yaml`.
+
+```bash
 helm upgrade --install data-eng . \
   --namespace data-engineering \
   -f values-nebari.yaml \
-  --set global.nebari.baseDomain=<nebari-base-domain> \
-  --set marquez.postgresql.auth.password=<marquez-password>
+  --set-string global.nebari.baseDomain="${NEBARI_BASE_DOMAIN:?}" \
+  --set-string marquez.postgresql.auth.password="${MARQUEZ_POSTGRES_PASSWORD:?}"
+
+kubectl -n data-engineering wait nebariapp -l app.kubernetes.io/instance=data-eng \
+  --for=condition=Ready --timeout=180s
+kubectl -n data-engineering get pods
 ```
 
-To load your DAGs, configure and enable `airflow.dags.gitSync` with your repository,
-revision, and DAG directory. For private repositories, create the GitSync
-credentials secret referenced by `airflow.dags.gitSync.credentialsSecret`.
-Private GitHub organizations that
-disable deploy keys should use HTTPS credentials from a fine-scoped token or a
-GitHub App installation token.
+Wait for workloads to become ready and all three NebariApps to report `Ready`.
+Ask your Keycloak administrator to add your account to `airflow-viewer` or
+another [Airflow access group](https://packs.nebari.dev/data-engineering-pack/airflow/#roles-and-groups).
+Sign in at `https://airflow.<baseDomain>/`. Run `./scripts/emit-openlineage-smoke.sh`
+and look for `nebari_pack_smoke` at `https://lineage.<baseDomain>/`.
 
-For ArgoCD deployment, use the [Application example](examples/argocd/README.md).
+### Argo CD
+
+See [Argo CD deployment](examples/argocd/README.md).
 
 ## Known Limitations
 
-- The demo profile stores state in the cluster and is not a production setup.
-  Production profiles require external databases, durable secrets, and backup
-  procedures; see [deployment profiles](https://packs.nebari.dev/data-engineering-pack/deployment/).
-- Minimum cluster sizing has not been established. Resource needs depend on
-  DAG concurrency, task memory, and metadata volume.
-- Operator CI covers resource reconciliation. Browser login and group-based
-  access must still be verified in the target environment using the
-  [end-to-end validation procedure](https://packs.nebari.dev/data-engineering-pack/operations/#local-e2e-validation).
-- Airflow and Marquez are the current tool integrations. Adding another tool
-  requires integration work around the shared platform and metadata contracts.
+- Demo databases run inside Kubernetes. [Production](https://packs.nebari.dev/data-engineering-pack/deployment/#production)
+  requires external databases, stable Secrets and backups.
+- Minimum CPU and memory requirements remain unverified. Size workers for
+  concurrent tasks using [resource settings](values-hardened.yaml).
+- Airflow denies login when Keycloak returns only short group names.
+  [Verify browser access](https://packs.nebari.dev/data-engineering-pack/operations/#browser-validation)
+  even when all NebariApps report `Ready`.
 
-## Profiles
+## More information
 
-- `values-nebari.yaml` configures Airflow Keycloak SSO, OpenLineage namespace
-  and [demo storage and retention](https://packs.nebari.dev/data-engineering-pack/deployment/#storage).
-- `values-hardened.yaml` sets resource requests, limits and ingress policies.
-- `values-gitops.yaml` - deterministic GitOps values that rely on externally
-  created secrets.
-- `values-argocd.yaml`: ArgoCD bootstrap Job lifecycle. Load after selected
-  deployment profiles.
-- `values-production.yaml` - production-oriented profile with digest-pinned
-  images, external Airflow and Marquez state, and stricter validation.
-- `values-ci-smoke.yaml` - CI-only k3d smoke-test profile.
-- `values-ci-integration.yaml` - operator integration overrides for the CI profiles.
-
-For ArgoCD bootstrap Job lifecycle and requirements, see
-[deployment guidance](https://packs.nebari.dev/data-engineering-pack/deployment/#argocd--gitops).
-
-## Documentation
-
-[Pack documentation](https://packs.nebari.dev/data-engineering-pack/)
-
-- [Quickstart](https://packs.nebari.dev/data-engineering-pack/quickstart/)
-- [Installation](https://packs.nebari.dev/data-engineering-pack/installation/)
-- [Local development](https://packs.nebari.dev/data-engineering-pack/local-development/)
-- [Configuration reference](https://packs.nebari.dev/data-engineering-pack/configuration/)
-- [Deployment profiles](https://packs.nebari.dev/data-engineering-pack/deployment/)
-- [Airflow configuration](https://packs.nebari.dev/data-engineering-pack/airflow/)
-- [Auth and NebariApp flow](https://packs.nebari.dev/data-engineering-pack/auth-flow/)
-- [OpenLineage and Marquez](https://packs.nebari.dev/data-engineering-pack/lineage/)
-- [Operations](https://packs.nebari.dev/data-engineering-pack/operations/)
-- [Troubleshooting](https://packs.nebari.dev/data-engineering-pack/troubleshooting/)
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for issue and pull request guidance.
-
-## Repository Layout
-
-- `templates/` - chart-owned Kubernetes resources and helpers
-- `examples/` - ArgoCD, Airflow DAG and [data contract gated delivery](examples/ukeire/README.md) examples
-- `ci/` - lint rules and CI coverage documentation
-- `docs/` - Astro and Starlight source for the [docs site](https://packs.nebari.dev/data-engineering-pack/)
-- `scripts/` - chart and example lint, operator and workload validation, browser checks, and backup helpers
-- `values*.yaml` - install profiles and operational overlays
+[Pack documentation](https://packs.nebari.dev/data-engineering-pack/) ·
+[Contributing](CONTRIBUTING.md)

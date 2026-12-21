@@ -3,29 +3,21 @@ title: Local Development
 description: "Run the pack on a local cluster and run the same checks CI runs."
 ---
 
-This page is for contributors changing the chart, the profiles, the scripts, or
-these docs. Workflows in CI only install tools and create clusters. The checks
-themselves live in `scripts/`, so you can run each one locally.
-
 ## Tools
 
-- `helm` 3.18 or later
-- `kubectl`
-- [k3d](https://k3d.io) for the standalone smoke test, or
-  [kind](https://kind.sigs.k8s.io) for the NebariApp integration test
-- Python 3.12 with `PyYAML` for the lint scripts
-- [kubeconform](https://github.com/yannh/kubeconform) for the chart and
-  example lint scripts
-- Node.js 22.23.4 or later for the docs site and the browser check
-- Docker with about 20 GiB free disk for a full Airflow and Marquez install
+- Bash, Helm 3.19 or later and `kubectl`
+- Python, `PyYAML` and [kubeconform](https://github.com/yannh/kubeconform) for chart lint
+- Docker, `jq` and [k3d](https://k3d.io) for standalone smoke
+- Node.js and npm for docs
+
+See [tool versions](https://github.com/nebari-dev/data-engineering-pack#versions).
 
 ## Build chart dependencies
 
+For manual rendering, build from repository root. Chart lint and smoke run this step automatically.
+
 ```bash
-helm repo add apache-airflow https://airflow.apache.org
-helm repo add bitnami https://charts.bitnami.com/bitnami
-helm dependency build charts/marquez
-helm dependency build .
+bash scripts/build-chart-dependencies.sh
 ```
 
 Marquez is vendored under `charts/marquez`. Its local changes are recorded in
@@ -35,23 +27,17 @@ Update that file when you change the vendored chart.
 ## Lint the chart
 
 ```bash
-python -m pip install PyYAML==6.0.3
 scripts/lint-chart.py
-helm package .
 ```
 
-`lint-chart.py` renders the chart across the profiles and checks the rules the
-chart depends on. `templates/validate.yaml` adds render-time guards, so a bad
-value combination fails at `helm template` with a message that names the fix.
-
-The example linter imports every DAG under `examples/airflow-dags` with the
-pinned Airflow version and validates the Argo CD example. It needs Airflow
-installed. See the
+Chart lint builds dependencies and checks rendered profiles and expected
+failures. Example lint imports DAGs under `examples/airflow-dags` and
+validates Argo CD manifests. Install Airflow and Python dependencies using
 [lint workflow](https://github.com/nebari-dev/data-engineering-pack/blob/main/.github/workflows/lint.yaml)
-for the exact install command, then run:
+constraints, then reuse chart dependencies from previous step.
 
 ```bash
-python -W error::DeprecationWarning scripts/lint-examples.py
+python -W error::DeprecationWarning scripts/lint-examples.py --skip-chart-dependencies
 ```
 
 ## Script tests
@@ -60,60 +46,52 @@ python -W error::DeprecationWarning scripts/lint-examples.py
 python -m unittest discover -s tests -v
 ```
 
-These run with mocked Kubernetes and HTTP calls. No cluster is needed.
+Script tests run without Kubernetes.
 
 ## Run the pack without Nebari
 
-The smoke script installs the chart with `values-ci-smoke.yaml`, which turns off
-`NebariApp`. It waits for Airflow and Marquez, checks their health from inside
-the cluster, sends an OpenLineage event, and uninstalls.
+Smoke installs `values-ci-smoke.yaml` without NebariApps. It checks
+workload health, direct lineage ingestion, Airflow DAG execution,
+matching Marquez lineage and Marquez configuration rollouts.
+
+Use disposable cluster. Default cleanup removes release and namespace.
 
 ```bash
 k3d cluster create nebari-data-eng-smoke --agents 0 --wait
 scripts/validate-ci-smoke.sh
 ```
 
-Set `CLEANUP=false` to keep the install for inspection. Run
-`scripts/validate-ci-smoke.sh --help` for the other overrides.
-
-To reach the UIs, port-forward the Services:
+For inspection, prefix smoke command with `CLEANUP=false`. Run each
+port forward in its own terminal.
 
 ```bash
 kubectl -n data-engineering-smoke port-forward svc/data-eng-api-server 8080:8080
 kubectl -n data-engineering-smoke port-forward svc/data-eng-marquez-web 3000:80
 ```
 
+After inspection, run `k3d cluster delete nebari-data-eng-smoke`.
+
 ## Check NebariApp reconciliation
 
-The integration test runs the Nebari operator on kind with MetalLB, Envoy
-Gateway, cert-manager, and Keycloak, then asserts that all three `NebariApp`
-resources reach `Ready`, `RoutingReady`, `TLSReady`, and `AuthReady`. It does
-not start Airflow or Marquez.
+CI runs Nebari operator development services on kind. Export `OPERATOR_REF`
+from [integration workflow](https://github.com/nebari-dev/data-engineering-pack/blob/main/.github/workflows/test-integration.yaml).
 
 ```bash
-git clone https://github.com/nebari-dev/nebari-operator.git .worktrees/nebari-operator
-kind create cluster --name pack-integration
-OPERATOR_REF=v0.1.0-alpha.19 bash scripts/setup-ci-nebariapp.sh
-python scripts/validate-ci-nebariapp.py
+git clone --branch "$OPERATOR_REF" \
+  https://github.com/nebari-dev/nebari-operator.git .worktrees/nebari-operator &&
+  kind create cluster --name pack-integration &&
+  bash scripts/setup-ci-nebariapp.sh &&
+  python scripts/validate-ci-nebariapp.py
 ```
 
-Use the `OPERATOR_REF` and the operator commit pinned in the
-[integration workflow](https://github.com/nebari-dev/data-engineering-pack/blob/main/.github/workflows/test-integration.yaml)
-so your run matches CI.
+Validator applies Services and three NebariApps, then checks routing, TLS,
+authentication and readiness. Airflow and Marquez workloads stay off.
 
 ## Validate on a real Nebari cluster
 
-Browser login only gets tested against a real cluster. The end-to-end wrapper
-installs from your working tree, logs in to Airflow and Marquez with
-Playwright, upgrades, checks again, and uninstalls:
-
-```bash
-NEBARI_BASE_DOMAIN=<nebari-base-domain> \
-./scripts/validate-nebari-e2e.sh
-```
-
-See [Local E2E Validation](/operations/#local-e2e-validation) for the options,
-and [ArgoCD / GitOps](/deployment/#argocd--gitops) for the Argo CD variant.
+Use [browser validation](/operations/#browser-validation) on existing installs.
+Reserve [install and upgrade tests](/operations/#local-e2e-validation) and
+[Argo CD checks](/deployment/#argocd--gitops) for disposable clusters.
 
 ## Work on the docs
 
