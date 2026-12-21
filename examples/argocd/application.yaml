@@ -45,11 +45,6 @@ spec:
             brokerUrlSecretName: data-eng-airflow-broker-url
           redis:
             passwordSecretName: data-eng-airflow-redis
-          dags:
-            gitSync:
-              enabled: false
-          connections:
-            enabled: false
 
         marquez:
           postgresql:

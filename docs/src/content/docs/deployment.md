@@ -3,98 +3,74 @@ title: Deployment Profiles
 description: "Demo, hardened, production, and Argo CD install profiles for the pack."
 ---
 
-This chart is meant to support a few deployment shapes without changing the
-core install workflow.
-
 ## Nebari Demo
 
-Use `values-nebari.yaml` for a Nebari-friendly demo baseline:
+Follow [Quickstart](/quickstart/) to install `values-nebari.yaml`.
+For existing Marquez credentials, omit password flag and set
+`marquez.postgresql.auth.existingSecret` to your [Secret name](/lineage/#marquez).
 
-```bash
-helm upgrade --install data-eng . \
-  --namespace data-engineering \
-  -f values-nebari.yaml \
-  --set global.nebari.baseDomain=<nebari-base-domain> \
-  --set airflow.dags.gitSync.enabled=false \
-  --set airflow.connections.enabled=false \
-  --set marquez.postgresql.auth.password=<marquez-password>
-```
+Configure [GitSync](/airflow/#dag-delivery), [connections](/airflow/#connections)
+and [package bundles](/airflow/#runtime-packages) as needed.
 
-This command configures Nebari-native Airflow SSO and in-cluster Marquez
-PostgreSQL. It disables the profile's demo DAG GitSync and connection bootstrap;
-enable them with your own repository and secrets when needed. For PostgreSQL,
-`marquez.postgresql.auth.existingSecret` can replace the inline password. The
-Secret must contain `password` and `postgres-password`.
+### Storage
+
+| Volume claim | Requested | Retention |
+| --- | ---: | --- |
+| Airflow PostgreSQL | 8 GiB | Unset |
+| Marquez PostgreSQL | 2 GiB | [Cleanup disabled by default](/lineage/#marquez) |
+| Redis | 1 GiB | Unset |
+| Airflow worker logs | 2 GiB | 7 days |
+| Airflow triggerer logs | 1 GiB | 7 days |
+| **Total (one replica each)** | **14 GiB** | |
+
+### Upgrades
+
+Kubernetes rejects changes to existing StatefulSet claim templates.
+When upgrading with `values-nebari.yaml`, keep current sizes for these
+settings. For Argo CD, set them in `spec.source.helm.values` before syncing.
+
+| Setting | Previous default |
+| --- | ---: |
+| `airflow.workers.celery.persistence.size` | `100Gi` |
+| `airflow.triggerer.persistence.size` | `100Gi` |
+| `marquez.postgresql.primary.persistence.size` | `20Gi` |
 
 ## Hardened Baseline
 
-Layer `values-hardened.yaml` for a production-oriented baseline that is still
-usable on generic Kubernetes storage:
+Add `-f values-hardened.yaml` after `-f values-nebari.yaml` in Quickstart.
+Keep domain override. This profile sets resource requests and limits.
+On clusters that enforce NetworkPolicies, it restricts ingress to Airflow
+API, Marquez Web and API, both bundled PostgreSQL databases and Redis.
 
-```bash
-helm upgrade --install data-eng . \
-  --namespace data-engineering \
-  -f values-nebari.yaml \
-  -f values-hardened.yaml \
-  --set global.nebari.baseDomain=<nebari-base-domain> \
-  --set airflow.dags.gitSync.enabled=false \
-  --set airflow.connections.enabled=false \
-  --set marquez.postgresql.auth.password=<marquez-password>
-```
-
-This profile adds predictable resources, GitOps-friendly Airflow jobs, and
-Marquez API/Web resource settings.
+Set [`networkPolicy.allowedNamespaces`](/configuration/#networkpolicy) to match
+Envoy Gateway and Launchpad namespaces. All pods in listed namespaces can
+reach Airflow and Marquez HTTP ports.
 
 ## Production
 
-Use `values-production.yaml` or `values-reference-production.yaml` as a
-renderable production baseline. These profiles set `global.production=true`,
-use official Airflow and Marquez images pinned by digest, externalize runtime
-state, and fail fast when unsafe demo defaults are reintroduced.
+`values-production.yaml` enables Airflow SSO, pins images by digest and
+disables bundled databases and Redis. Replace sample endpoints and Secret
+references before deployment.
+
+- Provision Airflow metadata PostgreSQL, Celery broker and result backend.
+  Create connection Secrets and stable Fernet, API and JWT Secrets.
+- Supply [managed Marquez PostgreSQL credentials](/lineage/#marquez).
+  Run migrations separately before starting Marquez.
+- Include gateway and Launchpad health check namespaces in
+  `networkPolicy.allowedNamespaces`.
+- Configure [remote task logs](/airflow/#remote-logs) for durable log access.
 
 ```bash
 helm upgrade --install data-eng . \
   --namespace data-engineering \
   -f values-production.yaml \
-  --set global.nebari.baseDomain=<nebari-base-domain> \
-  --set marquez.marquez.db.host=<marquez-postgres-host> \
-  --set marquez.marquez.existingSecretName=data-eng-marquez-db
+  --set-string global.nebari.baseDomain="${NEBARI_BASE_DOMAIN:?}" \
+  --set-string marquez.marquez.db.host="${MARQUEZ_POSTGRES_HOST:?}" \
+  --set-string marquez.marquez.existingSecretName="${MARQUEZ_DB_SECRET:?}"
 ```
 
-The production profile assumes:
-
-- official `apache/airflow` image pinned by digest, or an equivalent derivative
-  image pinned by digest when your DAGs need additional providers
-- externally managed Airflow database, result backend, and broker secrets
-- externally managed Marquez PostgreSQL
-- stable Fernet/API/JWT secrets for Airflow
-- Airflow app-native Keycloak SSO enabled
-- backup and restore procedures exist for the external databases and secrets
-  before production upgrades are attempted
-
-Production-mode validation rejects:
-
-- placeholder domains such as `nebari.example.com`
-- placeholder Airflow image repositories such as `ghcr.io/your-org/...`
-- missing Airflow or Marquez image digests
-- runtime Airflow pip installs
-- Airflow chart-managed PostgreSQL or Redis
-- missing Airflow Fernet/API/JWT/database/broker secret names
-- Marquez in-cluster PostgreSQL
-- missing Marquez external database secret
-- Marquez startup migrations
-- disabled NetworkPolicies or broad same-namespace ingress
-
-The production profile enables NetworkPolicies with
-`networkPolicy.allowedNamespaces=["envoy-gateway-system", "nebari-system"]`.
-Adjust that list if your Nebari gateway or Launchpad health checker runs in a
-different namespace.
-
-Production backups are intentionally not implemented by this chart. Airflow
-metadata, Marquez lineage metadata, result backend state, and durable secrets
-live outside the release in production and should be protected by the managed
-database and secret-management systems that own them. The local backup helper is
-only for demo profiles that use chart-managed PostgreSQL.
+See [Backup and Restore](/operations/#backup-and-restore) and
+[Migration Validation](/operations/#migration-validation) before upgrades.
 
 ## ArgoCD / GitOps
 
@@ -108,8 +84,10 @@ synchronization, provision Secrets referenced by selected configuration through
 External Secrets, Sealed Secrets, SOPS or cluster secret manager.
 
 Migration Job runs as `Sync` hook in wave `0`, alongside database resources.
-Optional user creation runs in wave `1`, after migration and workload readiness.
-Nebari SSO profile disables user creation. Both Jobs disable Helm hooks,
+Airflow API server, scheduler, DAG processor, triggerer, workers and any
+chart managed DAG and log claims sync in wave `1`, after migration succeeds.
+Optional user creation runs in wave `2`,
+after workload readiness. Nebari SSO profile disables user creation. Both Jobs disable Helm hooks,
 Kubernetes TTL cleanup and shared environment injection.
 `BeforeHookCreation` deletes existing Job before creating its replacement.
 `HookSucceeded` deletes successful Jobs. Failed Jobs remain available for
@@ -131,8 +109,8 @@ directly.
 Synchronize whole Application using hook strategy. Selecting individual
 resources or using `--strategy apply` skips migration and user creation hooks.
 
-With `airflow.createUserJob.enabled=true`, failed migration can leave Argo
-synchronization `Running`. Terminate stuck operation before retrying.
+Operations already stuck under previous wave ordering may require
+`argocd app terminate-op <app>` before synchronization can resume.
 
 For Application configuration and installation commands, see
 [ArgoCD example instructions](https://github.com/nebari-dev/data-engineering-pack/blob/main/examples/argocd/README.md).
@@ -140,14 +118,14 @@ For Application configuration and installation commands, see
 For production ArgoCD, load `values-production.yaml` then `values-argocd.yaml`.
 Configure domain, database endpoints and existing Secret references before sync.
 
-For a local ArgoCD smoke test against a Nebari/NIC cluster, use:
+Use `scripts/validate-local-argocd.sh` only on disposable Nebari clusters
+with Argo CD. Helper creates test credentials. Cleanup deletes Argo CD
+Application and target namespace (`NAMESPACE`, default `data-engineering-argocd`)
+unless `KEEP_ARGOCD_APP=true`.
 
-```bash
-NEBARI_BASE_DOMAIN=<nebari-base-domain> \
-./scripts/validate-local-argocd.sh
-```
+- Set [browser credentials](/operations/#browser-validation) and `NEBARI_BASE_DOMAIN`.
+- Configure DNS and TLS for `airflow-argocd.<baseDomain>`,
+  `lineage-argocd.<baseDomain>` and `api.lineage-argocd.<baseDomain>`.
 
 `TARGET_REVISION` defaults to `HEAD` and must resolve locally to commit available
-in configured repository. Helper enables local user creation, subject to
-migration failure limitation. Set `KEEP_ARGOCD_APP=true` to retain validation
-resources.
+in configured repository. Helper enables local user creation.

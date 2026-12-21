@@ -61,11 +61,8 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end -}}
 
 {{/*
-Apache Airflow Helm chart 1.21.0 names the Airflow 3 API/UI Service
-<release>-api-server. Keep templates/validate.yaml in sync with this pinned
-dependency assumption so chart bumps fail fast unless this default is rechecked.
-Allow an explicit override for chart/version drift or clusters that customize
-the upstream Airflow service name.
+Upstream Airflow chart names its API/UI Service <release>-api-server.
+Recheck this default when updating the chart pin in templates/validate.yaml.
 */}}
 {{- define "nebari-data-engineering-pack.airflowServiceName" -}}
 {{- if .Values.nebariapp.airflow.service.name -}}
@@ -144,10 +141,12 @@ routing:
   {{- toYaml . | nindent 2 }}
 {{- end }}
 {{- with $values.auth }}
+{{- $enabled := dig "enabled" true . }}
+{{- $provisionClient := dig "provisionClient" true . }}
 auth:
-  enabled: {{ if hasKey . "enabled" }}{{ .enabled }}{{ else }}true{{ end }}
+  enabled: {{ $enabled }}
   provider: {{ .provider | default "keycloak" }}
-  provisionClient: {{ if hasKey . "provisionClient" }}{{ .provisionClient }}{{ else }}true{{ end }}
+  provisionClient: {{ $provisionClient }}
   {{- if hasKey . "enforceAtGateway" }}
   enforceAtGateway: {{ .enforceAtGateway }}
   {{- end }}
@@ -165,6 +164,18 @@ auth:
   {{- with .groups }}
   groups:
     {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- if and $.fullGroupPaths $enabled $provisionClient }}
+  keycloakConfig:
+    protocolMappers:
+      - name: group-membership
+        protocolMapper: oidc-group-membership-mapper
+        config:
+          claim.name: groups
+          full.path: "true"
+          id.token.claim: "true"
+          access.token.claim: "true"
+          userinfo.token.claim: "true"
   {{- end }}
 {{- end }}
 {{- with $values.landingPage }}
@@ -199,17 +210,4 @@ landingPage:
     {{- end }}
   {{- end }}
 {{- end }}
-{{- end -}}
-
-{{/*
-Airflow connection bootstrap can either reuse an externally managed Secret or
-create a release-scoped Secret from values. Templates should call this helper so
-both modes stay consistent.
-*/}}
-{{- define "nebari-data-engineering-pack.airflowConnectionsSecretName" -}}
-{{- if .Values.airflow.connections.existingSecretName -}}
-{{- .Values.airflow.connections.existingSecretName -}}
-{{- else -}}
-{{- printf "%s-airflow-connections" .Release.Name -}}
-{{- end -}}
 {{- end -}}
