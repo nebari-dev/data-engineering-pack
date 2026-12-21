@@ -48,7 +48,7 @@ kubectl -n data-engineering describe pod -l release=data-eng,tier=airflow
 Common causes:
 
 - `airflow.dags.gitSync.enabled=true` without `repo`
-- missing [HTTPS Secret keys](/airflow/#dag-delivery) or inherited demo credentials on public repositories
+- missing [HTTPS Secret keys](/airflow/#dag-delivery)
 - SSH repo without `sshKeySecret`
 - Configuring `sshKeySecret` without `knownHosts` fails Helm validation.
 - wrong `subPath`

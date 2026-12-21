@@ -34,7 +34,7 @@ Use Bash, Helm and `kubectl` with permission to create and label namespaces.
 Set `NEBARI_BASE_DOMAIN` to your cluster domain. Use random alphanumeric
 characters for `MARQUEZ_POSTGRES_PASSWORD` and reuse this password for upgrades.
 
-Run from repository root. This install skips demo GitSync and connection Secrets.
+Run from repository root.
 
 ```bash
 bash scripts/build-chart-dependencies.sh
@@ -51,8 +51,6 @@ helm upgrade --install data-eng . \
   --namespace data-engineering \
   -f values-nebari.yaml \
   --set-string global.nebari.baseDomain="${NEBARI_BASE_DOMAIN:?}" \
-  --set airflow.dags.gitSync.enabled=false \
-  --set airflow.connections.enabled=false \
   --set-string marquez.postgresql.auth.password="${MARQUEZ_POSTGRES_PASSWORD:?}"
 
 kubectl -n data-engineering wait nebariapp -l app.kubernetes.io/instance=data-eng \
@@ -72,8 +70,8 @@ See [Argo CD deployment](examples/argocd/README.md).
 
 ## Known Limitations
 
-- Demo databases run inside Kubernetes. [Production profiles](https://packs.nebari.dev/data-engineering-pack/deployment/#production)
-  require external databases, stable Secrets and backups.
+- Demo databases run inside Kubernetes. [Production](https://packs.nebari.dev/data-engineering-pack/deployment/#production)
+  requires external databases, stable Secrets and backups.
 - Minimum CPU and memory requirements remain unverified. Size workers for
   concurrent tasks using [resource settings](values-hardened.yaml).
 - Airflow denies login when Keycloak returns only short group names.

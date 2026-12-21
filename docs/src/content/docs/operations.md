@@ -33,13 +33,13 @@ installation, even with `KEEP_INSTALLED=true`. Defaults target `data-eng`
 in `data-engineering`.
 :::
 
-Use [browser validation](#browser-validation) credentials and export
+To test [hardened settings](/deployment/#hardened-baseline), use
+[browser validation](#browser-validation) credentials and export
 `MARQUEZ_POSTGRES_PASSWORD`. For private CA trust, also export
 `VALUES_FILES="values-nebari.yaml values-nebari-ca.yaml"`.
 
 ```bash
-HELM_EXTRA_ARGS='--set airflow.dags.gitSync.enabled=false --set airflow.connections.enabled=false' \
-  ./scripts/validate-nebari-e2e.sh
+HELM_EXTRA_ARGS='-f values-hardened.yaml' ./scripts/validate-nebari-e2e.sh
 ```
 
 Wrapper runs browser and sample lineage checks after install and upgrade. Set `VALIDATE_DAG_LINEAGE=true` to run sample DAG.
@@ -85,8 +85,8 @@ CONFIRM_RESTORE=true RESTORE_DIR="${RESTORE_DIR:?}" scripts/backup-local-databas
 ## Migration Validation
 
 - Verify Airflow migration Job against restored metadata in staging.
-- Demo Marquez runs migrations at API startup. Production profiles disable
-  startup migrations. Apply required migrations during planned release window.
+- Demo Marquez runs migrations at API startup. Production disables startup
+  migrations. Apply required migrations during planned release window.
 
 [Standalone smoke](/local-development/#run-the-pack-without-nebari)
 covers fresh installs and Marquez configuration changes. Validate upgrades

@@ -44,9 +44,9 @@
    kubectl apply -f examples/argocd/application.yaml
    ```
 
-Demo GitSync and connection injection are disabled. Enable them with your
-own repository settings and Secret references. For configuration, see
-[Airflow guide](https://packs.nebari.dev/data-engineering-pack/airflow/).
+Configure [GitSync](https://packs.nebari.dev/data-engineering-pack/airflow/#dag-delivery)
+and [connection injection](https://packs.nebari.dev/data-engineering-pack/airflow/#connections)
+in `spec.source.helm.values` when needed.
 
 ## Upgrading From Generated Secrets
 

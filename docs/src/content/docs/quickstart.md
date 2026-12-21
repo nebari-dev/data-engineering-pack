@@ -39,13 +39,8 @@ helm upgrade --install data-eng . \
   --namespace data-engineering \
   -f values-nebari.yaml \
   --set-string global.nebari.baseDomain="${NEBARI_BASE_DOMAIN:?}" \
-  --set airflow.dags.gitSync.enabled=false \
-  --set airflow.connections.enabled=false \
   --set-string marquez.postgresql.auth.password="${MARQUEZ_POSTGRES_PASSWORD:?}"
 ```
-
-These overrides skip demo [GitSync](/airflow/#dag-delivery) and
-[connection](/airflow/#connections) Secrets.
 
 ## 4. Wait for readiness
 

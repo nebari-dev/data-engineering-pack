@@ -21,17 +21,14 @@ For installation commands, see [Quickstart](/quickstart/).
 
 ### Sizing
 
+Configure default StorageClass for [demo volumes](/deployment/#storage).
 Each worker and triggerer replica requests its own log volume.
-Adjust `airflow.workers.celery.persistence.size` and `airflow.triggerer.persistence.size`
-to fit available storage. See [capacity notes](/operations/#capacity-notes)
-for CPU and memory planning.
+See [capacity notes](/operations/#capacity-notes) for CPU and memory planning.
 
 ### External dependencies
 
 Demo pods install Python packages at startup. Allow access to PyPI and
-GitHub for package downloads and constraints. [Quickstart](/quickstart/)
-disables demo GitSync and connection injection. If enabled, supply
-[repository credentials](/airflow/#dag-delivery) and [connections](/airflow/#connections).
+GitHub for package downloads and constraints.
 
 [Production](/deployment/#production) lists external services and Secrets.
 
@@ -63,10 +60,10 @@ See [Disable bundled Marquez](/lineage/#disable-bundled-marquez) for route and l
 
 ## Auth configuration
 
-| Setting | Base<br>`values.yaml` | Nebari<br>`values-nebari.yaml` | Both production profiles<br>`values-production.yaml`<br>`values-reference-production.yaml` |
+| Setting | Base<br>`values.yaml` | Nebari<br>`values-nebari.yaml` | Production<br>`values-production.yaml` |
 | --- | --- | --- | --- |
 | All three NebariApps enabled | Yes | Inherited | Inherited |
-| Airflow `enforceAtGateway` | `false` | `false` (explicit) | Inherited |
+| Airflow `enforceAtGateway` | `false` | Inherited | Inherited |
 | `airflow.keycloakWebSSO.enabled` | `false` | `true` | `true` |
 
 See [Auth Flow](/auth-flow/) for login paths and [Airflow Keycloak SSO](/airflow/#keycloak-sso)

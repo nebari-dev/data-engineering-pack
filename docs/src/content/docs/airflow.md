@@ -15,10 +15,8 @@ nebariapp:
 
 ## DAG Delivery
 
-Base values disable GitSync. `values-nebari.yaml` enables it with demo
-repository settings and Secret `airflow-git-https-secret`. For public access,
-replace repository settings and clear inherited credentials. Remove
-`--set airflow.dags.gitSync.enabled=false` from Quickstart when enabling GitSync.
+GitSync is off by default. To enable it, specify your DAG repository,
+revision and directory.
 
 ```yaml
 airflow:
@@ -29,7 +27,6 @@ airflow:
       branch: main
       ref: main
       subPath: dags
-      credentialsSecret: ""
 ```
 
 For private HTTPS access, set `airflow.dags.gitSync.credentialsSecret` to
@@ -40,7 +37,7 @@ reference all four keys.
 apiVersion: v1
 kind: Secret
 metadata:
-  name: airflow-git-https-secret
+  name: airflow-dags-git
 type: Opaque
 stringData:
   GITSYNC_USERNAME: <username>
@@ -55,9 +52,8 @@ which Airflow requires at API startup.
 
 ## Runtime Packages
 
-Demo pods install packages at startup. `values-nebari.yaml` enables all
-three bundles listed in [Configuration](/configuration/#airflow).
-Override `enabledProfiles` to select fewer bundles.
+Demo pods install base packages at startup. Select optional
+[package bundles](/configuration/#airflow) with `enabledProfiles`.
 
 ```yaml
 airflow:
@@ -69,20 +65,17 @@ airflow:
 
 ## Connections
 
-`values-nebari.yaml` enables connection injection from `airflow-demo-connections`.
-For existing credentials, keep `createSecret: false` and set
-`airflow.connections.existingSecretName` to your Secret containing
-`AIRFLOW_CONN_*` keys. Remove `--set airflow.connections.enabled=false` from
-Quickstart when enabling connections.
+Set `airflow.connections.enabled=true` to inject `AIRFLOW_CONN_*` variables.
+For existing credentials, set `airflow.connections.createSecret=false` and
+point `airflow.connections.existingSecretName` at your Secret.
 
-For Helm managed connections, clear inherited Secret name and supply URIs.
+To create credentials with Helm, supply connection URIs.
 
 ```yaml
 airflow:
   connections:
     enabled: true
     createSecret: true
-    existingSecretName: ""
     entries:
       trino_default: trino://user@trino-coordinator.trino:8080/iceberg
 ```
@@ -91,7 +84,7 @@ Helm rejects IDs such as `db-1` and `db.1` that both map to `AIRFLOW_CONN_DB_1`.
 
 ## Production Image
 
-Production profiles pin official Airflow image by digest. It includes
+`values-production.yaml` pins official Airflow image by digest. It includes
 `apache-airflow-providers-openlineage` and `apache-airflow-providers-fab`.
 
 For additional providers, build and pin your own image. Keep
@@ -101,7 +94,7 @@ image independently. Production requires `airflow.pipPackages.installAtRuntime=f
 
 ## Remote Logs
 
-Production profiles leave remote logging off. Configure storage and matching
+Production leaves remote logging off. Configure storage and matching
 Airflow connection before enabling it.
 
 ```yaml

@@ -49,7 +49,7 @@ For bundled PostgreSQL, supply `marquez.postgresql.auth.password` or set
 `marquez.postgresql.auth.existingSecret` to your Secret containing `password`
 and `postgres-password`.
 
-Production profiles require managed PostgreSQL. Supply password under
+Production requires managed PostgreSQL. Supply password under
 `marquez-db-password` in Secret named by `marquez.marquez.existingSecretName`.
 
 ```yaml
@@ -71,12 +71,10 @@ External clients use [separate API route](/architecture/#request-paths).
 Bundled demo runs migrations at API startup. Production requires
 `marquez.marquez.migrateOnStartup=false` and [controlled migrations](/operations/#migration-validation).
 
-Retention can be enabled with `marquez.marquez.dbRetention.enabled=true` and
-tuned with:
-
-- `marquez.marquez.dbRetention.frequencyMins`
-- `marquez.marquez.dbRetention.numberOfRowsPerBatch`
-- `marquez.marquez.dbRetention.retentionDays`
+Marquez cleanup is disabled by default. To delete eligible lineage records,
+set `marquez.marquez.dbRetention.enabled=true` in deployment values.
+Under `marquez.marquez.dbRetention`, set `retentionDays` for record age,
+`frequencyMins` for cleanup interval and `numberOfRowsPerBatch` for batch size.
 
 ## Smoke Test
 

@@ -15,7 +15,7 @@ for triggers and tool pins.
 - Browser login and Airflow roles. [Verify access](/operations/#browser-validation)
   on target cluster.
 - Argo CD synchronization and recovery. See [Argo CD deployment](/deployment/#argocd--gitops).
-- Production profiles against real external databases and secrets.
+- Production profile against real external databases and secrets.
 
 ## Releasing the chart
 

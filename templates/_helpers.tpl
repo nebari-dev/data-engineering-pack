@@ -211,16 +211,3 @@ landingPage:
   {{- end }}
 {{- end }}
 {{- end -}}
-
-{{/*
-Airflow connection bootstrap can either reuse an externally managed Secret or
-create a release-scoped Secret from values. Templates should call this helper so
-both modes stay consistent.
-*/}}
-{{- define "nebari-data-engineering-pack.airflowConnectionsSecretName" -}}
-{{- if .Values.airflow.connections.existingSecretName -}}
-{{- .Values.airflow.connections.existingSecretName -}}
-{{- else -}}
-{{- printf "%s-airflow-connections" .Release.Name -}}
-{{- end -}}
-{{- end -}}

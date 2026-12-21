@@ -5,22 +5,52 @@ description: "Demo, hardened, production, and Argo CD install profiles for the p
 
 ## Nebari Demo
 
-Follow [Quickstart](/quickstart/) to install `values-nebari.yaml` without
-demo GitSync or connection Secrets. For existing Marquez credentials,
-drop password flag and set `marquez.postgresql.auth.existingSecret` to
-your Secret name. See [required keys](/lineage/#marquez).
+Follow [Quickstart](/quickstart/) to install `values-nebari.yaml`.
+For existing Marquez credentials, omit password flag and set
+`marquez.postgresql.auth.existingSecret` to your [Secret name](/lineage/#marquez).
+
+Configure [GitSync](/airflow/#dag-delivery), [connections](/airflow/#connections)
+and [package bundles](/airflow/#runtime-packages) as needed.
+
+### Storage
+
+| Volume claim | Requested | Retention |
+| --- | ---: | --- |
+| Airflow PostgreSQL | 8 GiB | Unset |
+| Marquez PostgreSQL | 2 GiB | [Cleanup disabled by default](/lineage/#marquez) |
+| Redis | 1 GiB | Unset |
+| Airflow worker logs | 2 GiB | 7 days |
+| Airflow triggerer logs | 1 GiB | 7 days |
+| **Total (one replica each)** | **14 GiB** | |
+
+### Upgrades
+
+Kubernetes rejects changes to existing StatefulSet claim templates.
+When upgrading with `values-nebari.yaml`, keep current sizes for these
+settings. For Argo CD, set them in `spec.source.helm.values` before syncing.
+
+| Setting | Previous default |
+| --- | ---: |
+| `airflow.workers.celery.persistence.size` | `100Gi` |
+| `airflow.triggerer.persistence.size` | `100Gi` |
+| `marquez.postgresql.primary.persistence.size` | `20Gi` |
 
 ## Hardened Baseline
 
 Add `-f values-hardened.yaml` after `-f values-nebari.yaml` in Quickstart.
-Keep domain override. This profile sets resource requests and limits for
-Airflow and Marquez and leaves shared log storage disabled.
+Keep domain override. This profile sets resource requests and limits.
+On clusters that enforce NetworkPolicies, it restricts ingress to Airflow
+API, Marquez Web and API, both bundled PostgreSQL databases and Redis.
+
+Set [`networkPolicy.allowedNamespaces`](/configuration/#networkpolicy) to match
+Envoy Gateway and Launchpad namespaces. All pods in listed namespaces can
+reach Airflow and Marquez HTTP ports.
 
 ## Production
 
-Start from `values-production.yaml` or `values-reference-production.yaml`.
-Both enable Airflow SSO, pin images by digest and disable bundled databases
-and Redis. Replace sample endpoints and Secret references before deployment.
+`values-production.yaml` enables Airflow SSO, pins images by digest and
+disables bundled databases and Redis. Replace sample endpoints and Secret
+references before deployment.
 
 - Provision Airflow metadata PostgreSQL, Celery broker and result backend.
   Create connection Secrets and stable Fernet, API and JWT Secrets.
@@ -90,15 +120,12 @@ Configure domain, database endpoints and existing Secret references before sync.
 
 Use `scripts/validate-local-argocd.sh` only on disposable Nebari clusters
 with Argo CD. Helper creates test credentials. Cleanup deletes Argo CD
-Application and entire target namespace unless `KEEP_ARGOCD_APP=true`.
+Application and target namespace (`NAMESPACE`, default `data-engineering-argocd`)
+unless `KEEP_ARGOCD_APP=true`.
 
 - Set [browser credentials](/operations/#browser-validation) and `NEBARI_BASE_DOMAIN`.
 - Configure DNS and TLS for `airflow-argocd.<baseDomain>`,
   `lineage-argocd.<baseDomain>` and `api.lineage-argocd.<baseDomain>`.
-- Before each fresh run, create target namespace (`NAMESPACE`, default
-  `data-engineering-argocd`) and provision `airflow-git-https-secret` and
-  `airflow-demo-connections` there. Sample Application disables GitSync and
-  connection injection.
 
 `TARGET_REVISION` defaults to `HEAD` and must resolve locally to commit available
 in configured repository. Helper enables local user creation.
