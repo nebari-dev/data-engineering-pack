@@ -165,10 +165,10 @@ Symptom: after an upgrade, `data-eng-postgresql-0` or
 Cause: bundled PostgreSQL is 17 and can't open data from earlier chart
 versions (PostgreSQL 16 for Airflow, 14 for Marquez).
 
-Fix (Helm installs): roll back, back up, recreate both volumes, and restore
-into the empty databases before Airflow migrates them. If you haven't upgraded
-yet, skip the first three commands. To start empty instead, skip the rollback,
-backup and restore, and upgrade once without extra flags.
+Fix: roll back, back up, recreate both volumes, and restore into the empty
+databases before Airflow migrates them. If you haven't upgraded yet, skip the
+first three commands. To start empty instead, skip the rollback, backup and
+restore, and upgrade once without extra flags.
 
 ```bash
 kubectl -n data-engineering delete job -l tier=airflow
@@ -186,3 +186,14 @@ CONFIRM_RESTORE=true RESTORE_DIR="$BACKUP_DIR" scripts/backup-local-databases.sh
 # Rerun your helm upgrade --install command without those two flags.
 kubectl -n data-engineering rollout restart deploy/data-eng-marquez
 ```
+
+With Argo CD, run the same steps with these changes:
+
+- Turn off automated sync first, and turn it back on after the restore. That
+  sync replaces the second upgrade.
+- Roll back by syncing the previous revision with server-side apply. Without
+  it, the old StatefulSets keep the new startup command.
+- Replace the first upgrade with a sync of only the two PostgreSQL
+  StatefulSets and their `-init-scripts` ConfigMaps. It skips the migration
+  hook.
+- Skip the `delete job` commands.
