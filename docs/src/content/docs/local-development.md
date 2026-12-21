@@ -73,12 +73,15 @@ After inspection, run `k3d cluster delete nebari-data-eng-smoke`.
 
 ## Check NebariApp reconciliation
 
-Set `KUBECONFIG` for disposable Nebari cluster with domain `nebari.local`.
-See [integration workflow](https://github.com/nebari-dev/data-engineering-pack/blob/main/.github/workflows/test-integration.yaml)
-for CI setup and versions.
+CI runs Nebari operator development services on kind. Export `OPERATOR_REF`
+from [integration workflow](https://github.com/nebari-dev/data-engineering-pack/blob/main/.github/workflows/test-integration.yaml).
 
 ```bash
-python scripts/validate-ci-nebariapp.py
+git clone --branch "$OPERATOR_REF" \
+  https://github.com/nebari-dev/nebari-operator.git .worktrees/nebari-operator &&
+  kind create cluster --name pack-integration &&
+  bash scripts/setup-ci-nebariapp.sh &&
+  python scripts/validate-ci-nebariapp.py
 ```
 
 Validator applies Services and three NebariApps, then checks routing, TLS,

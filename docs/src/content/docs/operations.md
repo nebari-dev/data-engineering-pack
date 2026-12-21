@@ -68,9 +68,8 @@ credentials or storage. Use managed backup and restore procedures in production.
 
 ### Demo backups
 
-`scripts/backup-local-databases.sh` expects bundled PostgreSQL instances,
-default database names and generated Secret names. Back up signing keys and
-Fernet key separately.
+This script backs up both bundled PostgreSQL databases. Save signing keys
+and Fernet key separately.
 
 ```bash
 scripts/backup-local-databases.sh backup

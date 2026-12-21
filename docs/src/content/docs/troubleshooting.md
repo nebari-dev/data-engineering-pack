@@ -104,10 +104,10 @@ kubectl -n data-engineering rollout restart deploy/data-eng-api-server
 ## Marquez Ignores A Config Change
 
 Helm upgrades replace Marquez API pods when rendered `config.yml` changes.
-Check effective retention settings and rollout status. Direct ConfigMap
-edits bypass Deployment checksum and require manual restart.
+After direct ConfigMap edits, restart Marquez and check rollout status.
 
 ```bash
+kubectl -n data-engineering rollout restart deploy/data-eng-marquez
 kubectl -n data-engineering rollout status deploy/data-eng-marquez
 ```
 
