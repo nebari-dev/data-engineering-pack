@@ -161,6 +161,7 @@ existing install, follow
 Symptom: after an upgrade, `data-eng-postgresql-0` or
 `data-eng-marquez-postgresql-0` crash loops with
 `FATAL: database files are incompatible with server`.
+Logs may also report missing `/bitnami/postgresql/data/postgresql.conf`.
 
 Cause: bundled PostgreSQL is 17 and can't open data from earlier chart
 versions (PostgreSQL 16 for Airflow, 14 for Marquez).
@@ -189,8 +190,9 @@ kubectl -n data-engineering rollout restart deploy/data-eng-marquez
 
 With Argo CD, run the same steps with these changes:
 
-- Turn off automated sync first, and turn it back on after the restore. That
-  sync replaces the second upgrade.
+- Disable automated sync before recovery. After restoring both databases,
+  run a full manual sync in place of the second Helm upgrade. Re-enable
+  automated sync.
 - Roll back by syncing the previous revision with server-side apply. Without
   it, the old StatefulSets keep the new startup command.
 - Replace the first upgrade with a sync of only the two PostgreSQL
