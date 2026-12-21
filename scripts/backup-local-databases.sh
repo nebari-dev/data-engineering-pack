@@ -33,43 +33,17 @@ require_command() {
   }
 }
 
-secret_value() {
-  local name key
-  name="$1"
-  key="$2"
-  kubectl -n "${namespace}" get secret "${name}" -o "jsonpath={.data.${key}}" | base64 -d
-}
-
-backup_airflow() {
-  local password
-  password="$(secret_value "${release}-postgresql" postgres-password)"
-  kubectl -n "${namespace}" exec "${release}-postgresql-0" -- \
-    env PGPASSWORD="${password}" pg_dump --clean --if-exists -U postgres -d postgres \
-    > "${backup_dir}/airflow-metadata.sql"
-}
-
-backup_marquez() {
-  local password
-  password="$(secret_value "${release}-marquez-postgresql" password)"
-  kubectl -n "${namespace}" exec "${release}-marquez-postgresql-0" -- \
-    env PGPASSWORD="${password}" pg_dump --clean --if-exists -U marquez -d marquez \
-    > "${backup_dir}/marquez.sql"
-}
-
-restore_airflow() {
-  local password
-  password="$(secret_value "${release}-postgresql" postgres-password)"
-  kubectl -n "${namespace}" exec -i "${release}-postgresql-0" -- \
-    env PGPASSWORD="${password}" psql -v ON_ERROR_STOP=1 -U postgres -d postgres \
-    < "${restore_dir}/airflow-metadata.sql"
-}
-
-restore_marquez() {
-  local password
-  password="$(secret_value "${release}-marquez-postgresql" password)"
-  kubectl -n "${namespace}" exec -i "${release}-marquez-postgresql-0" -- \
-    env PGPASSWORD="${password}" psql -v ON_ERROR_STOP=1 -U marquez -d marquez \
-    < "${restore_dir}/marquez.sql"
+run_postgres() {
+  local pod="$1"
+  shift
+  kubectl -n "${namespace}" exec -i "${pod}" -c postgresql -- sh -ec '
+    if [ -n "${POSTGRES_PASSWORD_FILE:-}" ]; then
+      POSTGRES_PASSWORD="$(cat "$POSTGRES_PASSWORD_FILE")"
+    fi
+    export PGPASSWORD="${POSTGRES_PASSWORD:?Missing PostgreSQL password}"
+    exec "$@" -w -h 127.0.0.1 -p "${POSTGRESQL_PORT_NUMBER:-5432}" \
+      -U "${POSTGRES_USER:-postgres}" -d "${POSTGRES_DB:-${POSTGRES_DATABASE:-postgres}}"
+  ' sh "$@"
 }
 
 require_command kubectl
@@ -79,9 +53,13 @@ case "${mode}" in
     usage
     ;;
   backup)
+    umask 077
     mkdir -p "${backup_dir}"
-    backup_airflow
-    backup_marquez
+    pending="$(mktemp -d "${backup_dir}/.pending.XXXXXXXX")"
+    trap 'rm -f "${pending}/airflow-metadata.sql" "${pending}/marquez.sql"; rmdir "${pending}"' EXIT
+    run_postgres "${release}-postgresql-0" pg_dump --clean --if-exists </dev/null > "${pending}/airflow-metadata.sql"
+    run_postgres "${release}-marquez-postgresql-0" pg_dump --clean --if-exists </dev/null > "${pending}/marquez.sql"
+    mv "${pending}/airflow-metadata.sql" "${pending}/marquez.sql" "${backup_dir}/"
     echo "Local database backups written to ${backup_dir}"
     ;;
   restore)
@@ -89,12 +67,12 @@ case "${mode}" in
       echo "Refusing restore without CONFIRM_RESTORE=true" >&2
       exit 2
     fi
-    if [[ -z "${restore_dir}" || ! -f "${restore_dir}/airflow-metadata.sql" || ! -f "${restore_dir}/marquez.sql" ]]; then
+    if [[ -z "${restore_dir}" || ! -s "${restore_dir}/airflow-metadata.sql" || ! -s "${restore_dir}/marquez.sql" ]]; then
       echo "Set RESTORE_DIR to a backup directory containing airflow-metadata.sql and marquez.sql" >&2
       exit 2
     fi
-    restore_airflow
-    restore_marquez
+    run_postgres "${release}-postgresql-0" psql -X -v ON_ERROR_STOP=1 < "${restore_dir}/airflow-metadata.sql"
+    run_postgres "${release}-marquez-postgresql-0" psql -X -v ON_ERROR_STOP=1 < "${restore_dir}/marquez.sql"
     echo "Local database restore completed from ${restore_dir}"
     ;;
   *)

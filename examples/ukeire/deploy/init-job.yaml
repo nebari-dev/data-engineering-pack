@@ -10,7 +10,6 @@ spec:
       restartPolicy: Never
       initContainers:
         - name: source
-          image: postgres:17.11-bookworm
           command:
             - sh
             - -ec
