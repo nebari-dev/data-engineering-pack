@@ -15,7 +15,7 @@ nebariapp:
 
 ## Install
 
-Set `KUBE_CONTEXT` to your Nebari context and `DAGSTER_NAMESPACE` to a dedicated namespace. Use the Helm version pinned in [CI](../../.github/workflows/lint.yaml). With Helm 4, add `--skip-schema-validation` to `helm upgrade --install` for the chart's external schema references.
+Set `KUBE_CONTEXT` to your Nebari context and `DAGSTER_NAMESPACE` to your dedicated namespace. Match [CI’s Helm version](../../.github/workflows/lint.yaml).
 
 ```sh
 export HELM_KUBECONTEXT="${KUBE_CONTEXT:?}"
@@ -27,7 +27,7 @@ openssl rand -hex 32 | tr -d '\n' |
   kubectl --context "$KUBE_CONTEXT" -n "$DAGSTER_NAMESPACE" create secret generic dagster-db \
     --from-file=postgresql-password=/dev/stdin
 helm upgrade --install dagster addons/dagster -n "$DAGSTER_NAMESPACE" \
-  -f dagster-values.yaml --wait
+  -f dagster-values.yaml --skip-schema-validation --wait
 kubectl --context "$KUBE_CONTEXT" -n "$DAGSTER_NAMESPACE" wait \
   --for=condition=Ready nebariapp/dagster --timeout=5m
 ```

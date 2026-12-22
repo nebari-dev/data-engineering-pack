@@ -4,7 +4,6 @@ set -euo pipefail
 case "$1" in
     dagster-deploy)
         export HELM_KUBECONTEXT="${KUBE_CONTEXT:?}" HELM_NAMESPACE="${DAGSTER_NAMESPACE:?}"
-        read -r -a validation_flags <<< "${HELM_VALIDATION_FLAGS:-}"
         image="${DAGSTER_IMAGE:?Supply image with explicit tag or digest}"
         if [[ $image == *@sha256:* ]]; then
             repository=${image%@*}
@@ -21,7 +20,7 @@ case "$1" in
         helm upgrade --install ukeire-code dagster/dagster-user-deployments --version "${version:?}" \
           -f deploy/dagster/values.yaml --set-string "postgresqlSecretName=$secret" \
           --set-string "deployments[0].image.repository=$repository,deployments[0].image.$selector" \
-          ${validation_flags[@]+"${validation_flags[@]}"} --wait
+          --skip-schema-validation --wait
         ;;
     dagster-check)
         kube=(kubectl --context "${KUBE_CONTEXT:?}" -n "${DAGSTER_NAMESPACE:?}")

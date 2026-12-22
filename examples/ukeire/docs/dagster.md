@@ -41,7 +41,7 @@ UKEIRE_SOURCE_REVISION=$(git rev-parse HEAD)
 
 ### Initialize and deploy
 
-Set `UKEIRE_SOURCE_REVISION` to the commit used to build `DAGSTER_IMAGE`. The init Job needs access to a Python package index. With Helm 4, add `HELM_VALIDATION_FLAGS=--skip-schema-validation` to the Make command.
+Set `UKEIRE_SOURCE_REVISION` to the commit used to build `DAGSTER_IMAGE`. The init Job needs access to a Python package index.
 
 ```sh
 export DAGSTER_IMAGE="${DAGSTER_IMAGE:?}"
@@ -83,10 +83,11 @@ dagster:
 
 For an existing workspace, append only the [code service](../deploy/dagster/values.yaml) and its tag limit. Helm replaces lists. Keep existing servers, limits and access settings. If `queuedRunCoordinator` already defines limits, append the tag limit there. If `workspace.externalConfigmap` is set, register the service in that ConfigMap.
 
-Apply workspace edits through your deployment process. For Helm installations, run this command. With Helm 4, add `--skip-schema-validation`.
+Apply workspace edits through your deployment process. For Helm installations, run this command.
 
 ```sh
-helm upgrade dagster addons/dagster -n "${DAGSTER_NAMESPACE:?}" -f dagster-values.yaml --wait
+helm upgrade dagster addons/dagster -n "${DAGSTER_NAMESPACE:?}" \
+  -f dagster-values.yaml --skip-schema-validation --wait
 ```
 
 ## Verify publication
