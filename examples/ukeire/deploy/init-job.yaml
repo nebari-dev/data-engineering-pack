@@ -36,6 +36,9 @@ spec:
               tar -xzf /source/bootstrap.tar.gz -C "$work_dir" \
                 deploy/sql/generate_tpch_source.sql deploy/sql/prepare_tpch_source.sql
               export PGUSER="$STORE_ADMIN_USER" PGPASSWORD="$STORE_ADMIN_PASSWORD"
+              until pg_isready -q -d postgres; do
+                sleep 1
+              done
               createdb "$TARGET_DB_NAME"
               createdb "$SOURCE_DB_NAME"
               psql -X --single-transaction -v ON_ERROR_STOP=1 -d "$SOURCE_DB_NAME" \
