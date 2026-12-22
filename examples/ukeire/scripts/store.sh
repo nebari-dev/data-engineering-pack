@@ -8,21 +8,22 @@ store=("${kubectl_cmd[@]}" -n "$STORE_NAMESPACE")
 store_service=ukeire-store
 store_port=5432
 
-# Read bare keys from exported Make settings. Keep passwords out of process arguments.
+# Pass credentials to kubectl through stdin.
 ensure_config() {
-    local kind="$1" name="$2" desired current
+    local target=("${kubectl_cmd[@]}" -n "$1")
+    local kind="$2" name="$3" desired current
     local create=(create "$kind")
-    shift 2
+    shift 3
     if [ "$kind" = secret ]; then
         create+=(generic)
     fi
     create+=("$name" --from-env-file=/dev/stdin)
-    current=$("${store[@]}" get "$kind" "$name" --ignore-not-found -o jsonpath='{.data}')
+    current=$("${target[@]}" get "$kind" "$name" --ignore-not-found -o jsonpath='{.data}')
     if [ -z "$current" ]; then
-        printf '%s\n' "$@" | "${store[@]}" "${create[@]}"
+        printf '%s\n' "$@" | "${target[@]}" "${create[@]}"
         return
     fi
-    desired=$(printf '%s\n' "$@" | "${store[@]}" "${create[@]}" --dry-run=client -o jsonpath='{.data}')
+    desired=$(printf '%s\n' "$@" | "${target[@]}" "${create[@]}" --dry-run=client -o jsonpath='{.data}')
     if [ "$desired" != "$current" ]; then
         printf 'Existing %s/%s differs from requested store settings\n' "$kind" "$name" >&2
         exit 1
@@ -70,6 +71,13 @@ init_job_logs() {
 
 check_bundled_store
 case "$mode" in
+    airflow-secret)
+        : "${AIRFLOW_NAMESPACE:?Set AIRFLOW_NAMESPACE}"
+        : "${UKEIRE_INSTANCE_ID:?Set stable UUID for Airflow installation}"
+        airflow_env=$("${store[@]}" get configmap/ukeire-settings secret/ukeire-roles -o json |
+            python3 scripts/airflow_secret.py)
+        ensure_config "$AIRFLOW_NAMESPACE" secret ukeire-airflow "$airflow_env"
+        ;;
     store-up)
         : "${STORE_ADMIN_PASSWORD:?Set STORE_ADMIN_PASSWORD}"
         : "${SOURCE_DB_PASSWORD:?Set SOURCE_DB_PASSWORD}"
@@ -105,11 +113,11 @@ case "$mode" in
         done
         "${kubectl_cmd[@]}" create namespace "$STORE_NAMESPACE" --dry-run=client -o yaml |
             "${kubectl_cmd[@]}" apply -f -
-        ensure_config secret ukeire-store-admin STORE_ADMIN_USER STORE_ADMIN_PASSWORD
-        ensure_config secret ukeire-roles \
+        ensure_config "$STORE_NAMESPACE" secret ukeire-store-admin STORE_ADMIN_USER STORE_ADMIN_PASSWORD
+        ensure_config "$STORE_NAMESPACE" secret ukeire-roles \
             SOURCE_DB_USER SOURCE_DB_PASSWORD TARGET_PUBLISHER_USER TARGET_PUBLISHER_PASSWORD \
             TARGET_READER_USER TARGET_READER_PASSWORD TARGET_VALIDATOR_USER TARGET_VALIDATOR_PASSWORD
-        ensure_config configmap ukeire-settings \
+        ensure_config "$STORE_NAMESPACE" configmap ukeire-settings \
             "SOURCE_DB_HOST=$store_service" "SOURCE_DB_PORT=$store_port" SOURCE_DB_SCHEMA=tpch_current \
             "TARGET_DB_HOST=$store_service" "TARGET_DB_PORT=$store_port" \
             SOURCE_DB_NAME TARGET_DB_NAME TARGET_DB_SCHEMA TARGET_DB_OWNER_ROLE \

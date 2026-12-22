@@ -38,13 +38,22 @@ Contract held for 1995-09: contract=contracts/orders.yaml rules=order-charge-mat
 
 ## Identity rotation
 
-Keep `ukeire_airflow_instance_id` constant while retrying runs. If a fresh Airflow metadata DB connects to an existing Ukeire target database, assign a new UUID *before* triggering runs so reused run IDs cannot bind to old deliveries.
+Keep `ukeire_airflow_instance_id` constant while retrying runs. If a fresh Airflow metadata database connects to an existing Ukeire store, set a new `UKEIRE_INSTANCE_ID` and [refresh Airflow settings](#refresh-airflow-settings) before triggering runs. Reused run IDs could otherwise point to old deliveries.
+
+## Refresh Airflow settings
+
+Let queued and active runs finish, then pause `ukeire_orders`.
+
+- For [Secret setup](running.md#kubernetes-secret), delete `ukeire-airflow` from `AIRFLOW_NAMESPACE`, run `make airflow-secret` and restart Celery workers.
+- For [manual setup](running.md#manual-setup), update affected Connections or Variable in Airflow UI.
+
+Unpause `ukeire_orders` once the new settings are in place.
 
 ## Changes needing store reset
 
 For the demo Kubernetes PostgreSQL store, `make store-init` runs once and `make store-up` refuses changes to existing credentials or database settings. Reset only a disposable demo store (keeping `UKEIRE_SOURCE_REVISION` matched to GitSync):
 
-1. Let active runs finish, then pause `ukeire_orders`.
+1. Let queued and active runs finish, then pause `ukeire_orders`.
 2. Delete and reinitialize (wipes deliveries and publications; keeps Airflow Connections and Variables):
 
    ```bash
@@ -53,4 +62,4 @@ For the demo Kubernetes PostgreSQL store, `make store-init` runs once and `make 
    make store-init
    ```
 
-3. Update [Airflow Connections](running.md#3-configure-airflow) if credentials changed, then unpause the DAG.
+3. If credentials changed, [refresh Airflow settings](#refresh-airflow-settings). Otherwise, unpause `ukeire_orders`.
