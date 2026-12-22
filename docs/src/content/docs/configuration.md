@@ -78,6 +78,7 @@ See [Airflow chart parameters](https://airflow.apache.org/docs/helm-chart/stable
 | `airflow.redis.enabled` | `true` | Chart-managed Redis. Production requires `false`. |
 | `airflow.migrateDatabaseJob.useHelmHooks` | `false` | Run migrations as ordinary Job. See [Argo CD hooks](/deployment/#argocd--gitops). |
 | `airflow.createUserJob.useHelmHooks` | `false` | Same for the user creation Job. |
+| `airflow.createUserJob.enabled` | `false` | Enabling this Job with upstream defaults creates `admin/admin`. For local access, run `airflow users create`. |
 
 The [Airflow](/airflow/) guide covers each area in depth.
 

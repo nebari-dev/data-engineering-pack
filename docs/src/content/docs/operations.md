@@ -102,6 +102,10 @@ with retained data separately.
 4. Upgrade and wait for Airflow, Marquez and NebariApp readiness.
 5. Verify [browser access](#browser-validation), Airflow roles and lineage.
 
+Upgrades preserve existing Airflow accounts. For default `admin`, run
+`airflow users reset-password --username admin` or, once another administrator
+can sign in, `airflow users delete --username admin`.
+
 ## Rollback Procedure
 
 1. Pause deployment automation. Roll back Helm release or Argo CD revision.

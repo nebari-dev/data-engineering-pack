@@ -160,6 +160,11 @@
   ],
   "renderChecks": [
     {
+      "name": "default-no-bootstrap-user",
+      "commonArgs": true,
+      "mustNotContain": ["airflow users create"]
+    },
+    {
       "name": "airflow-custom-image-tag",
       "args": ["--set-string", "airflow.airflowVersion=3.4.42", "--set", "airflow.defaultAirflowRepository=registry.example.com/airflow", "--set-string", "airflow.defaultAirflowTag=2026.12.1", "--show-only", "charts/airflow/templates/api-server/api-server-deployment.yaml"],
       "commonArgs": true,
