@@ -25,7 +25,9 @@ export HELM_KUBECONTEXT="$KUBE_CONTEXT"
 export ENV_FILE=dagster.env
 ```
 
-For hosted demos, set `DAGSTER_IMAGE` to a tagged or digested image that Pods in `DAGSTER_NAMESPACE` can pull from a registry.
+### Hosted demos
+
+For Linux amd64, open a successful [Ukeire run on main](https://github.com/nebari-dev/data-engineering-pack/actions/workflows/ukeire.yaml?query=branch%3Amain+event%3Apush). Copy `UKEIRE_SOURCE_REVISION` and one `DAGSTER_IMAGE` line from the run summary. Choose a registry your cluster can access.
 
 ### Local testing with Kind
 
@@ -41,7 +43,7 @@ UKEIRE_SOURCE_REVISION=$(git rev-parse HEAD)
 
 ### Initialize and deploy
 
-Set `UKEIRE_SOURCE_REVISION` to the commit used to build `DAGSTER_IMAGE`. The init Job needs access to a Python package index.
+Store setup reads the image's source commit from your local checkout. The init Job needs access to a Python package index.
 
 ```sh
 export DAGSTER_IMAGE="${DAGSTER_IMAGE:?}"

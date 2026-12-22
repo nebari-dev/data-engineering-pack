@@ -15,10 +15,15 @@ on:
 permissions:
   contents: read
 
+env:
+  DOCKER_DEFAULT_PLATFORM: linux/amd64
+
 jobs:
   ukeire:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      integration: ${{ steps.integration.outcome }}
     env:
       UV_LINK_MODE: copy
     defaults:
@@ -32,7 +37,7 @@ jobs:
         if: &has-ukeire hashFiles('examples/ukeire/**') != ''
         uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4
         with:
-          version: '0.12.18'
+          version-file: examples/ukeire/.tool-versions
           enable-cache: true
           cache-dependency-glob: examples/ukeire/uv.lock
           quiet: true
@@ -42,8 +47,66 @@ jobs:
         run: make setup lint test
 
       - name: Test Ukeire with Dagster and PostgreSQL
+        id: integration
         if: *has-ukeire
         run: |
           make setup UV_SYNC_FLAGS="--group dagster"
           .venv/bin/mypy src/dagster_ukeire
           make test integration
+
+      - name: Check Dagster image
+        if: github.event_name == 'pull_request' && steps.integration.outcome == 'success'
+        run: make dagster-image-check
+
+  publish:
+    needs: ukeire
+    if: >-
+      github.event_name == 'push' &&
+      github.repository == 'nebari-dev/data-engineering-pack' &&
+      needs.ukeire.outputs.integration == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE_NAME: ukeire-dagster
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: Check Dagster image
+        env:
+          DAGSTER_IMAGE: &dagster-image ${{ env.IMAGE_NAME }}:${{ github.sha }}
+        run: make -C examples/ukeire dagster-image-check
+
+      - name: Log in to GHCR
+        uses: docker/login-action@650006c6eb7dba73a995cc03b0b2d7f5ca915bee # v4.2.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Log in to Quay
+        uses: docker/login-action@650006c6eb7dba73a995cc03b0b2d7f5ca915bee # v4.2.0
+        with:
+          registry: quay.io
+          username: ${{ secrets.QUAY_USERNAME }}
+          password: ${{ secrets.QUAY_TOKEN }}
+
+      - name: Publish Dagster image
+        env:
+          DAGSTER_IMAGE: *dagster-image
+          GHCR_IMAGE: ghcr.io/${{ github.repository }}/${{ env.IMAGE_NAME }}
+          QUAY_IMAGE: quay.io/nebari/${{ github.event.repository.name }}-${{ env.IMAGE_NAME }}
+        run: |
+          for repo in "$GHCR_IMAGE" "$QUAY_IMAGE"; do
+            ref="${repo}:sha-${GITHUB_SHA::7}"
+            docker tag "$DAGSTER_IMAGE" "$ref"
+            docker push "$ref"
+          done
+          {
+            echo "    UKEIRE_SOURCE_REVISION=$GITHUB_SHA"
+            docker image inspect "$DAGSTER_IMAGE" --format '{{range .RepoDigests}}    DAGSTER_IMAGE={{println .}}{{end}}'
+          } >> "$GITHUB_STEP_SUMMARY"

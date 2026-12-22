@@ -1,5 +1,7 @@
 SHELL := /bin/bash
 
+PYTHON_VERSION ?= $(shell awk '$$1 == "python" {print $$2}' .tool-versions)
+UV_VERSION ?= $(shell awk '$$1 == "uv" {print $$2}' .tool-versions)
 ENV_FILE ?= $(or $(wildcard local.env),example.env)
 include $(ENV_FILE)
 ifneq ($(ENV_FILE),example.env)
@@ -44,7 +46,7 @@ integration integration-separate:
 contract-check:
 	.venv/bin/python -m contract_delivery check-contract
 
-.PHONY: dagster-image-ref dagster-deploy dagster-check
+.PHONY: dagster-image-ref dagster-image-check dagster-deploy dagster-check
 dagster-image-ref:
 	@image="$(dagster_image_ref)" && printf '%s\n' "$$image"
 
@@ -52,6 +54,9 @@ dagster-image:
 	image="$(dagster_image_ref)" && \
 	docker build -f deploy/dagster/Dockerfile -t "$$image" \
 		--build-arg PYTHON_VERSION="$(PYTHON_VERSION)" --build-arg UV_VERSION="$(UV_VERSION)" .
+
+dagster-image-check: dagster-image
+	docker run --rm --network none "$(dagster_image_ref)"
 
 dagster-deploy dagster-check:
 	bash scripts/dagster.sh $@
