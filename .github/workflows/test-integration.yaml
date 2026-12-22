@@ -131,3 +131,4 @@ jobs:
           kubectl get events -A --sort-by=.lastTimestamp | tail -150 || true
           kubectl -n nebari-operator-system logs deployment/nebari-operator-controller-manager --tail=200 || true
           kubectl -n data-engineering logs deployment/data-eng-api-server -c api-server --tail=200 || true
+          kubectl -n nebari-system logs deployment/nebari-landing-webapi --tail=200 || true

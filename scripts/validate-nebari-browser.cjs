@@ -14,6 +14,7 @@ const airflowUrl = process.env.AIRFLOW_URL || `https://airflow.${baseDomain}/`;
 const marquezUrl = process.env.MARQUEZ_URL || `https://lineage.${baseDomain}/`;
 const expectedMarquezText = process.env.EXPECT_MARQUEZ_TEXT || "";
 const expectLandingHealthy = process.env.EXPECT_LANDING_HEALTHY === "true";
+const skipLanding = process.env.SKIP_LANDING === "true";
 const landingHealthTimeoutSeconds = Number(process.env.LANDING_HEALTH_TIMEOUT_SECONDS || "120");
 const airflowUsername = process.env.AIRFLOW_USERNAME || "";
 const airflowPassword = process.env.AIRFLOW_PASSWORD || "";
@@ -256,8 +257,10 @@ async function validateMarquez(context, creds) {
       viewport: { width: 1440, height: 900 },
     });
 
-    results.push(await validateLanding(context, creds));
-    await context.storageState({ path: storageStatePath });
+    if (!skipLanding) {
+      results.push(await validateLanding(context, creds));
+      await context.storageState({ path: storageStatePath });
+    }
     results.push(await validateAirflow(context, creds));
     await context.storageState({ path: storageStatePath });
     results.push(await validateMarquez(context, creds));

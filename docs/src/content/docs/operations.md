@@ -19,7 +19,8 @@ For existing installations, use Node.js with `playwright` resolvable from
 ./scripts/validate-nebari-browser.cjs
 ```
 
-Playwright checks Launchpad, Airflow and Marquez. It ignores certificate
+Playwright checks Launchpad, Airflow and Marquez. Set `SKIP_LANDING=true` to
+skip Launchpad. It ignores certificate
 errors and can accept Airflow login screen. Verify TLS in your browser,
 complete Airflow login and confirm expected permissions. With default
 group mappings, also confirm users outside all mapped groups cannot sign in.

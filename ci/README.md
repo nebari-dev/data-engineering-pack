@@ -9,5 +9,5 @@
 - [Integration](../.github/workflows/test-integration.yaml) deploys released
   NIC on kind and installs the [Argo CD example](../examples/argocd/README.md)
   at the tested commit. It checks NebariApp conditions, runs one DAG and
-  matches its lineage, signs in to Launchpad, Airflow and Marquez through
-  Keycloak, and checks the Airflow role from Keycloak groups.
+  matches its lineage, signs in to Airflow and Marquez through Keycloak, and
+  checks the Airflow role from Keycloak groups.
