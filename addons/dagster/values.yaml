@@ -1,0 +1,51 @@
+dagster:
+  global:
+    postgresqlSecretName: &databaseSecret dagster-db
+  generatePostgresqlPasswordSecret: false
+  postgresql:
+    existingSecret: *databaseSecret
+    postgresqlDatabase: dagster
+    postgresqlUsername: dagster
+    postgresqlPassword: ""
+    image:
+      tag: &postgresTag "17.12-bookworm@sha256:d37cf83f425854e3332fe14def56d7f1562ee512fe7b7888b9754e3b62d32a85"
+    volumePermissions:
+      image:
+        tag: *postgresTag
+  dagster-user-deployments:
+    # Manage code locations independently. Bundled locations add BusyBox DNS checks.
+    enableSubchart: false
+    imagePullSecrets: []
+    deployments: []
+  dagsterWebserver:
+    image: &controlImage
+      repository: docker.io/dagster/dagster-k8s
+  dagsterDaemon:
+    image: *controlImage
+  runLauncher:
+    type: K8sRunLauncher
+    config:
+      k8sRunLauncher:
+        failPodOnRunFailure: true
+  telemetry:
+    enabled: false
+
+nebariapp:
+  hostname: ""
+  routing:
+    tls:
+      enabled: true
+  auth:
+    enabled: true
+    provider: keycloak
+    provisionClient: true
+    enforceAtGateway: true
+    redirectURI: /oauth2/callback
+    groups: []
+  landingPage:
+    enabled: true
+    displayName: Dagster
+    category: Data Engineering
+    healthCheck:
+      enabled: true
+      path: /server_info

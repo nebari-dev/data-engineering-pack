@@ -51,6 +51,7 @@ export default defineConfig({
           items: [
             { label: 'Deployment Profiles', link: '/deployment/' },
             { label: 'Airflow', link: '/airflow/' },
+            { label: 'Dagster', link: '/dagster/' },
             { label: 'OpenLineage and Marquez', link: '/lineage/' },
             { label: 'Auth Flow', link: '/auth-flow/' },
             { label: 'Operations', link: '/operations/' },

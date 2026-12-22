@@ -27,6 +27,22 @@ description: "Components, traffic paths, lineage data flow, and where state live
 │    ▼                             Marquez PostgreSQL │
 │ PostgreSQL & Redis                                  │
 └─────────────────────────────────────────────────────┘
+
+ Envoy Gateway → Dagster webserver
+┌─────────────────────────────────────────────────────┐
+│ Dagster namespace (nebari.dev/managed=true)         │
+│ NebariApp · Launchpad: Dagster                      │
+│                                                     │
+│ Webserver                                           │
+│   │ queues runs                                     │
+│   ▼                                                 │
+│ Dagster PostgreSQL ◄── events ── Kubernetes Jobs    │
+│   │ queued runs                         ▲           │
+│   ▼                                     │ launches  │
+│ Dagster daemon ─────────────────────────┘           │
+│                                                     │
+│ Webserver and daemon ── gRPC ──► code location      │
+└─────────────────────────────────────────────────────┘
 </pre>
 
 | Component | Source | Role |
@@ -34,11 +50,14 @@ description: "Components, traffic paths, lineage data flow, and where state live
 | Airflow | Upstream Apache Airflow chart | Schedules and runs DAGs. Emits OpenLineage events through `apache-airflow-providers-openlineage`. |
 | Marquez API | Vendored Marquez chart | Receives OpenLineage events and stores jobs, runs, and datasets. |
 | Marquez Web | Vendored Marquez chart | Lineage UI. Proxies `/api` calls to Marquez API. |
-| `NebariApp` resources | This chart | Request routes, TLS, and Keycloak clients for Airflow, Marquez Web, and Marquez API. Airflow and Marquez Web also get Launchpad tiles. |
+| Dagster | [Separate add-on chart](/dagster/) | Runs registered code locations through Kubernetes Jobs. |
+| `NebariApp` resources | Pack and add-on charts | Request routes, TLS, and Keycloak clients. Airflow, Marquez Web, and Dagster get Launchpad tiles. |
 | Airflow API server config | This chart | ConfigMap mounted as `webserver_config.py` that wires FAB OAuth to Keycloak. |
 | Connections Secret | This chart | Optional `AIRFLOW_CONN_*` variables. |
 | NetworkPolicies | This chart | Optional ingress rules for Airflow API, Marquez Web and API, bundled PostgreSQL databases and Redis. |
 | Render validation | This chart | `templates/validate.yaml` fails the render on unsafe or inconsistent values. |
+
+Nebari operator reconciles `NebariApp` resources in both managed namespaces. [Dagster](/dagster/) starts with an empty workspace. Register a code location to run jobs.
 
 ## Request paths
 
@@ -52,6 +71,7 @@ These paths describe the Nebari demo and production profiles.
 - **Marquez API.** API clients to `api.lineage.<baseDomain>`, through Envoy
   Gateway with Keycloak login, to the Marquez API. This route is separate because
   a `NebariApp` sends every path to one backend Service.
+- **Dagster Web.** Browser to the configured Dagster hostname through Envoy Gateway, which enforces Keycloak login.
 
 See [Auth Flow](/auth-flow/) for the login sequence.
 
@@ -77,6 +97,7 @@ For external backends, see [OpenLineage and Marquez](/lineage/#disable-bundled-m
 | Airflow logs | [Worker and triggerer volumes](/deployment/#storage) | Local volumes by default. Configure [remote logging](/airflow/#remote-logs) for task logs. |
 | DAG code | Image or [GitSync](/airflow/#dag-delivery). GitSync is off by default. | Same as demo. |
 | Marquez lineage | Chart-managed PostgreSQL | External PostgreSQL |
+| Dagster metadata and run events | Add-on PostgreSQL with the `dagster-db` Secret | External PostgreSQL can be configured in the add-on |
 | Keycloak client credentials | Operator-created Secret | Operator-created Secret |
 
 The chart does not back up production state. The teams that run those external
@@ -90,3 +111,4 @@ services own backups. See [Backup And Restore](/operations/#backup-and-restore).
 - **cert-manager**, for per-app TLS.
 - **Keycloak**, for login and client provisioning.
 - **Helm dependencies** · `scripts/build-chart-dependencies.sh` downloads Airflow. Marquez dependencies ship with this chart.
+- [Dagster setup](/dagster/) lists dependencies for optional Dagster installation.

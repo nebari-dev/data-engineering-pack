@@ -87,8 +87,6 @@ docker exec -i "$source_container" psql -X --single-transaction -v ON_ERROR_STOP
 docker exec -i "$source_container" psql -X --single-transaction -v ON_ERROR_STOP=1 \
     -U "$SOURCE_ADMIN_USER" -d "$SOURCE_DB_NAME" -f - < "$prepare_sql"
 
-export TARGET_DB_USER="$TARGET_PUBLISHER_USER"
-export TARGET_DB_PASSWORD="$TARGET_PUBLISHER_PASSWORD"
 source_address="$(docker port "$source_container" 5432/tcp)"
 target_address="$(docker port "$target_container" 5432/tcp)"
 export SOURCE_DB_HOST="$POSTGRES_BIND_HOST" SOURCE_DB_PORT="${source_address##*:}"

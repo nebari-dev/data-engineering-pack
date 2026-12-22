@@ -28,6 +28,7 @@ Update that file when you change the vendored chart.
 
 ```bash
 scripts/lint-chart.py
+python scripts/lint-dagster-chart.py
 ```
 
 Chart lint builds dependencies and checks rendered profiles and expected

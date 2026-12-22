@@ -1,0 +1,12 @@
+{{- $dagster := .Subcharts.dagster -}}
+{{- if and $dagster.Values.postgresql.enabled (not $dagster.Values.global.postgresqlAuthWifEnabled) -}}
+{{- $postgresql := $dagster.Subcharts.postgresql -}}
+{{- $globalPostgresql := $postgresql.Values.global.postgresql | default dict -}}
+{{- if or $globalPostgresql.existingSecret $postgresql.Values.existingSecret -}}
+{{- $postgresqlSecret := include "postgresql.secretName" $postgresql -}}
+{{- $dagsterSecret := include "dagster.postgresql.secretName" $dagster -}}
+{{- if ne $dagsterSecret $postgresqlSecret -}}
+{{- fail (printf "dagster.global.postgresqlSecretName resolves to %q but bundled PostgreSQL uses %q. Set both to the same Secret using dagster.postgresql.existingSecret or its global override" $dagsterSecret $postgresqlSecret) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}

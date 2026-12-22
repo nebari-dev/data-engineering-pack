@@ -86,6 +86,9 @@ jobs:
       - name: Run chart lint rules
         run: scripts/lint-chart.py
 
+      - name: Check Dagster chart
+        run: python scripts/lint-dagster-chart.py
+
       - name: Install example dependencies
         run: |
           airflow_version=$(python -c 'import yaml; print(yaml.safe_load(open("values.yaml"))["airflow"]["airflowVersion"])')

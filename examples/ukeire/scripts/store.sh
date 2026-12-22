@@ -31,17 +31,13 @@ ensure_config() {
 }
 
 check_bundled_store() {
-    if [[ ! "${TARGET_DB_OWNER_ROLE:-}" =~ ^[a-z_][a-z0-9_]{0,62}$ ]]; then
-        printf 'TARGET_DB_OWNER_ROLE must be simple PostgreSQL identifier\n' >&2
-        exit 1
-    fi
     if [[ "$STORE_NAMESPACE" != ukeire && "$STORE_NAMESPACE" != ukeire-?* ]] ||
         [ "$STORE_NAMESPACE" = "$AIRFLOW_NAMESPACE" ]; then
         printf 'Use separate store namespace named ukeire or ukeire-<suffix>\n' >&2
         exit 1
     fi
-    if [ "$SOURCE_DB_NAME" = "$TARGET_DB_NAME" ]; then
-        printf 'Source and target database names must differ\n' >&2
+    if [ "${DAGSTER_NAMESPACE:-}" = "$STORE_NAMESPACE" ]; then
+        printf 'Use separate Dagster and store namespaces\n' >&2
         exit 1
     fi
 }
@@ -69,16 +65,31 @@ init_job_logs() {
     done
 }
 
+ensure_runtime_secret() {
+    local runtime_env
+    : "${UKEIRE_INSTANCE_ID:?Set stable UUID for this installation}"
+    runtime_env=$("${store[@]}" get configmap/ukeire-settings secret/ukeire-roles -o json |
+        python3 scripts/runtime_secret.py "$mode")
+    ensure_config "$1" secret "$2" "$runtime_env"
+}
+
 check_bundled_store
 case "$mode" in
     airflow-secret)
-        : "${AIRFLOW_NAMESPACE:?Set AIRFLOW_NAMESPACE}"
-        : "${UKEIRE_INSTANCE_ID:?Set stable UUID for Airflow installation}"
-        airflow_env=$("${store[@]}" get configmap/ukeire-settings secret/ukeire-roles -o json |
-            python3 scripts/airflow_secret.py)
-        ensure_config "$AIRFLOW_NAMESPACE" secret ukeire-airflow "$airflow_env"
+        ensure_runtime_secret "${AIRFLOW_NAMESPACE:?Set AIRFLOW_NAMESPACE}" ukeire-airflow
+        ;;
+    dagster-secret)
+        ensure_runtime_secret "${DAGSTER_NAMESPACE:?Set DAGSTER_NAMESPACE}" ukeire-runtime
         ;;
     store-up)
+        if [[ ! "${TARGET_DB_OWNER_ROLE:-}" =~ ^[a-z_][a-z0-9_]{0,62}$ ]]; then
+            printf 'TARGET_DB_OWNER_ROLE must be simple PostgreSQL identifier\n' >&2
+            exit 1
+        fi
+        if [ "$SOURCE_DB_NAME" = "$TARGET_DB_NAME" ]; then
+            printf 'Source and target database names must differ\n' >&2
+            exit 1
+        fi
         : "${STORE_ADMIN_PASSWORD:?Set STORE_ADMIN_PASSWORD}"
         : "${SOURCE_DB_PASSWORD:?Set SOURCE_DB_PASSWORD}"
         : "${TARGET_PUBLISHER_PASSWORD:?Set TARGET_PUBLISHER_PASSWORD}"
@@ -135,7 +146,7 @@ case "$mode" in
         fi
         if [ -z "$existing_job" ]; then
             : "${STORE_INIT_IMAGE:?Set STORE_INIT_IMAGE}"
-            source_revision=${UKEIRE_SOURCE_REVISION:?Set UKEIRE_SOURCE_REVISION to GitSync commit}
+            source_revision=${UKEIRE_SOURCE_REVISION:?Set UKEIRE_SOURCE_REVISION to deployed commit}
             if ! revision=$(git rev-parse --quiet --verify --end-of-options "${source_revision}^{commit}"); then
                 printf 'UKEIRE_SOURCE_REVISION=%s is not a commit in the local DE Pack checkout.\n' \
                     "$source_revision" >&2

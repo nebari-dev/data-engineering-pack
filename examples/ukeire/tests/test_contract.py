@@ -20,24 +20,24 @@ INSTANCE = UUID("2aa2e12b-8194-4d32-9fe5-bbf1ba6e3ef9")
 @pytest.mark.parametrize(
     "payload",
     [
-        {"reporting_month": "1995-13", "airflow_instance_id": str(INSTANCE), "request_key": "a"},
-        {"reporting_month": "0000-01", "airflow_instance_id": str(INSTANCE), "request_key": "a"},
-        {"reporting_month": "9999-12", "airflow_instance_id": str(INSTANCE), "request_key": "a"},
+        {"reporting_month": "1995-13", "instance_id": str(INSTANCE), "request_key": "a"},
+        {"reporting_month": "0000-01", "instance_id": str(INSTANCE), "request_key": "a"},
+        {"reporting_month": "9999-12", "instance_id": str(INSTANCE), "request_key": "a"},
         {
             "reporting_month": "1995-09' OR 1=1",
-            "airflow_instance_id": str(INSTANCE),
+            "instance_id": str(INSTANCE),
             "request_key": "a",
         },
-        {"reporting_month": "1995-09", "airflow_instance_id": "wrong", "request_key": "a"},
-        {"reporting_month": "1995-09", "airflow_instance_id": str(INSTANCE), "request_key": ""},
+        {"reporting_month": "1995-09", "instance_id": "wrong", "request_key": "a"},
+        {"reporting_month": "1995-09", "instance_id": str(INSTANCE), "request_key": ""},
         {
             "reporting_month": "1995-09",
-            "airflow_instance_id": str(INSTANCE),
+            "instance_id": str(INSTANCE),
             "request_key": "é" * 513,
         },
         {
             "reporting_month": "1995-09",
-            "airflow_instance_id": str(INSTANCE),
+            "instance_id": str(INSTANCE),
             "request_key": "a",
             "candidate_revision": 1,
         },
@@ -50,11 +50,11 @@ def test_request_rejects_invalid_scope(payload):
 
 def test_request_preserves_explicit_identity():
     request = DeliveryRequest(
-        reporting_month="1995-09", airflow_instance_id=INSTANCE, request_key='["dag","run"]'
+        reporting_month="1995-09", instance_id=INSTANCE, request_key='["dag","run"]'
     )
     assert request.month_start.isoformat() == "1995-09-01"
     assert request.next_month_start.isoformat() == "1995-10-01"
-    assert request.airflow_instance_id == INSTANCE
+    assert request.instance_id == INSTANCE
 
 
 def test_contract_server_requires_one_named_server():

@@ -1,0 +1,9 @@
+dependencies:
+- name: dagster
+  repository: https://dagster-io.github.io/helm
+  version: 1.13.33
+- name: nebari-app
+  repository: oci://quay.io/nebari/charts
+  version: 0.1.1
+digest: sha256:6c29802b88d44f6d673d5e6c7a4229e581de940744d328680ab95bcc04ce1fa3
+generated: "2026-12-12T13:56:29.995606-08:00"

@@ -13,7 +13,7 @@ from contract_delivery.delivery import (
     validate_delivery,
 )
 from contract_delivery.lineage import LineageRun
-from contract_delivery.models import DeliveryRequest, DeliveryRow
+from contract_delivery.models import PASSED_CONTRACT_STATUSES, DeliveryRequest, DeliveryRow
 from contract_delivery.store import ROOT, provision
 from contract_delivery.validation import CONTRACT_PATH, load_contract
 
@@ -77,7 +77,7 @@ def main() -> int:
         run = subcommands.add_parser(command)
         run.add_argument(
             "request",
-            help="JSON request with reporting_month, airflow_instance_id, and request_key",
+            help="JSON request with reporting_month, instance_id, and request_key",
         )
     args = parser.parse_args()
     if args.command == "check-contract":
@@ -124,7 +124,7 @@ def main() -> int:
     print(json.dumps(summary))
     expected_status = {
         "prepare": None,
-        "validate": ("validated", "published", "stale"),
+        "validate": PASSED_CONTRACT_STATUSES,
         "publish": ("published", "stale"),
     }[args.command]
     accepted = expected_status is None or result["status"] in expected_status

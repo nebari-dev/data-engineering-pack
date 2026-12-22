@@ -13,6 +13,7 @@ def run_store_command(tmp_path, mode="store-delete", **overrides):
     kubectl.chmod(0o755)
     calls = tmp_path / "calls"
     environment = os.environ.copy()
+    environment.pop("DAGSTER_NAMESPACE", None)
     environment.update(
         PATH=f"{tmp_path}:{environment['PATH']}",
         KUBE_CALLS=str(calls),
@@ -21,8 +22,18 @@ def run_store_command(tmp_path, mode="store-delete", **overrides):
         STORE_OPERATION_TIMEOUT="17s",
         AIRFLOW_NAMESPACE="data-engineering",
         SOURCE_DB_NAME="tpch_source",
+        SOURCE_DB_USER="source_reader",
+        SOURCE_DB_PASSWORD="source",
+        STORE_ADMIN_USER="postgres",
+        STORE_ADMIN_PASSWORD="admin",
         TARGET_DB_NAME="orders_target",
         TARGET_DB_OWNER_ROLE="contract_owner",
+        TARGET_PUBLISHER_USER="publisher",
+        TARGET_PUBLISHER_PASSWORD="publisher",
+        TARGET_READER_USER="reader",
+        TARGET_READER_PASSWORD="reader",
+        TARGET_VALIDATOR_USER="validator",
+        TARGET_VALIDATOR_PASSWORD="validator",
         CONFIRM_STORE_DELETE="kind-ukeire-test:ukeire",
     )
     environment.update(overrides)
@@ -90,15 +101,19 @@ def test_reset_scopes_confirmation_to_selected_store(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "override",
+    ("mode", "override"),
     [
-        {"STORE_NAMESPACE": "other"},
-        {"STORE_NAMESPACE": "ukeire-demo", "AIRFLOW_NAMESPACE": "ukeire-demo"},
-        {"SOURCE_DB_NAME": "orders_target"},
+        ("store-up", {"STORE_NAMESPACE": "other"}),
+        ("store-up", {"STORE_NAMESPACE": "ukeire-demo", "AIRFLOW_NAMESPACE": "ukeire-demo"}),
+        ("store-up", {"SOURCE_DB_NAME": "orders_target"}),
+        ("store-up", {"TARGET_DB_OWNER_ROLE": "invalid-role"}),
+        ("store-up", {"DAGSTER_NAMESPACE": "ukeire"}),
+        ("store-init", {"DAGSTER_NAMESPACE": "ukeire"}),
+        ("store-delete", {"DAGSTER_NAMESPACE": "ukeire"}),
     ],
 )
-def test_bundled_store_rejects_invalid_scope(tmp_path, override):
-    result, calls = run_store_command(tmp_path, "store-up", **override)
+def test_bundled_store_rejects_invalid_scope(tmp_path, mode, override):
+    result, calls = run_store_command(tmp_path, mode, **override)
     assert result.returncode != 0
     assert calls == []
 
@@ -113,19 +128,7 @@ def test_bundled_store_rejects_invalid_scope(tmp_path, override):
     ],
 )
 def test_store_up_rejects_shared_role_credentials(tmp_path, collision, message):
-    credentials = {
-        "STORE_ADMIN_USER": "postgres",
-        "STORE_ADMIN_PASSWORD": "admin",
-        "SOURCE_DB_USER": "source_reader",
-        "SOURCE_DB_PASSWORD": "source",
-        "TARGET_PUBLISHER_USER": "publisher",
-        "TARGET_PUBLISHER_PASSWORD": "publisher",
-        "TARGET_READER_USER": "reader",
-        "TARGET_READER_PASSWORD": "reader",
-        "TARGET_VALIDATOR_USER": "validator",
-        "TARGET_VALIDATOR_PASSWORD": "validator",
-    }
-    result, calls = run_store_command(tmp_path, "store-up", **(credentials | collision))
+    result, calls = run_store_command(tmp_path, "store-up", **collision)
     assert result.returncode != 0
     assert message in result.stderr
     assert calls == []

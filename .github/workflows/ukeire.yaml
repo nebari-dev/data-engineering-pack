@@ -19,6 +19,8 @@ jobs:
   ukeire:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      UV_LINK_MODE: copy
     defaults:
       run:
         working-directory: examples/ukeire
@@ -37,6 +39,11 @@ jobs:
 
       - name: Check Ukeire
         if: *has-ukeire
-        env:
-          UV_LINK_MODE: copy
         run: make setup lint test
+
+      - name: Test Ukeire with Dagster and PostgreSQL
+        if: *has-ukeire
+        run: |
+          make setup UV_SYNC_FLAGS="--group dagster"
+          .venv/bin/mypy src/dagster_ukeire
+          make test integration

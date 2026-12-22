@@ -1,6 +1,7 @@
 .git
 .github/
 .worktrees/
+addons/
 ci/
 tests/
 examples/

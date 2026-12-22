@@ -23,14 +23,14 @@ def target_schema() -> str:
 
 def _connect(location: str, role: str, **options: Any) -> Connection[Any]:
     database = f"{location}_DB"
+    if "user" not in options:
+        options.update(user=os.environ[f"{role}_USER"], password=os.environ[f"{role}_PASSWORD"])
     return psycopg.connect(
         **(
             {
                 "host": os.environ[f"{database}_HOST"],
                 "port": os.environ[f"{database}_PORT"],
                 "dbname": os.environ[f"{database}_NAME"],
-                "user": os.environ[f"{role}_USER"],
-                "password": os.environ[f"{role}_PASSWORD"],
             }
             | options
         )
@@ -41,8 +41,8 @@ def connect_source(**options: Any) -> Connection[Any]:
     return _connect("SOURCE", "SOURCE_DB", **({"row_factory": dict_row} | options))
 
 
-def connect_target(**options: Any) -> Connection[Any]:
-    return _connect("TARGET", "TARGET_DB", **({"cursor_factory": psycopg.ClientCursor} | options))
+def connect_target(*, role: str = "TARGET_PUBLISHER", **options: Any) -> Connection[Any]:
+    return _connect("TARGET", role, **({"cursor_factory": psycopg.ClientCursor} | options))
 
 
 def connect_store_admin(**options: Any) -> Connection[Any]:
