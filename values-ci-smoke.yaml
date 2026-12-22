@@ -4,7 +4,6 @@
 # job disables NebariApp, keeps in-cluster demo databases, and
 # uses immutable official runtime images to exercise the same image path as the
 # reference production values.
-# Operator CI layers values-ci-integration.yaml on top to enable NebariApps.
 
 global:
   nebari:

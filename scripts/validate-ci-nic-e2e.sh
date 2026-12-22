@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Validate an Argo CD install of the pack on a disposable NIC cluster.
+
+Required:
+  NEBARI_BASE_DOMAIN=<base-domain>
+
+Useful overrides:
+  NAMESPACE=data-engineering
+  RELEASE_NAME=data-eng
+  KEYCLOAK_USERNAME=ci-viewer
+  KEYCLOAK_GROUP=/airflow-viewer
+  EXPECTED_AIRFLOW_ROLE=Viewer
+  KEYCLOAK_URL=https://keycloak.<base-domain>
+  ARTIFACT_DIR=/tmp/nebari-pack-validation/ci
+  EXPECT_LANDING_HEALTHY=true
+
+Checks NebariApp conditions, creates a Keycloak test user in KEYCLOAK_GROUP
+with a random password, emits a smoke lineage event, runs the sample DAG and
+matches its lineage in Marquez, signs in to Launchpad (waiting for healthy
+Airflow and Marquez tiles), Airflow and Marquez with Playwright, and checks the Airflow role that sign-in produced.
+Keycloak and pack hostnames must resolve to the gateway. Needs Node.js with
+`playwright` resolvable and the Keycloak master admin Secret from NIC.
+EOF
+}
+
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+  usage
+  exit 0
+fi
+
+base_domain="${NEBARI_BASE_DOMAIN:-}"
+if [[ -z "${base_domain}" ]]; then
+  usage >&2
+  exit 2
+fi
+
+namespace="${NAMESPACE:-data-engineering}"
+release="${RELEASE_NAME:-data-eng}"
+username="${KEYCLOAK_USERNAME:-ci-viewer}"
+group="${KEYCLOAK_GROUP:-/airflow-viewer}"
+expected_role="${EXPECTED_AIRFLOW_ROLE:-Viewer}"
+artifact_dir="${ARTIFACT_DIR:-/tmp/nebari-pack-validation/ci}"
+keycloak_url="${KEYCLOAK_URL:-https://keycloak.${base_domain}}"
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+for app in airflow marquez marquez-api; do
+  for condition in Ready RoutingReady TLSReady AuthReady; do
+    kubectl -n "${namespace}" wait "nebariapp/${release}-nebari-data-engineering-pack-${app}" \
+      "--for=condition=${condition}" --timeout=5m
+  done
+done
+
+admin_secret() {
+  kubectl -n keycloak get secret keycloak-admin-credentials -o "jsonpath={.data.$1}" | base64 -d
+}
+
+password="$(openssl rand -hex 16)"
+# The operator creates Airflow's Keycloak groups. Wait for the group, then
+# create the user with it.
+KEYCLOAK_URL="${keycloak_url}" \
+KEYCLOAK_ADMIN_USERNAME="$(admin_secret admin-username)" \
+KEYCLOAK_ADMIN_PASSWORD="$(admin_secret admin-password)" \
+TEST_USERNAME="${username}" TEST_PASSWORD="${password}" TEST_GROUP="${group}" \
+python3 - <<'EOF'
+import json
+import os
+import ssl
+import time
+import urllib.parse
+import urllib.request
+
+base = os.environ["KEYCLOAK_URL"]
+ctx = ssl._create_unverified_context()
+
+
+def call(method, path, body=None, token=None, form=None):
+    headers = {}
+    data = None
+    if form is not None:
+        data = urllib.parse.urlencode(form).encode()
+        headers["Content-Type"] = "application/x-www-form-urlencoded"
+    elif body is not None:
+        data = json.dumps(body).encode()
+        headers["Content-Type"] = "application/json"
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    request = urllib.request.Request(base + path, data=data, method=method, headers=headers)
+    with urllib.request.urlopen(request, context=ctx, timeout=30) as response:
+        payload = response.read()
+        return json.loads(payload) if payload else response.headers.get("Location")
+
+
+token = call("POST", "/realms/master/protocol/openid-connect/token", form={
+    "grant_type": "password",
+    "client_id": "admin-cli",
+    "username": os.environ["KEYCLOAK_ADMIN_USERNAME"],
+    "password": os.environ["KEYCLOAK_ADMIN_PASSWORD"],
+})["access_token"]
+admin = "/admin/realms/nebari"
+group_path = os.environ["TEST_GROUP"]
+group_name = group_path.rstrip("/").rsplit("/", 1)[-1]
+deadline = time.time() + 300
+group_id = None
+while group_id is None:
+    query = urllib.parse.urlencode({"search": group_name, "exact": "true"})
+    for group in call("GET", f"{admin}/groups?{query}", token=token):
+        stack = [group]
+        while stack:
+            item = stack.pop()
+            if item.get("path") == group_path:
+                group_id = item["id"]
+            stack.extend(item.get("subGroups") or [])
+    if group_id is None:
+        if time.time() > deadline:
+            raise SystemExit(f"Keycloak group {group_path} was not created")
+        time.sleep(10)
+
+username = os.environ["TEST_USERNAME"]
+location = call("POST", f"{admin}/users", token=token, body={
+    "username": username,
+    "email": f"{username}@example.com",
+    "firstName": "CI",
+    "lastName": "Viewer",
+    "enabled": True,
+    "emailVerified": True,
+    "credentials": [{"type": "password", "value": os.environ["TEST_PASSWORD"], "temporary": False}],
+})
+user_id = location.rsplit("/", 1)[-1]
+call("PUT", f"{admin}/users/{user_id}/groups/{group_id}", token=token)
+print(f"Created Keycloak user {username} in {group_path}")
+EOF
+
+cd "${repo_root}"
+NAMESPACE="${namespace}" RELEASE_NAME="${release}" ./scripts/emit-openlineage-smoke.sh
+NAMESPACE="${namespace}" RELEASE_NAME="${release}" ./scripts/validate-airflow-dag-lineage.sh
+
+# Launchpad lists tiles over a websocket; wait until both report Healthy.
+KEYCLOAK_USERNAME="${username}" KEYCLOAK_PASSWORD="${password}" \
+NEBARI_BASE_DOMAIN="${base_domain}" NAMESPACE="${namespace}" \
+EXPECT_LANDING_HEALTHY="${EXPECT_LANDING_HEALTHY:-true}" ARTIFACT_DIR="${artifact_dir}" \
+./scripts/validate-nebari-browser.cjs
+
+# Airflow creates the user only after a completed Keycloak sign-in, with the
+# roles mapped from its groups.
+roles="$(kubectl -n "${namespace}" exec "deploy/${release}-api-server" -c api-server -- \
+  airflow users list -o json 2>/dev/null |
+  python3 -c 'import json, sys; print(" ".join(r for u in json.load(sys.stdin) if u["username"] == sys.argv[1] for r in u["roles"]))' "${username}")"
+if [[ "${roles}" != "${expected_role}" ]]; then
+  echo "Airflow user ${username} has roles '${roles}', expected '${expected_role}'" >&2
+  exit 1
+fi
+echo "Airflow user ${username} signed in through Keycloak with role ${roles}"

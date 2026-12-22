@@ -6,7 +6,8 @@
 - [Smoke](../.github/workflows/smoke.yaml) installs Airflow and Marquez on k3d,
   runs one DAG and matches its run to Marquez lineage. It checks Marquez pod
   replacement after configuration changes and stability on unchanged upgrades.
-- [Integration](../.github/workflows/test-integration.yaml) applies Services
-  and three NebariApps on kind. It checks `Ready`, `RoutingReady`, `TLSReady`
-  and `AuthReady` without starting Airflow or Marquez. Verify browser login
-  and Airflow roles on target cluster.
+- [Integration](../.github/workflows/test-integration.yaml) deploys released
+  NIC on kind and installs the [Argo CD example](../examples/argocd/README.md)
+  at the tested commit. It checks NebariApp conditions, runs one DAG and
+  matches its lineage, signs in to Launchpad, Airflow and Marquez through
+  Keycloak, and checks the Airflow role from Keycloak groups.

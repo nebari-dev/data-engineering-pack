@@ -71,21 +71,24 @@ kubectl -n data-engineering-smoke port-forward svc/data-eng-marquez-web 3000:80
 
 After inspection, run `k3d cluster delete nebari-data-eng-smoke`.
 
-## Check NebariApp reconciliation
+## Run integration checks
 
-CI runs Nebari operator development services on kind. Export `OPERATOR_REF`
-from [integration workflow](https://github.com/nebari-dev/data-engineering-pack/blob/main/.github/workflows/test-integration.yaml).
+CI deploys released NIC with
+[deploy-nebari-action](https://github.com/nebari-dev/deploy-nebari-action) and
+installs the Argo CD example at the tested commit. To repeat it on a disposable
+NIC cluster whose hostnames resolve to the gateway:
 
 ```bash
-git clone --branch "$OPERATOR_REF" \
-  https://github.com/nebari-dev/nebari-operator.git .worktrees/nebari-operator &&
-  kind create cluster --name pack-integration &&
-  bash scripts/setup-ci-nebariapp.sh &&
-  python scripts/validate-ci-nebariapp.py
+NEBARI_BASE_DOMAIN=nebari.local \
+  REPO_URL=https://github.com/nebari-dev/data-engineering-pack.git \
+  bash scripts/prepare-ci-argocd.sh /tmp/application.yaml
+kubectl apply -f /tmp/application.yaml
+NEBARI_BASE_DOMAIN=nebari.local bash scripts/validate-ci-nic-e2e.sh
 ```
 
-Validator applies Services and three NebariApps, then checks routing, TLS,
-authentication and readiness. Airflow and Marquez workloads stay off.
+Set `spec.source.targetRevision` to a pushed commit before applying.
+Validation creates a Keycloak test user and needs Node.js with `playwright`
+resolvable.
 
 ## Validate on a real Nebari cluster
 
