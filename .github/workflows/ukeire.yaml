@@ -41,9 +41,9 @@ jobs:
         if: *has-ukeire
         run: make setup lint test
 
-      - name: Check Dagster adapter with PostgreSQL
+      - name: Test Ukeire with Dagster and PostgreSQL
         if: *has-ukeire
         run: |
           make setup UV_SYNC_FLAGS="--group dagster"
           .venv/bin/mypy src/dagster_ukeire
-          make test integration PYTEST_ADDOPTS=tests/test_dagster.py
+          make test integration
