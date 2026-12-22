@@ -277,6 +277,7 @@ airflow:
   # GitOps-friendly behavior: avoid Helm hook jobs that can deadlock with
   # controller-driven deployers; create normal K8s jobs instead.
   createUserJob:
+    enabled: false
     useHelmHooks: false
   migrateDatabaseJob:
     useHelmHooks: false
