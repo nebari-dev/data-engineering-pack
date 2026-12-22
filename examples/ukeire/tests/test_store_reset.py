@@ -7,7 +7,7 @@ import pytest
 EXAMPLE = Path(__file__).resolve().parents[1]
 
 
-def run_cluster_mode(tmp_path, mode="store-delete", **overrides):
+def run_store_command(tmp_path, mode="store-delete", **overrides):
     kubectl = tmp_path / "kubectl"
     kubectl.write_text('#!/bin/sh\nprintf "%s\\n" "$*" >> "$KUBE_CALLS"\n')
     kubectl.chmod(0o755)
@@ -20,19 +20,14 @@ def run_cluster_mode(tmp_path, mode="store-delete", **overrides):
         STORE_NAMESPACE="ukeire",
         STORE_OPERATION_TIMEOUT="17s",
         AIRFLOW_NAMESPACE="data-engineering",
-        SOURCE_DB_HOST="ukeire-store",
-        SOURCE_DB_PORT="5432",
         SOURCE_DB_NAME="tpch_source",
-        SOURCE_DB_SCHEMA="tpch_current",
-        TARGET_DB_HOST="ukeire-store",
-        TARGET_DB_PORT="5432",
         TARGET_DB_NAME="orders_target",
         TARGET_DB_OWNER_ROLE="contract_owner",
         CONFIRM_STORE_DELETE="kind-ukeire-test:ukeire",
     )
     environment.update(overrides)
     result = subprocess.run(
-        ["bash", "scripts/cluster.sh", mode],
+        ["bash", "scripts/store.sh", mode],
         cwd=EXAMPLE,
         env=environment,
         capture_output=True,
@@ -43,7 +38,7 @@ def run_cluster_mode(tmp_path, mode="store-delete", **overrides):
 
 
 def test_reset_deletes_only_named_resources_and_store_pvc(tmp_path):
-    result, calls = run_cluster_mode(tmp_path)
+    result, calls = run_store_command(tmp_path)
     assert result.returncode == 0, result.stderr
     assert all(call.startswith("--context kind-ukeire-test -n ukeire delete ") for call in calls)
     targets = {
@@ -57,6 +52,7 @@ def test_reset_deletes_only_named_resources_and_store_pvc(tmp_path):
         "configmap/ukeire-settings",
         "configmap/ukeire-source",
         "secret/ukeire-store-admin",
+        "secret/ukeire-roles",
         "secret/ukeire-source-admin",
         "secret/ukeire-runtime",
         "secret/ukeire-validator",
@@ -74,44 +70,36 @@ def test_reset_deletes_only_named_resources_and_store_pvc(tmp_path):
 
 
 def test_reset_requires_confirmation(tmp_path):
-    result, calls = run_cluster_mode(tmp_path, CONFIRM_STORE_DELETE="")
+    result, calls = run_store_command(tmp_path, CONFIRM_STORE_DELETE="")
     assert result.returncode != 0
     assert calls == []
+
+
+def test_reset_scopes_confirmation_to_selected_store(tmp_path):
+    result, calls = run_store_command(tmp_path, STORE_NAMESPACE="ukeire-preview")
+    assert result.returncode != 0
+    assert calls == []
+    result, calls = run_store_command(
+        tmp_path,
+        STORE_NAMESPACE="ukeire-preview",
+        CONFIRM_STORE_DELETE="kind-ukeire-test:ukeire-preview",
+    )
+    assert result.returncode == 0, result.stderr
+    assert calls
+    assert all(" -n ukeire-preview delete " in call for call in calls)
 
 
 @pytest.mark.parametrize(
-    ("mode", "override"),
+    "override",
     [
-        ("store-up", {"TARGET_DB_HOST": "external-target"}),
-        ("store-up", {"STORE_NAMESPACE": "other"}),
-        ("store-up", {"SOURCE_DB_NAME": "orders_target"}),
-        ("store-init", {"SOURCE_DB_HOST": "external-source"}),
-        ("store-init", {"TARGET_DB_HOST": "external-target"}),
-        ("store-delete", {"SOURCE_DB_HOST": "external-source"}),
-        ("store-delete", {"TARGET_DB_PORT": "15432"}),
+        {"STORE_NAMESPACE": "other"},
+        {"STORE_NAMESPACE": "ukeire-demo", "AIRFLOW_NAMESPACE": "ukeire-demo"},
+        {"SOURCE_DB_NAME": "orders_target"},
     ],
 )
-def test_bundled_store_rejects_invalid_scope(tmp_path, mode, override):
-    result, calls = run_cluster_mode(tmp_path, mode, **override)
+def test_bundled_store_rejects_invalid_scope(tmp_path, override):
+    result, calls = run_store_command(tmp_path, "store-up", **override)
     assert result.returncode != 0
-    assert calls == []
-
-
-def test_store_up_requires_shared_administrator(tmp_path):
-    result, calls = run_cluster_mode(
-        tmp_path,
-        mode="store-up",
-        STORE_ADMIN_USER="postgres",
-        STORE_ADMIN_PASSWORD="local-admin",
-        SOURCE_ADMIN_USER="postgres",
-        SOURCE_ADMIN_PASSWORD="different-admin",
-        SOURCE_DB_PASSWORD="local-source",
-        TARGET_PUBLISHER_PASSWORD="local-target",
-        TARGET_READER_PASSWORD="local-reader",
-        TARGET_VALIDATOR_PASSWORD="local-validator",
-    )
-    assert result.returncode != 0
-    assert "Shared PostgreSQL instance requires one administrator login" in result.stderr
     assert calls == []
 
 
@@ -128,8 +116,6 @@ def test_store_up_rejects_shared_role_credentials(tmp_path, collision, message):
     credentials = {
         "STORE_ADMIN_USER": "postgres",
         "STORE_ADMIN_PASSWORD": "admin",
-        "SOURCE_ADMIN_USER": "postgres",
-        "SOURCE_ADMIN_PASSWORD": "admin",
         "SOURCE_DB_USER": "source_reader",
         "SOURCE_DB_PASSWORD": "source",
         "TARGET_PUBLISHER_USER": "publisher",
@@ -139,7 +125,7 @@ def test_store_up_rejects_shared_role_credentials(tmp_path, collision, message):
         "TARGET_VALIDATOR_USER": "validator",
         "TARGET_VALIDATOR_PASSWORD": "validator",
     }
-    result, calls = run_cluster_mode(tmp_path, "store-up", **(credentials | collision))
+    result, calls = run_store_command(tmp_path, "store-up", **(credentials | collision))
     assert result.returncode != 0
     assert message in result.stderr
     assert calls == []

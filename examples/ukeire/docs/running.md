@@ -1,123 +1,127 @@
-# Running demo
+# Deploying and running
 
-All commands run from examples/ukeire.
+Ukeire is an opt-in example with Celery workers and a dedicated PostgreSQL store in Kubernetes.
 
-## Prerequisites
+See [Development](development.md#local-postgresql-integration-tests) for Docker tests and [Adoption](adopting.md#moving-from-the-demo-store-to-production) for external PostgreSQL.
 
-- Bash and GNU Make
-- docker, kind, kubectl, helm, uv and python3 on PATH
-- Docker daemon accessible through selected Docker context
-- kind cluster named ukeire with context kind-ukeire
-- Nebari operator deployed in that cluster
+Reuse an Airflow installation with [trusted DAG authors](permissions.md#trust-boundaries) if you can switch its DAG source to Ukeire for the demo.
 
-Deployment environments follow nebari-operator and DE Pack requirements. Local cluster bootstrap uses [nebari-operator development setup](https://github.com/nebari-dev/nebari-operator/tree/main/dev). Host networking and rootless Docker requirements follow that setup and kind. Ukeire additionally needs uv, host python3 and locked Python dependencies compatible with host OS and architecture. Selected container images must support cluster architecture.
+If other DAGs must keep running, install DE Pack in a separate namespace for this walkthrough. Set distinct hostnames for `nebariapp.airflow.hostname`, `nebariapp.marquez.hostname` and `nebariapp.marquezApi.hostname`. With Argo CD, use a separate Application.
 
-```bash
-cp example.env local.env   # then edit values to override
+## 1. Enable DAG delivery
+
+Save your current GitSync settings. These overrides replace the DAG source. Apply them in Helm or Argo CD after [configuring Airflow](#3-configure-airflow).
+
+```yaml
+airflow:
+  dags:
+    gitSync:
+      enabled: true
+      repo: <git-repository-url>
+      branch: <commit-sha>
+      ref: <commit-sha>
+      subPath: examples/ukeire/dags
+      credentialsSecret: ""   # set to a K8s Secret name in the Airflow namespace for private repos
 ```
 
-`make rebuild` creates the local kind cluster, deploys Nebari operator, then runs `make up`. It requires NEBARI_OPERATOR_DIR pointing at a nebari-operator checkout, Go compatible with that checkout's go.mod, and realpath. Command availability, Docker access and locked Python dependency installation are checked before deleting an existing cluster. Deletion requires explicit confirmation:
+Set `branch` and `ref` to the same commit available to both GitSync and your local checkout. Before switching commits, let queued and active runs finish, then pause `ukeire_orders`.
+
+## 2. Provision PostgreSQL
+
+Run from `examples/ukeire` with Bash, GNU Make, Git, Python 3 and `kubectl`. Store initialization and Airflow workers need access to PostgreSQL and a Python package index. Workers require Python 3.12 or newer and `uv`.
 
 ```bash
-make ENV_FILE=local.env rebuild NEBARI_OPERATOR_DIR=/path/to/nebari-operator CONFIRM_CLUSTER_REBUILD=kind-ukeire
+export KUBE_CONTEXT='<your-kube-context>'
+test -f local.env || (umask 077 && cp example.env local.env)
 ```
 
-## Settings
+Make loads `local.env` when present and uses [example.env](../example.env) for defaults. Set `ENV_FILE` to select another file.
 
-Defaults live in example.env. Every command in these guides passes ENV_FILE=local.env. Make reads local.env first and fills remaining values from example.env, which lets local.env hold only overrides such as passwords.
+- Set distinct passwords for the store administrator and four [login roles](permissions.md#tasks-and-roles). Set `UKEIRE_SOURCE_REVISION` to the same commit as GitSync.
+- Set `AIRFLOW_NAMESPACE` to the DE Pack namespace and keep `STORE_NAMESPACE` separate. Use a fresh `ukeire-<suffix>` to preserve an existing store.
 
-Main groups:
-
-| Settings | Purpose |
-|---|---|
-| SOURCE_DB_\*, TARGET_DB_\* | source and target connection, database names and schemas |
-| TARGET_DB_OWNER_ROLE, TARGET_PUBLISHER_\*, TARGET_VALIDATOR_\*, TARGET_READER_\* | gate role names and passwords, see [Permissions](permissions.md) |
-| STORE_ADMIN_\*, SOURCE_ADMIN_USER | store superuser, source administrator defaults to same login |
-| AIRFLOW_LOCAL_PORT, MARQUEZ_LOCAL_PORT, MARQUEZ_API_LOCAL_PORT, STORE_LOCAL_PORT | local ports for port-forwards, defined in deploy/ports.mk |
-| APP_IMAGE, PYTHON_VERSION, UV_VERSION, POSTGRES_IMAGE | image and tool versions |
-| DB_STATEMENT_TIMEOUT_MS, DB_LOCK_TIMEOUT_MS, PGCONNECT_TIMEOUT | database time limits for task pods |
-| DAG_DEPLOY_TIMEOUT, STORE_OPERATION_TIMEOUT | DAG verification timeout in seconds, store rollout and deletion timeout as kubectl duration |
-| STORE_NAMESPACE, AIRFLOW_NAMESPACE, AIRFLOW_RELEASE | Kubernetes placement. Bundled store targets require STORE_NAMESPACE to be ukeire |
-
-Bundled store is the single Postgres instance ukeire-store that `make store-up` deploys in ukeire namespace. It requires source and target at ukeire-store:5432, separate database names and source schema tpch_current.
-
-## Setup
+Start and initialize the demo store:
 
 ```bash
-make ENV_FILE=local.env up
+make store-up
+make store-init
 ```
 
-`make up` checks prerequisites, waits for Nebari operator, then runs two stages:
+## 3. Configure Airflow
 
-| Stage | Target | Result |
-|---|---|---|
-| Platform | `make ENV_FILE=local.env de-up` | Data Engineering Pack with Airflow and Marquez in AIRFLOW_NAMESPACE |
-| Example | `make ENV_FILE=local.env example-up` | Python environment, application image loaded into kind, Postgres store in ukeire namespace, initialized databases, deployed DAG |
+Generate a UUID once per Airflow installation and save it as `UKEIRE_INSTANCE_ID` in `local.env`. Reuse it across retries and upgrades. See [Identity rotation](operations.md#identity-rotation) when replacing Airflow metadata.
 
-Stages rerun independently. `make example-up` redeploys the example on an existing platform.
+```bash
+python3 -c 'import uuid; print(uuid.uuid4())'
+```
 
-![Deployment on kind-ukeire cluster](figure-8-deployment.svg)
+### Kubernetes Secret
+
+Once `AIRFLOW_NAMESPACE` exists, run `make airflow-secret` to create `ukeire-airflow` there from `ukeire-roles` and `ukeire-settings`. It refuses to overwrite different settings.
+
+Apply [worker values](../deploy/airflow/values.yaml) alongside [GitSync settings](#1-enable-dag-delivery). If you already set `airflow.workers.celery.env`, append the five entries to your existing list instead of loading the file.
+
+- With Helm, add `-f examples/ukeire/deploy/airflow/values.yaml` from repository root.
+- With Argo CD, append `examples/ukeire/deploy/airflow/values.yaml` to `spec.source.helm.valueFiles`.
+
+Only Celery workers receive these four Connections and one Variable. They stay out of Airflow UI.
+
+### Manual setup
+
+1. Under **Admin → Connections**, create four PostgreSQL Connections using credentials from `local.env`. Use host `ukeire-store.<STORE_NAMESPACE>.svc` and port `5432`. `ukeire_publisher` and `ukeire_validator` also accept `connect_timeout` and `options` in **Extra**.
+
+   | Connection ID | Role | Database | Extra |
+   |---|---|---|---|
+   | `ukeire_source` | Source reader | `SOURCE_DB_NAME` | `{"schema": "tpch_current"}` |
+   | `ukeire_publisher` | Publisher | `TARGET_DB_NAME` | `{"schema": "<TARGET_DB_SCHEMA>"}` |
+   | `ukeire_validator` | Validator | `TARGET_DB_NAME` | `{"schema": "<TARGET_DB_SCHEMA>"}` |
+   | `ukeire_reader` | Validation reader | `TARGET_DB_NAME` | Empty |
+
+2. Under **Admin → Variables**, set `ukeire_airflow_instance_id` to `UKEIRE_INSTANCE_ID`.
+
+![Ukeire on DE Pack](figure-8-deployment.svg)
+
+## 4. Run Ukeire in Airflow
+
+With a fresh store, unpause `ukeire_orders`. For each step in the [demo scenario](#demo-scenario), apply any listed source change, then trigger the DAG with `reporting_month: 1995-09` and wait for it to finish.
 
 ## Demo scenario
 
 ![Four runs of one reporting month](figure-1-readers.svg)
 
-The source holds generated orders. Reporting month 1995-09 has 176 orders. A prepared late correction changes line discounts on order 1575. The scenario applies that correction in two halves and runs DAG after each change. The partial step is a controlled simulation of an inconsistent upstream update.
-
-Wait for each run to finish before the next command. DAG allows one active run, and a queued run observes whatever source state exists when it starts.
-
-| Step | Commands | Expected result |
-|---|---|---|
-| 1 Original month | `make ENV_FILE=local.env airflow-run` | delivery 1 validated and published |
-| 2 Partial correction | `make ENV_FILE=local.env source-apply-total-change` then `make ENV_FILE=local.env airflow-run` | order total changed, line discounts unchanged, delivery 2 held, validate_delivery fails with exit code 3, readers still see delivery 1 |
-| 3 Full correction | `make ENV_FILE=local.env source-apply-line-change` then `make ENV_FILE=local.env airflow-run` | lines match totals again, delivery 3 published and replaces delivery 1 |
-| 4 Same data | `make ENV_FILE=local.env airflow-run` | delivery 3 reused, nothing copied, publication unchanged |
-
-`make ENV_FILE=local.env airflow-run REPORTING_MONTH=1995-10` runs another month. `make ENV_FILE=local.env source-reset` restores original source rows. Existing deliveries and publication pointers remain. Reset store to repeat scenario with fresh history.
+| Run | Source change before trigger | Expected outcome | Order `1575` visible total |
+|---|---|---|---|
+| 1. Original month | None | First delivery published | `238537.34` |
+| 2. Partial correction | `make source-apply-total-change` | Held (`1` of `176` orders fails); readers unchanged | `238537.34` |
+| 3. Full correction | `make source-apply-line-change` | Corrected delivery published | `237999.69` |
+| 4. Replay | None | Same `delivery_id` reused; no rows copied | `237999.69` |
 
 ## Inspecting results
 
-```bash
-make ENV_FILE=local.env port-forwards
-```
-
-| Service | Address |
-|---|---|
-| Airflow UI | `http://127.0.0.1:<AIRFLOW_LOCAL_PORT>` |
-| Marquez UI | `http://127.0.0.1:<MARQUEZ_LOCAL_PORT>` |
-| Marquez API | `http://127.0.0.1:<MARQUEZ_API_LOCAL_PORT>` |
-| Postgres | `127.0.0.1:<STORE_LOCAL_PORT>` |
-
-Port settings live in deploy/ports.mk.
-
-With Postgres port forward active, connect using `TARGET_READER_USER`, `TARGET_READER_PASSWORD` and `TARGET_DB_NAME` from selected environment file. Set search path to `TARGET_DB_SCHEMA`, then run:
+- **Airflow & Marquez:** Check `validate_delivery` logs on Run 2 for [hold evidence](operations.md#held-delivery), compare `delivery_id` on Runs 3–4, and optionally view `orders.prepare/validate/publish` in Marquez namespace `ukeire`.
+- **PostgreSQL.** Forward the port with `make store-port-forward` and connect to `127.0.0.1:<STORE_LOCAL_PORT>` using `TARGET_READER_USER` and `TARGET_READER_PASSWORD` on `TARGET_DB_NAME`. Set `search_path` to `TARGET_DB_SCHEMA`.
 
 ```sql
 SELECT observation_sequence, delivery_id, to_char(reporting_month, 'YYYY-MM') AS month, status
-FROM delivery
-ORDER BY observation_sequence;
+FROM delivery ORDER BY observation_sequence;
 
 SELECT to_char(reporting_month, 'YYYY-MM') AS month, delivery_id, observation_sequence
 FROM publication;
 
 SELECT jsonb_pretty(evidence) FROM delivery WHERE status = 'held';
 
-SELECT order_key, declared_total
-FROM accepted_order
-WHERE order_key = 1575;
+SELECT order_key, declared_total FROM accepted_order WHERE order_key = 1575;
 ```
-
-Readers query views accepted_order and accepted_lineitem in gate schema. Both views return rows of the published delivery only. Order 1575 keeps its original total during held run and changes after corrected run publishes.
-
-Each task prints one JSON summary line in its Airflow log: delivery id, month, observation sequence, status and effects such as delivery_created, source_read or publication_changed. A held delivery also prints its evidence and writes a Kubernetes termination message.
 
 ## Reset and teardown
 
-| Goal | Command |
-|---|---|
-| Restore source data | `make ENV_FILE=local.env source-reset` |
-| Delete store, data and Secrets | `make ENV_FILE=local.env store-delete CONFIRM_STORE_DELETE=kind-ukeire:ukeire` |
-| Recreate store after deletion | `make ENV_FILE=local.env store-up store-init dag-deploy` |
-| Delete cluster | `make ENV_FILE=local.env cluster-delete CONFIRM_CLUSTER_DELETE=kind-ukeire` |
+- `make source-reset` restores the demo source rows while keeping delivery history.
+- For a full wipe of the demo Kubernetes store, see [Changes needing store reset](operations.md#changes-needing-store-reset).
 
-Store data and Secrets live independently of Data Engineering Pack release. Deleting the store does not touch Airflow or Marquez metadata.
+### Retire Ukeire
+
+1. Let queued and active runs finish, then pause `ukeire_orders`.
+2. Restore your previous GitSync settings and remove Ukeire worker values. Wait for Airflow to finish rolling out.
+3. Delete `ukeire-airflow` from `AIRFLOW_NAMESPACE` if unused. For [manual setup](#manual-setup), delete the four Ukeire Connections and `ukeire_airflow_instance_id` from Airflow.
+4. If you no longer need the demo data, run `make store-delete CONFIRM_STORE_DELETE='<context>:<store-namespace>'` from `examples/ukeire`. This removes the store and its volume claim. The namespace remains.
+5. If nothing else uses the store namespace, you can remove it with `kubectl --context '<context>' delete namespace '<store-namespace>'`.

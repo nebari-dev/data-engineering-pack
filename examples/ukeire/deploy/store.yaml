@@ -13,24 +13,23 @@ spec:
       labels:
         app: ukeire-store
     spec:
+      automountServiceAccountToken: false
       containers:
         - name: postgres
+          imagePullPolicy: IfNotPresent
           env:
             - name: POSTGRES_USER
               valueFrom:
                 secretKeyRef:
                   name: ukeire-store-admin
-                  key: POSTGRES_USER
+                  key: STORE_ADMIN_USER
             - name: POSTGRES_DB
-              valueFrom:
-                secretKeyRef:
-                  name: ukeire-store-admin
-                  key: POSTGRES_DB
+              value: postgres
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: ukeire-store-admin
-                  key: POSTGRES_PASSWORD
+                  key: STORE_ADMIN_PASSWORD
             - name: PGDATA
               value: /var/lib/postgresql/data/pgdata
           ports:

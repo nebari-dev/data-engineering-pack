@@ -70,6 +70,9 @@ Open `https://airflow.<baseDomain>/`, complete Keycloak login and confirm
 Airflow UI opens. To check lineage from Airflow execution, run
 [Smoke Test](/lineage/#smoke-test).
 
+On dedicated demo deployments, try [Ukeire](https://github.com/nebari-dev/data-engineering-pack/blob/main/examples/ukeire/README.md)
+to validate monthly order data before publishing it.
+
 ## Clean up
 
 ```bash

@@ -3,7 +3,6 @@ import json
 import logging
 import sys
 from collections.abc import Callable
-from pathlib import Path
 from typing import Any
 
 from openlineage.client.event_v2 import RunState
@@ -19,7 +18,6 @@ from contract_delivery.store import ROOT, provision
 from contract_delivery.validation import CONTRACT_PATH, load_contract
 
 HELD_EXIT_CODE = 3
-TERMINATION_MESSAGE_PATH = Path("/dev/termination-log")
 
 
 def _try_lineage[ResultT](
@@ -138,13 +136,7 @@ def main() -> int:
             effects,
         )
     if not accepted and result["status"] == "held":
-        message = render_held_message(result)
-        print(message, file=sys.stderr)
-        if TERMINATION_MESSAGE_PATH.exists():
-            try:
-                TERMINATION_MESSAGE_PATH.write_text(message + "\n", encoding="utf-8")
-            except OSError:
-                logging.getLogger(__name__).warning("Cannot write Kubernetes termination message")
+        print(render_held_message(result), file=sys.stderr)
         return HELD_EXIT_CODE
     return 0 if accepted else 1
 

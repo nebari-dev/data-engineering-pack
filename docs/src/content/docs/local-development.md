@@ -31,8 +31,9 @@ scripts/lint-chart.py
 ```
 
 Chart lint builds dependencies and checks rendered profiles and expected
-failures. Example lint imports DAGs under `examples/airflow-dags` and
-validates Argo CD manifests. Install Airflow and Python dependencies using
+failures. Example lint imports DAGs from `examples/airflow-dags` and optional
+`examples/*/dags` directories. It also validates Argo CD manifests.
+Install Airflow and Python dependencies using
 [lint workflow](https://github.com/nebari-dev/data-engineering-pack/blob/main/.github/workflows/lint.yaml)
 constraints, then reuse chart dependencies from previous step.
 

@@ -120,7 +120,7 @@ def test_source_observation_hold_correction_and_reversion(
     schema = os.environ["TARGET_DB_SCHEMA"]
     options = f"{os.environ.get('PGOPTIONS', '')} -c search_path={schema}"
     with connect_target(options=options) as probe:
-        assert execute(probe, "deploy/sql/check_target_schema.sql").fetchone() == (
+        assert execute(probe, "tests/sql/check_target_schema.sql").fetchone() == (
             schema,
             True,
             os.environ["TARGET_DB_OWNER_ROLE"],

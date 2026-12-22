@@ -2,91 +2,53 @@
 
 ![Contract and validator boundary](figure-5-contract.svg)
 
-Data Contract CLI measures, and the gate decides. Gate code around the rule engine rejects malformed contracts, binds every rule to one delivery, turns the report into a decision and records it through validator role.
-
-[contracts/orders.yaml](../contracts/orders.yaml) is an Open Data Contract Standard v3.2.0 document. Data Contract CLI reads it and runs its quality rules against target database.
+Data Contract CLI runs the quality rules in [contracts/orders.yaml](../contracts/orders.yaml). The gate verifies the contract structure, binds the delivery ID used by SQL rules, and records a decision from the report.
 
 ## Contract file
 
 ![Contract file elements and their effect](figure-6-contract-file.svg)
 
-Markers 1 to 6 change how the gate behaves. Scope, rule ids, thresholds and reconciliation SQL carry the business rule. Identity and connection lines are checked by load_contract() and decision(). Marker 7 lines are documentation and are excluded from contract fingerprint.
+Markers **1–6** affect execution and are included in the contract fingerprint; marker **7** is documentation only and can be edited without invalidating existing deliveries.
 
 ## Rules
 
-| Rule id | Checks | Passes when |
+| Rule ID | Checks | Passes when |
 |---|---|---|
-| nonempty | delivery contains orders | order count greater than 0 |
-| order-charge-match | each order total equals sum of its line charges after discount and tax, truncated to cents | inconsistent order count is 0 |
+| `nonempty` | Delivery contains orders | Order count `> 0` |
+| `order-charge-match` | Every order's declared total equals the sum of its line amounts | Inconsistent count `= 0` |
 
-Orders without line items fail order-charge-match. [Contract SQL](../contracts/orders.yaml) calculates each line amount with two truncations before summing. Its `evaluated` CTE defines checked orders. Its `violations` CTE defines failures. Data Contract CLI counts those failures.
+Reconciliation formula (cent truncations follow [TPC-H 3.0.1 §3.3.2.1](https://www.tpc.org/tpc_documents_current_versions/pdf/tpc-h_v3.0.1.pdf); orders without lines fail):
+
+```text
+line amount = trunc(trunc(extended_price × (1 − discount), 2) × (1 + tax), 2)
+order total = sum of its line amounts
+```
 
 ## Held diagnostics
 
-A held delivery stores evidence next to its validation report:
+When `order-charge-match` fails, the gate saves structured diagnostics in `delivery.evidence` alongside the full validation report: failed rule IDs, checked/failed order counts, failure rate, and up to 10 failing order examples (declared total, calculated total, discrepancy, and missing-lines flag). If diagnostics fail to run, `evidence_available` is set to `false` without altering the `held` decision.
 
-| Field | Content |
-|---|---|
-| failed_rules | id of every failed rule, always present |
-| evidence_rule | rule selected for diagnostics, present even when no counts or examples were produced |
-| evidence_available | true when reconciliation diagnostics produced counts |
-| checked_orders, failed_orders, failure_rate | order counts for order-charge-match when evidence is available, null otherwise. failure_rate is also null when no order was checked |
-| examples | when evidence is available, up to 10 failing orders by order key with declared and calculated totals, discrepancy and missing lines flag. Empty otherwise |
-| evidence_query_digest | when evidence is available, digest of generated SQL, sqlglot version and example limit. Null otherwise |
+## Authoring and changing rules
 
-For held order-charge-match failures, [sql_evidence.py](../src/contract_delivery/sql_evidence.py) reuses the contract's evaluated and violations CTEs with [reconciliation_evidence.sql](../sql/orders/reconciliation_evidence.sql). One diagnostic statement runs as reader in a read only transaction. Other failed rules keep their ids without counts. Evidence failure sets evidence_available to false and does not change held decision.
-
-## Rule requirements
-
-Every SQL rule must:
-
-- set `type: sql`
-- contain active `'${DELIVERY_ID}'::uuid` binding, replaced by gate with id of delivery under check. Query author must keep population scoped to that delivery
-- reference tables as `"${schema}".table`, replaced by Data Contract CLI with server schema
-
-load_contract() rejects a contract that is not active, does not declare exactly one named server, misses or repeats a required rule id, has a query rule without `type: sql` or has a SQL rule without ${DELIVERY_ID}. It also requires order-charge-match to use supported `evaluated` and `violations` CTEs and a final `COUNT(*)`. decision() requires each report to carry the contract's id and version. Check a changed contract locally:
-
-```bash
-make ENV_FILE=local.env contract-check
-```
-
-The contract declares exactly one server. Its connection values come from TARGET_DB_\* environment variables. Credentials come from DATACONTRACT_POSTGRES_USERNAME and DATACONTRACT_POSTGRES_PASSWORD, set to reader role (TARGET_READER_USER) in validator Secret.
+Every SQL rule must use `type: sql`, scope rows with `'${DELIVERY_ID}'::uuid`, and qualify tables as `"${schema}".table`. Rule authors must verify that the predicate excludes other deliveries. Before deploying a rule change, run `make contract-check` locally, update your GitSync revision, and trigger a new DAG run.
 
 ## Fingerprints
 
 ![Digests and questions they answer](figure-7-fingerprints.svg)
 
-| Digest | Built from | Decides |
-|---|---|---|
-| Input digest | SHA 256 over sorted per row hashes of selected source order and line item values | whether source data changed since month's latest delivery |
-| Contract fingerprint | parsed contract configuration without contract and rule names and contract, model and rule descriptions | part of execution digest |
-| Execution digest | contract fingerprint, Data Contract CLI version, gate schema functions, staged column types | whether covered validation inputs changed |
-
 | Change | Effect on next run |
 |---|---|
-| Rule name or description | No new delivery. Existing deliveries and replays stay valid. |
-| Rule SQL, threshold, new rule | Execution digest changes. Next run creates and validates new delivery. Replaying old request is refused. |
-| Gate SQL function or Data Contract CLI version | Same as rule change, both are part of execution digest. |
-| Application code, including decision() | Execution digest unchanged. Decided deliveries keep their status. Pending deliveries use new code. |
-| Month's source rows | Input digest changes. Next run creates new delivery. |
-| Nothing | Run binds to month's latest delivery and copies no rows. Outcome follows its status, see [Statuses](how-it-works.md#statuses). |
-
-## Changing rules
-
-The contract is copied into the application image. A change reaches task pods through a rebuilt image:
-
-```bash
-make ENV_FILE=local.env contract-check
-make ENV_FILE=local.env image image-load
-make ENV_FILE=local.env airflow-run
-```
+| Rule name or description | None — existing deliveries and replays stay valid |
+| Rule SQL, threshold, new rule, gate SQL function, or `datacontract-cli` version | Execution digest changes — stages and validates a new delivery; old replays are refused |
+| Application code | Execution digest unchanged — decided deliveries keep status; `pending` deliveries run the new code |
+| Month's source rows | Input digest changes — stages a new delivery |
+| Nothing | Reuses latest delivery without copying; outcome follows its [status](how-it-works.md#statuses) |
 
 ## What the contract does not solve
 
-| Risk | Protection today | Remaining limit |
+| Risk | Current protection | Remaining limit |
 |---|---|---|
-| Diagnostics drifting from rule | held diagnostics reuse evaluated and violations CTEs from contract | parser checks shape only, business meaning and row grain unchecked |
-| Reusing obsolete validation | execution digest | covered changes detected, semantic correctness unchecked |
-| Rendered evidence SQL | sqlglot pinned, its version and rendered query stored in evidence digest | diagnostics run sqlglot rendering of rule CTEs, equivalence rests on that round trip |
-| Invalid business definition | review and scenario tests with fixed expected totals | consistent but incorrect formula can still pass |
-| Missing or stale input | nonempty and order-charge-match | missing individual orders, stale source and offsetting line errors undetected, as contract limitations field states |
+| Diagnostics drifting from rule | Reuses contract SQL CTEs | Checks SQL shape only, not business meaning or row grain |
+| Obsolete validation reuse | Execution digest | Detects covered changes, not semantic correctness |
+| Wrong business formula | Code review + scenario tests | A consistent but incorrect formula still passes |
+| Missing or stale data | `nonempty`, `order-charge-match` | Missing individual orders, stale sources, and offsetting line errors go undetected |

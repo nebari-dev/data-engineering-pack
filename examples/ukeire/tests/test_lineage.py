@@ -164,13 +164,8 @@ def test_failed_prepare_still_emits_terminal_event(monkeypatch):
         ),
     ],
 )
-def test_held_delivery_has_distinct_exit_and_termination_message(
-    monkeypatch, tmp_path, capsys, evidence, expected
-):
+def test_held_delivery_reports_failure_in_task_log(monkeypatch, capsys, evidence, expected):
     client = setup_lineage(monkeypatch)
-    termination_message = tmp_path / "termination-log"
-    termination_message.touch()
-    monkeypatch.setattr(cli, "TERMINATION_MESSAGE_PATH", termination_message)
     monkeypatch.setattr(sys, "argv", ["contract_delivery", "validate", request().model_dump_json()])
     held = result(
         status="held",
@@ -186,5 +181,4 @@ def test_held_delivery_has_distinct_exit_and_termination_message(
     assert "Contract held for 1995-09" in output.err
     assert "contract=contracts/orders.yaml" in output.err
     assert all(fragment in output.err for fragment in expected)
-    assert termination_message.read_text() == output.err
     assert [event.eventType for event in client.events] == [RunState.START, RunState.FAIL]
