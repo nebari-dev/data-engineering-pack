@@ -2,7 +2,9 @@ import ast
 import json
 import os
 import subprocess
+from base64 import b64encode
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 import yaml
@@ -49,6 +51,86 @@ def test_request_template_renders_trusted_request():
         "ukeire_orders",
         "manual__2026-09-26T18:50:15.231399+00:00",
     ]
+
+
+def test_airflow_secret_requires_explicit_namespace(tmp_path):
+    kubectl = tmp_path / "kubectl"
+    kubectl.write_text('#!/bin/sh\ntouch "$0.called"\nexit 1\n')
+    kubectl.chmod(0o755)
+    result = subprocess.run(
+        ["make", "-s", "airflow-secret", "ENV_FILE=example.env"],
+        cwd=EXAMPLE,
+        env={
+            "PATH": f"{tmp_path}:{os.environ['PATH']}",
+            "KUBE_CONTEXT": "test",
+            "UKEIRE_INSTANCE_ID": str(uuid4()),
+        },
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode != 0
+    assert "AIRFLOW_NAMESPACE" in result.stderr
+    assert not (tmp_path / "kubectl.called").exists()
+
+
+def test_airflow_secret_uses_only_store_runtime_logins(tmp_path):
+    kubectl = tmp_path / "kubectl"
+    kubectl.write_text("""#!/bin/sh
+case "$*" in
+    *"-n ukeire-test get configmap/ukeire-settings secret/ukeire-roles "*) echo "$FIXTURE" ;;
+    *"-n airflow-test get secret ukeire-airflow "*) ;;
+    *"-n airflow-test create secret generic ukeire-airflow --from-env-file=/dev/stdin") cat ;;
+    *) exit 1 ;;
+esac
+""")
+    kubectl.chmod(0o755)
+    settings = {"PGCONNECT_TIMEOUT": "12", "PGOPTIONS": "-c lock_timeout=3000"}
+    for db in ("SOURCE_DB", "TARGET_DB"):
+        settings[f"{db}_HOST"] = "store"
+        settings[f"{db}_PORT"] = "5432"
+        settings[f"{db}_NAME"] = db
+        settings[f"{db}_SCHEMA"] = db + "_schema"
+    roles = {}
+    for prefix in ("SOURCE_DB", "TARGET_PUBLISHER", "TARGET_VALIDATOR", "TARGET_READER"):
+        roles[f"{prefix}_USER"] = b64encode(prefix.encode()).decode()
+        roles[f"{prefix}_PASSWORD"] = b64encode(f'{prefix}=":#'.encode()).decode()
+    items = [
+        {"metadata": {"name": "ukeire-settings"}, "data": settings},
+        {"metadata": {"name": "ukeire-roles"}, "data": roles},
+    ]
+    instance_id = str(uuid4())
+    result = subprocess.run(
+        ["make", "--no-print-directory", "-s", "airflow-secret", "ENV_FILE=example.env"],
+        cwd=EXAMPLE,
+        env=dict(
+            os.environ,
+            PATH=f"{tmp_path}:{os.environ['PATH']}",
+            FIXTURE=json.dumps({"items": items}),
+            KUBE_CONTEXT="test",
+            STORE_NAMESPACE="ukeire-test",
+            AIRFLOW_NAMESPACE="airflow-test",
+            UKEIRE_INSTANCE_ID=instance_id,
+            STORE_ADMIN_PASSWORD="excluded",
+        ),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    env = dict(line.split("=", 1) for line in result.stdout.splitlines())
+    assert env.pop("AIRFLOW_VAR_UKEIRE_AIRFLOW_INSTANCE_ID") == instance_id
+    assert len(env) == 4
+    assert "excluded" not in result.stdout
+    for role in ("SOURCE", "PUBLISHER", "VALIDATOR", "READER"):
+        conn = json.loads(env[f"AIRFLOW_CONN_UKEIRE_{role}"])
+        assert conn["host"] == "store.ukeire-test.svc"
+        assert conn["login"] == ("SOURCE_DB" if role == "SOURCE" else f"TARGET_{role}")
+        assert conn["password"] == f'{conn["login"]}=":#'
+        assert conn["schema"] == ("SOURCE_DB" if role == "SOURCE" else "TARGET_DB")
+        if role != "READER":
+            assert conn["extra"]["schema"] == conn["schema"] + "_schema"
+        if role in ("PUBLISHER", "VALIDATOR"):
+            assert conn["extra"]["connect_timeout"] == 12
+            assert conn["extra"]["options"] == settings["PGOPTIONS"]
 
 
 @pytest.mark.parametrize(

@@ -138,8 +138,8 @@ nebariapp:
 # =============================================================================
 airflow:
   enabled: true
-  airflowVersion: "3.4.0"
-  defaultAirflowTag: "3.4.0-python3.12"
+  airflowVersion: "3.4.1"
+  defaultAirflowTag: "3.4.1-python3.12"
   openlineage:
     # First-class lineage namespace for event grouping in Marquez.
     namespace: "default"
@@ -164,7 +164,7 @@ airflow:
     # production profiles should set this to false and use a prebuilt image.
     installAtRuntime: true
     # Match Airflow and Python versions in selected image.
-    constraints: https://raw.githubusercontent.com/apache/airflow/65a8f021e9a2e07784f4589f0c8919b6bc69a6b4/constraints-3.12.txt
+    constraints: https://raw.githubusercontent.com/apache/airflow/0db7415e05dd06d5a91a177f7f9c8b0fdebd6040/constraints-3.12.txt
     # Base pip requirements installed at pod start.
     base:
       - apache-airflow-providers-openlineage
@@ -227,7 +227,6 @@ airflow:
       credentialsSecret: ""
       sshKeySecret: ""
 
-  # OpenLineage instrumentation defaults.
   config:
     core:
       # Allow DAG repos that ship a local ./plugins directory.
@@ -236,52 +235,13 @@ airflow:
       disabled: "False"
       namespace: "{{ .Values.openlineage.namespace }}"
       transport: >-
-        {"type":"http","url":"{{ if .Values.openlineage.transport.url }}{{ .Values.openlineage.transport.url }}{{ else }}http://{{ .Release.Name }}-marquez:80{{ end }}","endpoint":"{{ .Values.openlineage.transport.endpoint }}"}
+        {{ include "nebari-data-engineering-pack.airflowOpenLineageTransport" . }}
 
   extraEnv: |
-    {{- if .Values.pipPackages.installAtRuntime }}
-    {{- $constraints := required "airflow.pipPackages.constraints is required when airflow.pipPackages.installAtRuntime=true" (.Values.pipPackages.constraints | default "" | trim) -}}
-    {{- $reqs := .Values.pipPackages.base | default (list) -}}
-    {{- range $profile := (.Values.pipPackages.enabledProfiles | default (list)) }}
-    {{- $reqs = concat $reqs (index $.Values.pipPackages.profiles $profile | default (list)) -}}
-    {{- end }}
-    - name: _PIP_ADDITIONAL_REQUIREMENTS
-      value: 'apache-airflow=={{ .Values.airflowVersion }} --constraint {{ $constraints }} {{ join " " (uniq $reqs) }}'
-    {{- end }}
-    - name: AIRFLOW_KEYCLOAK_ENABLED
-      value: "{{ .Values.keycloakWebSSO.enabled }}"
-    {{- if and .Values.keycloakWebSSO.enabled .Values.keycloakWebSSO.oidcClientSecretName }}
-    - name: AIRFLOW_KEYCLOAK_CLIENT_ID
-      valueFrom:
-        secretKeyRef:
-          name: "{{ tpl .Values.keycloakWebSSO.oidcClientSecretName . }}"
-          key: client-id
-          optional: true
-    - name: AIRFLOW_KEYCLOAK_CLIENT_SECRET
-      valueFrom:
-        secretKeyRef:
-          name: "{{ tpl .Values.keycloakWebSSO.oidcClientSecretName . }}"
-          key: client-secret
-          optional: true
-    - name: AIRFLOW_KEYCLOAK_ISSUER_URL
-      valueFrom:
-        secretKeyRef:
-          name: "{{ tpl .Values.keycloakWebSSO.oidcClientSecretName . }}"
-          key: issuer-url
-          optional: true
-    - name: AIRFLOW_AUTH_DEFAULT_ROLE
-      value: "{{ .Values.keycloakWebSSO.defaultRole }}"
-    - name: AIRFLOW_KEYCLOAK_ROLE_GROUPS
-      value: {{ .Values.keycloakWebSSO.roleGroups | default dict | toJson | quote }}
-    - name: AIRFLOW_KEYCLOAK_INTERNAL_ISSUER_URL
-      value: "{{ .Values.keycloakWebSSO.internalIssuerURL }}"
-    {{- end }}
+    {{ include "nebari-data-engineering-pack.airflowExtraEnv" . }}
 
   extraEnvFrom: |
-    {{- if and .Values.connections.enabled (or .Values.connections.existingSecretName (gt (len .Values.connections.entries) 0)) }}
-    - secretRef:
-        name: "{{ if .Values.connections.existingSecretName }}{{ .Values.connections.existingSecretName }}{{ else }}{{ .Release.Name }}-airflow-connections{{ end }}"
-    {{- end }}
+    {{ include "nebari-data-engineering-pack.airflowExtraEnvFrom" . }}
 
   # Configure Airflow FAB authentication according to keycloakWebSSO.enabled.
   apiServer:
@@ -291,6 +251,27 @@ airflow:
   # Use chart-managed PostgreSQL/Redis for scaffold convenience.
   postgresql:
     enabled: true
+    image: &bundledPostgresqlImage
+      registry: docker.io
+      repository: library/postgres
+      tag: "17.12-bookworm"
+      digest: sha256:d37cf83f425854e3332fe14def56d7f1562ee512fe7b7888b9754e3b62d32a85
+      pullPolicy: IfNotPresent
+    primary: &bundledPostgresqlCompatibility
+      command:
+        - /bin/bash
+        - -ec
+        - |
+          {{ include "nebari-data-engineering-pack.postgresql.start" . | indent 2 | trim }}
+      initdb:
+        scripts:
+          00-application-role.sql: |
+            {{ include "nebari-data-engineering-pack.postgresql.applicationRole" . | indent 2 | trim }}
+      extraVolumeMounts: |
+        {{- if not .Values.primary.persistence.enabled }}
+        - name: data
+          mountPath: {{ .Values.primary.persistence.mountPath }}
+        {{- end }}
   redis:
     enabled: true
   # GitOps-friendly behavior: avoid Helm hook jobs that can deadlock with
@@ -314,8 +295,9 @@ networkPolicy:
   allowedNamespaces: []
   # Allow Airflow pods in this release to send OpenLineage events to Marquez API.
   allowAirflowToMarquez: true
-  # Upstream Airflow pod labels used by allowAirflowToMarquez and the Airflow
-  # API Server ingress policy. Override this if the Airflow chart changes labels.
+  # Upstream Airflow pod labels used by allowAirflowToMarquez, the Airflow API
+  # Server ingress policy, and the bundled Airflow PostgreSQL/Redis policies.
+  # Override this if the Airflow chart changes labels.
   airflowPodSelector:
     release: "{{ .Release.Name }}"
     tier: airflow
@@ -354,7 +336,6 @@ marquez:
       enabled: false
       frequencyMins: 15
       numberOfRowsPerBatch: 1000
-      retentionDays: 7
     port: 5000
     adminPort: 5001
     migrateOnStartup: true
@@ -381,12 +362,7 @@ marquez:
     enabled: true
     # Avoid colliding with Airflow's data-eng-postgresql service/statefulset.
     nameOverride: marquez-postgresql
-    image:
-      registry: docker.io
-      repository: bitnamilegacy/postgresql
-      tag: "14.17.0-debian-12-r3"
-      digest: ""
-      pullPolicy: IfNotPresent
+    image: *bundledPostgresqlImage
     auth:
       username: marquez
       # Supply a password or an existing Secret containing password and postgres-password.
@@ -395,6 +371,7 @@ marquez:
       database: marquez
     resources: {}
     primary:
+      <<: *bundledPostgresqlCompatibility
       persistence:
         enabled: true
         size: 8Gi

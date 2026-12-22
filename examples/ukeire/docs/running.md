@@ -4,16 +4,16 @@ Ukeire is an opt-in example with Celery workers and a dedicated PostgreSQL store
 
 See [Development](development.md#local-postgresql-integration-tests) for Docker tests and [Adoption](adopting.md#moving-from-the-demo-store-to-production) for external PostgreSQL.
 
-Use a dedicated Airflow release with [trusted DAG authors](permissions.md#trust-boundaries). The overrides below replace its DAG source and disable connection Secret injection.
+Reuse an Airflow installation with [trusted DAG authors](permissions.md#trust-boundaries) if you can switch its DAG source to Ukeire for the demo.
+
+If other DAGs must keep running, install DE Pack in a separate namespace for this walkthrough. Set distinct hostnames for `nebariapp.airflow.hostname`, `nebariapp.marquez.hostname` and `nebariapp.marquezApi.hostname`. With Argo CD, use a separate Application.
 
 ## 1. Enable DAG delivery
 
-Add these overrides to your deployment values using a commit available to both GitSync and your local checkout. For a hosted demo, follow your env GitOps runbook and set the overrides in its Argo CD Application values.
+Save your current GitSync settings. These overrides replace the DAG source. Apply them in Helm or Argo CD after [configuring Airflow](#3-configure-airflow).
 
 ```yaml
 airflow:
-  connections:
-    enabled: false
   dags:
     gitSync:
       enabled: true
@@ -24,11 +24,11 @@ airflow:
       credentialsSecret: ""   # set to a K8s Secret name in the Airflow namespace for private repos
 ```
 
-Set both `branch` and `ref` to the same commit. Before switching commits later, let active runs finish and pause `ukeire_orders`.
+Set `branch` and `ref` to the same commit available to both GitSync and your local checkout. Before switching commits, let queued and active runs finish, then pause `ukeire_orders`.
 
 ## 2. Provision PostgreSQL
 
-Run from `examples/ukeire` with Bash, GNU Make, Git, and `kubectl`. Store initialization and Airflow workers need access to PostgreSQL and a Python package index. Workers require Python 3.12 or newer and `uv`.
+Run from `examples/ukeire` with Bash, GNU Make, Git, Python 3 and `kubectl`. Store initialization and Airflow workers need access to PostgreSQL and a Python package index. Workers require Python 3.12 or newer and `uv`.
 
 ```bash
 export KUBE_CONTEXT='<your-kube-context>'
@@ -49,7 +49,24 @@ make store-init
 
 ## 3. Configure Airflow
 
-Open Airflow from Nebari and configure:
+Generate a UUID once per Airflow installation and save it as `UKEIRE_INSTANCE_ID` in `local.env`. Reuse it across retries and upgrades. See [Identity rotation](operations.md#identity-rotation) when replacing Airflow metadata.
+
+```bash
+python3 -c 'import uuid; print(uuid.uuid4())'
+```
+
+### Kubernetes Secret
+
+Once `AIRFLOW_NAMESPACE` exists, run `make airflow-secret` to create `ukeire-airflow` there from `ukeire-roles` and `ukeire-settings`. It refuses to overwrite different settings.
+
+Apply [worker values](../deploy/airflow/values.yaml) alongside [GitSync settings](#1-enable-dag-delivery). If you already set `airflow.workers.celery.env`, append the five entries to your existing list instead of loading the file.
+
+- With Helm, add `-f examples/ukeire/deploy/airflow/values.yaml` from repository root.
+- With Argo CD, append `examples/ukeire/deploy/airflow/values.yaml` to `spec.source.helm.valueFiles`.
+
+Only Celery workers receive these four Connections and one Variable. They stay out of Airflow UI.
+
+### Manual setup
 
 1. Under **Admin → Connections**, create four PostgreSQL Connections using credentials from `local.env`. Use host `ukeire-store.<STORE_NAMESPACE>.svc` and port `5432`. `ukeire_publisher` and `ukeire_validator` also accept `connect_timeout` and `options` in **Extra**.
 
@@ -60,13 +77,7 @@ Open Airflow from Nebari and configure:
    | `ukeire_validator` | Validator | `TARGET_DB_NAME` | `{"schema": "<TARGET_DB_SCHEMA>"}` |
    | `ukeire_reader` | Validation reader | `TARGET_DB_NAME` | Empty |
 
-2. Under **Admin → Variables**, create `ukeire_airflow_instance_id` once per Airflow installation. Generate its value with this command.
-
-   ```bash
-   python3 -c 'import uuid; print(uuid.uuid4())'
-   ```
-
-   Keep this UUID constant across retries and upgrades. See [Identity rotation](operations.md#identity-rotation) if you replace the Airflow metadata database.
+2. Under **Admin → Variables**, set `ukeire_airflow_instance_id` to `UKEIRE_INSTANCE_ID`.
 
 ![Ukeire on DE Pack](figure-8-deployment.svg)
 
@@ -106,4 +117,11 @@ SELECT order_key, declared_total FROM accepted_order WHERE order_key = 1575;
 
 - `make source-reset` restores the demo source rows while keeping delivery history.
 - For a full wipe of the demo Kubernetes store, see [Changes needing store reset](operations.md#changes-needing-store-reset).
-- When retiring Ukeire, disable DAG delivery first, then remove its Airflow Connections and Variable.
+
+### Retire Ukeire
+
+1. Let queued and active runs finish, then pause `ukeire_orders`.
+2. Restore your previous GitSync settings and remove Ukeire worker values. Wait for Airflow to finish rolling out.
+3. Delete `ukeire-airflow` from `AIRFLOW_NAMESPACE` if unused. For [manual setup](#manual-setup), delete the four Ukeire Connections and `ukeire_airflow_instance_id` from Airflow.
+4. If you no longer need the demo data, run `make store-delete CONFIRM_STORE_DELETE='<context>:<store-namespace>'` from `examples/ukeire`. This removes the store and its volume claim. The namespace remains.
+5. If nothing else uses the store namespace, you can remove it with `kubectl --context '<context>' delete namespace '<store-namespace>'`.

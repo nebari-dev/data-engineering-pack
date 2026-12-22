@@ -14,7 +14,7 @@ UV_SYNC_FLAGS ?= --quiet
 DAGSTER_RELEASE ?= dagster
 dagster_image_ref = $${DAGSTER_IMAGE:-ukeire-dagster:$$(git rev-parse --short HEAD)}
 
-STORE_COMMANDS := store-up store-init store-delete store-port-forward dagster-secret \
+STORE_COMMANDS := store-up store-init store-delete store-port-forward airflow-secret dagster-secret \
 	source-apply-total-change source-apply-line-change source-reset
 
 .PHONY: setup lint format test integration integration-separate contract-check dagster-image $(STORE_COMMANDS)

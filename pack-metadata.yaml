@@ -36,7 +36,7 @@ level: experimental
 # GitHub username of the accountable engineer. No "@" prefix.
 # For packs with multiple maintainers, name the single-most-accountable one
 # here and use CODEOWNERS for the rest.
-owner: ns-mkusper
+owner: 0guban0v
 
 # Whether the pack is deprecated. true | false.
 # If true, you MUST also set sunset_date below.
@@ -52,7 +52,7 @@ deprecated: false
 
 # Required (non-null) ONLY when level: ga. GitHub username of the product
 # owner. May be null for any other level.
-product_owner: ns-mkusper
+product_owner: null
 
 # ----------------------------------------------------------------------------
 # Optional fields - omit any you do not need

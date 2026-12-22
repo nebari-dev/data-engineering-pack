@@ -1,0 +1,19 @@
+airflow:
+  workers:
+    celery:
+      env:
+        - name: AIRFLOW_CONN_UKEIRE_SOURCE
+          valueFrom:
+            secretKeyRef: {name: ukeire-airflow, key: AIRFLOW_CONN_UKEIRE_SOURCE}
+        - name: AIRFLOW_CONN_UKEIRE_PUBLISHER
+          valueFrom:
+            secretKeyRef: {name: ukeire-airflow, key: AIRFLOW_CONN_UKEIRE_PUBLISHER}
+        - name: AIRFLOW_CONN_UKEIRE_VALIDATOR
+          valueFrom:
+            secretKeyRef: {name: ukeire-airflow, key: AIRFLOW_CONN_UKEIRE_VALIDATOR}
+        - name: AIRFLOW_CONN_UKEIRE_READER
+          valueFrom:
+            secretKeyRef: {name: ukeire-airflow, key: AIRFLOW_CONN_UKEIRE_READER}
+        - name: AIRFLOW_VAR_UKEIRE_AIRFLOW_INSTANCE_ID
+          valueFrom:
+            secretKeyRef: {name: ukeire-airflow, key: AIRFLOW_VAR_UKEIRE_AIRFLOW_INSTANCE_ID}

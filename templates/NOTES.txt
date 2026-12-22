@@ -1,24 +1,12 @@
-nebari-data-engineering-pack installed.
-
-Set a base domain (or explicit hostnames) before production usage:
-  - global.nebari.baseDomain
-  - nebariapp.airflow.hostname (optional override)
-  - nebariapp.marquez.hostname (optional override)
-
-GitSync DAG delivery is opt-in by default. Enable it and set a DAG repository when using GitSync:
-  - airflow.dags.gitSync.repo
-  - airflow.dags.gitSync.branch
-  - airflow.dags.gitSync.subPath
-  - airflow.dags.gitSync.credentialsSecret (if private repo)
-
-OpenLineage is enabled via Airflow config and points to Marquez:
-  - airflow.openlineage.namespace
-  - airflow.openlineage.transport.url (Marquez API base URL only)
-  - airflow.openlineage.transport.endpoint
-
-Expected Nebari hostnames:
-  - Airflow: {{ include "nebari-data-engineering-pack.airflowHostname" . }}
-  - Marquez: {{ include "nebari-data-engineering-pack.marquezHostname" . }}
-
-Required values for the default in-cluster Marquez PostgreSQL mode:
-  - marquez.postgresql.auth.password
+Check workload status with kubectl -n {{ .Release.Namespace }} get pods
+{{- if .Values.nebariapp.enabled }}
+{{- if .Values.nebariapp.airflow.enabled }}
+Airflow: {{ include "nebari-data-engineering-pack.airflowHostname" . }}
+{{- end }}
+{{- if .Values.nebariapp.marquez.enabled }}
+Marquez Web: {{ include "nebari-data-engineering-pack.marquezHostname" . }}
+{{- end }}
+{{- if .Values.nebariapp.marquezApi.enabled }}
+Marquez API: {{ include "nebari-data-engineering-pack.marquezAPIHostname" . }}
+{{- end }}
+{{- end }}

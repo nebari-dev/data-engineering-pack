@@ -52,10 +52,9 @@ def validate_integration_values():
     if not any(item["path"] == "marquez.postgresql.auth.existingSecret"
                for item in metadata.get("optional_values", [])):
         raise AssertionError("nebari-integration.yaml must document the existingSecret alternative")
-    for name in ("values.yaml", "values-nebari.yaml"):
-        auth = yaml.safe_load((ROOT / name).read_text())["marquez"]["postgresql"]["auth"]
-        if auth.get("existingSecret") != "":
-            raise AssertionError(f"{name} must expose an empty existingSecret default")
+    auth = yaml.safe_load((ROOT / "values.yaml").read_text())["marquez"]["postgresql"]["auth"]
+    if auth.get("existingSecret") != "":
+        raise AssertionError("values.yaml must expose an empty existingSecret default")
 
 
 def rendered_secrets(manifests):

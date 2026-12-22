@@ -9,7 +9,7 @@ store_service=ukeire-store
 store_port=5432
 source_schema=tpch_current
 
-# Read bare keys from exported Make settings. Keep passwords out of process arguments.
+# Pass credentials to kubectl through stdin.
 ensure_config() {
     local target=("${kubectl_cmd[@]}" -n "$1")
     local kind="$2" name="$3" desired current
@@ -83,6 +83,13 @@ require_runtime_passwords() {
 
 check_bundled_store
 case "$mode" in
+    airflow-secret)
+        : "${AIRFLOW_NAMESPACE:?Set AIRFLOW_NAMESPACE}"
+        : "${UKEIRE_INSTANCE_ID:?Set stable UUID for Airflow installation}"
+        airflow_env=$("${store[@]}" get configmap/ukeire-settings secret/ukeire-roles -o json |
+            python3 scripts/airflow_secret.py)
+        ensure_config "$AIRFLOW_NAMESPACE" secret ukeire-airflow "$airflow_env"
+        ;;
     dagster-secret)
         require_runtime_passwords
         : "${DAGSTER_NAMESPACE:?Set DAGSTER_NAMESPACE explicitly}"
