@@ -4,16 +4,16 @@ Ukeire is an opt-in example with Celery workers and a dedicated PostgreSQL store
 
 See [Development](development.md#local-postgresql-integration-tests) for Docker tests and [Adoption](adopting.md#moving-from-the-demo-store-to-production) for external PostgreSQL.
 
-Use a dedicated Airflow release with [trusted DAG authors](permissions.md#trust-boundaries). The overrides below replace its DAG source and disable connection Secret injection.
+Reuse an Airflow installation with [trusted DAG authors](permissions.md#trust-boundaries) if you can switch its DAG source to Ukeire for the demo.
+
+If other DAGs must keep running, install DE Pack in a separate namespace for this walkthrough. Set distinct hostnames for `nebariapp.airflow.hostname`, `nebariapp.marquez.hostname` and `nebariapp.marquezApi.hostname`. With Argo CD, use a separate Application.
 
 ## 1. Enable DAG delivery
 
-Add these overrides to your deployment values using a commit available to both GitSync and your local checkout. For a hosted demo, follow your env GitOps runbook and set the overrides in its Argo CD Application values.
+These settings replace any existing GitSync source. Save your current `airflow.dags.gitSync` values before applying the overrides in Helm or Argo CD. Leave `airflow.connections` unchanged.
 
 ```yaml
 airflow:
-  connections:
-    enabled: false
   dags:
     gitSync:
       enabled: true
@@ -24,7 +24,7 @@ airflow:
       credentialsSecret: ""   # set to a K8s Secret name in the Airflow namespace for private repos
 ```
 
-Set both `branch` and `ref` to the same commit. Before switching commits later, let active runs finish and pause `ukeire_orders`.
+Set `branch` and `ref` to the same commit available to both GitSync and your local checkout. Before switching commits later, let active runs finish and pause `ukeire_orders`.
 
 ## 2. Provision PostgreSQL
 
@@ -106,4 +106,11 @@ SELECT order_key, declared_total FROM accepted_order WHERE order_key = 1575;
 
 - `make source-reset` restores the demo source rows while keeping delivery history.
 - For a full wipe of the demo Kubernetes store, see [Changes needing store reset](operations.md#changes-needing-store-reset).
-- When retiring Ukeire, disable DAG delivery first, then remove its Airflow Connections and Variable.
+
+### Retire Ukeire
+
+1. Let queued and active runs finish, then pause `ukeire_orders`.
+2. Delete the four [Ukeire Connections](#3-configure-airflow) and the `ukeire_airflow_instance_id` Variable from Airflow.
+3. Restore your previous `airflow.dags.gitSync` settings. If GitSync was off, remove the [demo overrides](#1-enable-dag-delivery).
+4. If you no longer need the demo data, run `make store-delete CONFIRM_STORE_DELETE='<context>:<store-namespace>'` from `examples/ukeire`. This removes the store and its volume claim. The namespace remains.
+5. If nothing else uses the store namespace, you can remove it with `kubectl --context '<context>' delete namespace '<store-namespace>'`.
