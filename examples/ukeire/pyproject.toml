@@ -2,11 +2,16 @@
 name = "nebari-ukeire"
 version = "0.0.0"
 requires-python = ">=3.12"
-dependencies = ["datacontract-cli[postgres]==1.2.0", "openlineage-python==1.46.0", "psycopg[binary]>=3.3,<4", "pydantic>=2,<3", "sqlglot==30.17.0"]
+dependencies = ["datacontract-cli[postgres]==1.2.0", "psycopg[binary]>=3.3,<4", "pydantic>=2,<3", "sqlglot==30.17.0"]
 
 [dependency-groups]
+airflow = ["openlineage-python==1.46.0"]
 dagster = ["dagster==1.13.33", "dagster-k8s==0.29.33", "dagster-postgres==0.29.33"]
-dev = [ "jinja2>=3,<4", "mypy>=1.18,<2", "pyyaml>=6,<7", "pytest>=8,<10", "ruff>=0.12", "shellcheck-py==0.11.0.1", "sqlfluff>=3.0"]
+dev = [
+    { include-group = "airflow" },
+    "jinja2>=3,<4", "mypy>=1.18,<2", "pyyaml>=6,<7", "pytest>=8,<10", "ruff>=0.12",
+    "shellcheck-py==0.11.0.1", "sqlfluff>=3.0",
+]
 
 [tool.mypy]
 files = ["src/contract_delivery"]

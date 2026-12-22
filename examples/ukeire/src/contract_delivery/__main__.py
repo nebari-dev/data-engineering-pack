@@ -1,18 +1,16 @@
 import argparse
 import json
 import logging
+import os
 import sys
 from collections.abc import Callable
 from typing import Any
-
-from openlineage.client.event_v2 import RunState
 
 from contract_delivery.delivery import (
     prepare_delivery,
     publish_delivery,
     validate_delivery,
 )
-from contract_delivery.lineage import LineageRun
 from contract_delivery.models import PASSED_CONTRACT_STATUSES, DeliveryRequest, DeliveryRow
 from contract_delivery.store import ROOT, provision
 from contract_delivery.validation import CONTRACT_PATH, load_contract
@@ -87,7 +85,13 @@ def main() -> int:
         provision()
         return 0
     request = DeliveryRequest.model_validate_json(args.request)
-    lineage = _try_lineage(LineageRun, args.command, request)
+    lineage = None
+    if os.environ.get("OPENLINEAGE_PARENT_ID"):
+        from openlineage.client.event_v2 import RunState
+
+        from contract_delivery.lineage import LineageRun
+
+        lineage = _try_lineage(LineageRun, args.command, request)
     if lineage:
         _try_lineage(lineage.start)
     effects: dict[str, bool] = {}

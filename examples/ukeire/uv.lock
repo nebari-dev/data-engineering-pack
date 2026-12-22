@@ -1695,13 +1695,15 @@ version = "0.0.0"
 source = { virtual = "." }
 dependencies = [
     { name = "datacontract-cli", extra = ["postgres"] },
-    { name = "openlineage-python" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pydantic" },
     { name = "sqlglot" },
 ]
 
 [package.dev-dependencies]
+airflow = [
+    { name = "openlineage-python" },
+]
 dagster = [
     { name = "dagster", marker = "python_full_version < '3.15'" },
     { name = "dagster-k8s", marker = "python_full_version < '3.15'" },
@@ -1710,6 +1712,7 @@ dagster = [
 dev = [
     { name = "jinja2" },
     { name = "mypy" },
+    { name = "openlineage-python" },
     { name = "pytest" },
     { name = "pyyaml" },
     { name = "ruff" },
@@ -1723,13 +1726,13 @@ dagster = "<3.15"
 [package.metadata]
 requires-dist = [
     { name = "datacontract-cli", extras = ["postgres"], specifier = "==1.2.0" },
-    { name = "openlineage-python", specifier = "==1.46.0" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3,<4" },
     { name = "pydantic", specifier = ">=2,<3" },
     { name = "sqlglot", specifier = "==30.17.0" },
 ]
 
 [package.metadata.requires-dev]
+airflow = [{ name = "openlineage-python", specifier = "==1.46.0" }]
 dagster = [
     { name = "dagster", marker = "python_full_version < '3.15'", specifier = "==1.13.33" },
     { name = "dagster-k8s", marker = "python_full_version < '3.15'", specifier = "==0.29.33" },
@@ -1738,6 +1741,7 @@ dagster = [
 dev = [
     { name = "jinja2", specifier = ">=3,<4" },
     { name = "mypy", specifier = ">=1.18,<2" },
+    { name = "openlineage-python", specifier = "==1.46.0" },
     { name = "pytest", specifier = ">=8,<10" },
     { name = "pyyaml", specifier = ">=6,<7" },
     { name = "ruff", specifier = ">=0.12" },
