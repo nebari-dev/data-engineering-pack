@@ -123,5 +123,8 @@ SELECT order_key, declared_total FROM accepted_order WHERE order_key = 1575;
 1. Let queued and active runs finish, then pause `ukeire_orders`.
 2. Restore your previous GitSync settings and remove Ukeire worker values. Wait for Airflow to finish rolling out.
 3. Delete `ukeire-airflow` from `AIRFLOW_NAMESPACE` if unused. For [manual setup](#manual-setup), delete the four Ukeire Connections and `ukeire_airflow_instance_id` from Airflow.
-4. If you no longer need the demo data, run `make store-delete CONFIRM_STORE_DELETE='<context>:<store-namespace>'` from `examples/ukeire`. This removes the store and its volume claim. The namespace remains.
-5. If nothing else uses the store namespace, you can remove it with `kubectl --context '<context>' delete namespace '<store-namespace>'`.
+
+### Delete demo store
+
+1. If you no longer need the demo data, run `make store-delete CONFIRM_STORE_DELETE='<context>:<store-namespace>'` from `examples/ukeire`. This removes the store and its volume claim. The namespace remains.
+2. If nothing else uses the store namespace, you can remove it with `kubectl --context '<context>' delete namespace '<store-namespace>'`.

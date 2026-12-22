@@ -101,9 +101,11 @@ Run `make -C examples/ukeire dagster-check` to verify Dagster lists `ukeire_orde
 
 ## Teardown
 
-Drain Ukeire runs. Remove its workspace entry and concurrency rule. Restore prior settings if the workspace was empty before Ukeire. [Apply the values](#register-ukeire) and verify other code locations still load, then uninstall Ukeire. [Clean up the store separately](running.md#reset-and-teardown).
+Drain Ukeire runs. Remove its workspace entry and concurrency rule. Restore prior settings if the workspace was empty before Ukeire. [Apply the values](#register-ukeire) and verify other code locations still load, then uninstall Ukeire.
 
 ```sh
 helm uninstall ukeire-code -n "${DAGSTER_NAMESPACE:?}" --wait
 kubectl --context "${KUBE_CONTEXT:?}" -n "$DAGSTER_NAMESPACE" delete secret ukeire-runtime
 ```
+
+To remove the demo data, [delete the store](running.md#delete-demo-store).
