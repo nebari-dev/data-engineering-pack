@@ -8,7 +8,7 @@ dagster:
     postgresqlUsername: dagster
     postgresqlPassword: ""
     image:
-      tag: &postgresTag "17.12"
+      tag: &postgresTag "17.12-bookworm@sha256:d37cf83f425854e3332fe14def56d7f1562ee512fe7b7888b9754e3b62d32a85"
     volumePermissions:
       image:
         tag: *postgresTag
