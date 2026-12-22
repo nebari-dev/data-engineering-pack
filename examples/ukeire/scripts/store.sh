@@ -7,7 +7,6 @@ kubectl_cmd=(kubectl --context "$KUBE_CONTEXT")
 store=("${kubectl_cmd[@]}" -n "$STORE_NAMESPACE")
 store_service=ukeire-store
 store_port=5432
-source_schema=tpch_current
 
 # Pass credentials to kubectl through stdin.
 ensure_config() {
@@ -32,10 +31,6 @@ ensure_config() {
 }
 
 check_bundled_store() {
-    if [[ ! "${TARGET_DB_OWNER_ROLE:-}" =~ ^[a-z_][a-z0-9_]{0,62}$ ]]; then
-        printf 'TARGET_DB_OWNER_ROLE must be simple PostgreSQL identifier\n' >&2
-        exit 1
-    fi
     if [[ "$STORE_NAMESPACE" != ukeire && "$STORE_NAMESPACE" != ukeire-?* ]] ||
         [ "$STORE_NAMESPACE" = "$AIRFLOW_NAMESPACE" ]; then
         printf 'Use separate store namespace named ukeire or ukeire-<suffix>\n' >&2
@@ -43,10 +38,6 @@ check_bundled_store() {
     fi
     if [ "${DAGSTER_NAMESPACE:-}" = "$STORE_NAMESPACE" ]; then
         printf 'Use separate Dagster and store namespaces\n' >&2
-        exit 1
-    fi
-    if [ "$SOURCE_DB_NAME" = "$TARGET_DB_NAME" ]; then
-        printf 'Source and target database names must differ\n' >&2
         exit 1
     fi
 }
@@ -74,41 +65,36 @@ init_job_logs() {
     done
 }
 
-require_runtime_passwords() {
-    : "${SOURCE_DB_PASSWORD:?Set SOURCE_DB_PASSWORD}"
-    : "${TARGET_PUBLISHER_PASSWORD:?Set TARGET_PUBLISHER_PASSWORD}"
-    : "${TARGET_READER_PASSWORD:?Set TARGET_READER_PASSWORD}"
-    : "${TARGET_VALIDATOR_PASSWORD:?Set TARGET_VALIDATOR_PASSWORD}"
+ensure_runtime_secret() {
+    local runtime_env
+    : "${UKEIRE_INSTANCE_ID:?Set stable UUID for this installation}"
+    runtime_env=$("${store[@]}" get configmap/ukeire-settings secret/ukeire-roles -o json |
+        python3 scripts/runtime_secret.py "$mode")
+    ensure_config "$1" secret "$2" "$runtime_env"
 }
 
 check_bundled_store
 case "$mode" in
     airflow-secret)
-        : "${AIRFLOW_NAMESPACE:?Set AIRFLOW_NAMESPACE}"
-        : "${UKEIRE_INSTANCE_ID:?Set stable UUID for Airflow installation}"
-        airflow_env=$("${store[@]}" get configmap/ukeire-settings secret/ukeire-roles -o json |
-            python3 scripts/airflow_secret.py)
-        ensure_config "$AIRFLOW_NAMESPACE" secret ukeire-airflow "$airflow_env"
+        ensure_runtime_secret "${AIRFLOW_NAMESPACE:?Set AIRFLOW_NAMESPACE}" ukeire-airflow
         ;;
     dagster-secret)
-        require_runtime_passwords
-        : "${DAGSTER_NAMESPACE:?Set DAGSTER_NAMESPACE explicitly}"
-        : "${UKEIRE_INSTANCE_ID:?Set stable UUID for Dagster installation}"
-        store_host="$store_service.$STORE_NAMESPACE.svc"
-        export DATACONTRACT_POSTGRES_USERNAME="$TARGET_READER_USER"
-        export DATACONTRACT_POSTGRES_PASSWORD="$TARGET_READER_PASSWORD"
-        ensure_config "$DAGSTER_NAMESPACE" secret ukeire-runtime \
-            UKEIRE_INSTANCE_ID PGCONNECT_TIMEOUT PGOPTIONS \
-            "SOURCE_DB_HOST=$store_host" "SOURCE_DB_PORT=$store_port" SOURCE_DB_NAME \
-            "SOURCE_DB_SCHEMA=$source_schema" SOURCE_DB_USER SOURCE_DB_PASSWORD \
-            "TARGET_DB_HOST=$store_host" "TARGET_DB_PORT=$store_port" TARGET_DB_NAME \
-            TARGET_DB_SCHEMA TARGET_PUBLISHER_USER TARGET_PUBLISHER_PASSWORD \
-            TARGET_VALIDATOR_USER TARGET_VALIDATOR_PASSWORD \
-            DATACONTRACT_POSTGRES_USERNAME DATACONTRACT_POSTGRES_PASSWORD
+        ensure_runtime_secret "${DAGSTER_NAMESPACE:?Set DAGSTER_NAMESPACE}" ukeire-runtime
         ;;
     store-up)
-        require_runtime_passwords
+        if [[ ! "${TARGET_DB_OWNER_ROLE:-}" =~ ^[a-z_][a-z0-9_]{0,62}$ ]]; then
+            printf 'TARGET_DB_OWNER_ROLE must be simple PostgreSQL identifier\n' >&2
+            exit 1
+        fi
+        if [ "$SOURCE_DB_NAME" = "$TARGET_DB_NAME" ]; then
+            printf 'Source and target database names must differ\n' >&2
+            exit 1
+        fi
         : "${STORE_ADMIN_PASSWORD:?Set STORE_ADMIN_PASSWORD}"
+        : "${SOURCE_DB_PASSWORD:?Set SOURCE_DB_PASSWORD}"
+        : "${TARGET_PUBLISHER_PASSWORD:?Set TARGET_PUBLISHER_PASSWORD}"
+        : "${TARGET_READER_PASSWORD:?Set TARGET_READER_PASSWORD}"
+        : "${TARGET_VALIDATOR_PASSWORD:?Set TARGET_VALIDATOR_PASSWORD}"
         role_names=(administrator source_reader publisher reader validator)
         role_users=(
             "$STORE_ADMIN_USER" "$SOURCE_DB_USER" "$TARGET_PUBLISHER_USER"
@@ -143,7 +129,7 @@ case "$mode" in
             SOURCE_DB_USER SOURCE_DB_PASSWORD TARGET_PUBLISHER_USER TARGET_PUBLISHER_PASSWORD \
             TARGET_READER_USER TARGET_READER_PASSWORD TARGET_VALIDATOR_USER TARGET_VALIDATOR_PASSWORD
         ensure_config "$STORE_NAMESPACE" configmap ukeire-settings \
-            "SOURCE_DB_HOST=$store_service" "SOURCE_DB_PORT=$store_port" "SOURCE_DB_SCHEMA=$source_schema" \
+            "SOURCE_DB_HOST=$store_service" "SOURCE_DB_PORT=$store_port" SOURCE_DB_SCHEMA=tpch_current \
             "TARGET_DB_HOST=$store_service" "TARGET_DB_PORT=$store_port" \
             SOURCE_DB_NAME TARGET_DB_NAME TARGET_DB_SCHEMA TARGET_DB_OWNER_ROLE \
             PGCONNECT_TIMEOUT PGOPTIONS

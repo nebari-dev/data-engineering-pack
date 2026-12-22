@@ -49,6 +49,8 @@ make -j1 -C examples/ukeire UKEIRE_SOURCE_REVISION="${UKEIRE_SOURCE_REVISION:?}"
   store-up store-init dagster-secret dagster-deploy
 ```
 
+`make dagster-secret` uses Python 3 to read `ukeire-settings` and `ukeire-roles` from the store namespace and create `ukeire-runtime` in the Dagster namespace. It refuses to overwrite different settings.
+
 For image updates, set `DAGSTER_IMAGE` to the new tag or digest and rerun `dagster-deploy`.
 
 Code server and run Pods receive all four database logins and Dagster metadata credentials. Database roles enforce separate grants within one trusted workload. Keep store administrator credentials out of Dagster.

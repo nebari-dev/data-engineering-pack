@@ -106,6 +106,7 @@ def test_reset_scopes_confirmation_to_selected_store(tmp_path):
         ("store-up", {"STORE_NAMESPACE": "other"}),
         ("store-up", {"STORE_NAMESPACE": "ukeire-demo", "AIRFLOW_NAMESPACE": "ukeire-demo"}),
         ("store-up", {"SOURCE_DB_NAME": "orders_target"}),
+        ("store-up", {"TARGET_DB_OWNER_ROLE": "invalid-role"}),
         ("store-up", {"DAGSTER_NAMESPACE": "ukeire"}),
         ("store-init", {"DAGSTER_NAMESPACE": "ukeire"}),
         ("store-delete", {"DAGSTER_NAMESPACE": "ukeire"}),
