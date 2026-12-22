@@ -4,7 +4,15 @@ Install Dagster as a separate Helm release on Nebari. The chart includes Postgre
 
 ## Configure
 
-From the repository root, save `dagster-values.yaml` with a hostname covered by Nebari gateway DNS and TLS. On a shared cluster, list the Keycloak groups allowed to launch runs. `groups: []` allows every authenticated user. Restrict direct access to internal Dagster Services.
+By default, `groups: []` lets every authenticated Keycloak user launch runs.
+With nebari-operator v0.1.0, listing groups hides Dagster in Launchpad from
+users outside those groups. They can still open Dagster directly.
+
+To restrict access by group, use [nebari-operator v0.2.0 or later](https://github.com/nebari-dev/nebari-operator/blob/v0.2.0/docs/reconcilers/authentication.md#group-based-access-control)
+and Envoy Gateway v1.2.0 or later.
+
+Save `dagster-values.yaml` in repository root. Check that Nebari gateway DNS
+and TLS cover your Dagster hostname. Restrict direct access to internal Dagster Services.
 
 ```yaml
 nebariapp:
@@ -32,4 +40,8 @@ kubectl --context "$KUBE_CONTEXT" -n "$DAGSTER_NAMESPACE" wait \
   --for=condition=Ready nebariapp/dagster --timeout=5m
 ```
 
-Open Dagster from Launchpad and sign in with Keycloak. The workspace starts empty. To add a code location, follow the [Ukeire walkthrough](../../examples/ukeire/docs/dagster.md).
+If you listed groups, test `https://<dagster-hostname>/` in separate browser
+sessions before adding code. After login, members should see Dagster and
+users outside all listed groups should receive HTTP 403.
+
+Open Dagster from Launchpad. Workspace starts empty. Follow [Ukeire walkthrough](../../examples/ukeire/docs/dagster.md) to add your first code location.
