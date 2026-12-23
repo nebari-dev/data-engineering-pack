@@ -10,10 +10,16 @@ and verify gateway and Launchpad access in staging.
 
 ## Browser validation
 
-For existing installations, use Node.js with `playwright` resolvable from
-`scripts/` and Chromium installed. Export `NEBARI_BASE_DOMAIN`,
-`KEYCLOAK_USERNAME` and `KEYCLOAK_PASSWORD` for your test account with
-[Airflow access](/airflow/#roles-and-groups).
+Install Playwright and Chromium from repository root with Node.js and npm.
+
+```bash
+npm ci --prefix ci/browser
+ci/browser/node_modules/.bin/playwright install chromium
+export NODE_PATH="$PWD/ci/browser/node_modules"
+```
+
+For existing installations, export `NEBARI_BASE_DOMAIN`, `KEYCLOAK_USERNAME`
+and `KEYCLOAK_PASSWORD` for your test account with [Airflow access](/airflow/#roles-and-groups).
 
 ```bash
 ./scripts/validate-nebari-browser.cjs

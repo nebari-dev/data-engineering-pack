@@ -75,8 +75,9 @@ After inspection, run `k3d cluster delete nebari-data-eng-smoke`.
 
 CI deploys released NIC with
 [deploy-nebari-action](https://github.com/nebari-dev/deploy-nebari-action) and
-installs the Argo CD example at the tested commit. To repeat it on a disposable
-NIC cluster whose hostnames resolve to the gateway:
+installs Argo CD example at tested commit. To repeat on disposable NIC cluster,
+confirm hostnames resolve to gateway and [set up Playwright](/operations/#browser-validation).
+Validation creates Keycloak test user.
 
 ```bash
 NEBARI_BASE_DOMAIN=nebari.local \
@@ -87,8 +88,6 @@ NEBARI_BASE_DOMAIN=nebari.local bash scripts/validate-ci-nic-e2e.sh
 ```
 
 Set `spec.source.targetRevision` to a pushed commit before applying.
-Validation creates a Keycloak test user and needs Node.js with `playwright`
-resolvable.
 
 ## Validate on a real Nebari cluster
 

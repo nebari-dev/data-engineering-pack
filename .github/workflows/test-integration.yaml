@@ -1,4 +1,4 @@
-name: Integration Test (NIC)
+name: NIC
 
 on:
   push:
@@ -16,7 +16,9 @@ on:
       - values-argocd.yaml
       - values.schema.json
       - files/**
+      - ci/browser/**
       - examples/argocd/application.yaml
+      - examples/argocd/create-secrets.sh
       - examples/airflow-dags/openlineage_smoke.py
       - scripts/prepare-ci-argocd.sh
       - scripts/reserve-ci-disk.sh
@@ -39,13 +41,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  nic-argocd-e2e:
+  argocd-e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
       # Tested NIC release in README.md.
       NIC_VERSION: v0.19.0
-      PLAYWRIGHT_VERSION: 1.65.2
+      NAMESPACE: data-engineering
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -59,40 +61,47 @@ jobs:
         with:
           nic-version: ${{ env.NIC_VERSION }}
 
-      - name: Route Nebari hostnames to the gateway
-        env:
-          DOMAIN: ${{ steps.nebari.outputs.domain }}
-          GATEWAY: ${{ steps.nebari.outputs.gateway-address }}
-        run: |
-          echo "$GATEWAY $DOMAIN keycloak.$DOMAIN airflow.$DOMAIN lineage.$DOMAIN api.lineage.$DOMAIN" |
-            sudo tee -a /etc/hosts
-
-      - name: Prepare the Argo CD example
+      - name: Prepare Argo CD example
         env:
           NEBARI_BASE_DOMAIN: ${{ steps.nebari.outputs.domain }}
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}.git
         run: bash scripts/prepare-ci-argocd.sh "$RUNNER_TEMP/application.yaml"
 
-      - name: Install the pack through Argo CD
+      - name: Install pack through Argo CD
         uses: nebari-dev/deploy-nebari-action/add-software-pack@0156325a933300fe42afd63371b30a28ff6678cd # v0.4.0
         with:
           application-manifest: ${{ runner.temp }}/application.yaml
           target-revision: ${{ github.sha }}
           wait-timeout: '900'
 
+      - name: Route Nebari and pack hostnames to gateway
+        env:
+          DOMAIN: ${{ steps.nebari.outputs.domain }}
+          GATEWAY: ${{ steps.nebari.outputs.gateway-address }}
+        run: |
+          kubectl -n "$NAMESPACE" wait nebariapp --all --for=condition=RoutingReady --timeout=5m
+          hosts=$(kubectl -n "$NAMESPACE" get httproutes.gateway.networking.k8s.io -o json |
+            jq -er --arg domain "$DOMAIN" '
+              [.items[].spec.hostnames[]? | select(endswith("." + $domain) and (startswith("*.") | not))]
+              | unique | select(length > 0) | join(" ")')
+          echo "$GATEWAY $DOMAIN keycloak.$DOMAIN $hosts" | sudo tee -a /etc/hosts
+
       - name: Set up Node.js
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: '22'
+          cache: npm
+          cache-dependency-path: ci/browser/package-lock.json
 
       - name: Install Playwright
+        working-directory: ci/browser
         run: |
-          npm install --no-save --prefix "$RUNNER_TEMP/playwright" "playwright@${PLAYWRIGHT_VERSION}"
-          "$RUNNER_TEMP/playwright/node_modules/.bin/playwright" install --with-deps chromium
-          echo "NODE_PATH=$RUNNER_TEMP/playwright/node_modules" >> "$GITHUB_ENV"
+          npm ci
+          ./node_modules/.bin/playwright install --with-deps chromium
 
       - name: Validate sign-in, roles and lineage
         env:
+          NODE_PATH: ${{ github.workspace }}/ci/browser/node_modules
           NEBARI_BASE_DOMAIN: ${{ steps.nebari.outputs.domain }}
           ARTIFACT_DIR: ${{ runner.temp }}/validation
         run: bash scripts/validate-ci-nic-e2e.sh
@@ -112,8 +121,8 @@ jobs:
           kubectl -n argocd get applications -o wide || true
           kubectl -n argocd get application nebari-data-engineering-pack -o yaml || true
           kubectl get pods -A -o wide || true
-          kubectl -n data-engineering get nebariapp,httproute,securitypolicy,certificate -o yaml || true
+          kubectl -n "$NAMESPACE" get nebariapp,httproute,securitypolicy,certificate -o yaml || true
           kubectl get events -A --sort-by=.lastTimestamp | tail -150 || true
           kubectl -n nebari-operator-system logs deployment/nebari-operator-controller-manager --tail=200 || true
-          kubectl -n data-engineering logs deployment/data-eng-api-server -c api-server --tail=200 || true
+          kubectl -n "$NAMESPACE" logs deployment/data-eng-api-server -c api-server --tail=200 || true
           kubectl -n nebari-system logs deployment/nebari-landing-webapi --tail=200 || true

@@ -18,14 +18,14 @@ def to_json(path):
     ).stdout)
 
 
-@unittest.skipUnless(shutil.which('yq'), 'yq is required')
 class PrepareCiArgocdTest(unittest.TestCase):
+    @unittest.skipUnless(shutil.which('yq'), 'yq is required')
     def test_application_differs_from_example_only_for_the_cluster(self):
         with tempfile.TemporaryDirectory() as tmp:
             output = Path(tmp) / 'application.yaml'
             subprocess.run(
                 ['bash', str(SCRIPT), str(output)], check=True,
-                env={**os.environ, 'SKIP_CLUSTER': 'true',
+                env={**os.environ, 'SKIP_CLUSTER': 'true', 'NAMESPACE': 'test-pack',
                      'NEBARI_BASE_DOMAIN': 'nebari.local',
                      'REPO_URL': 'https://github.com/example/fork.git'},
             )
@@ -44,6 +44,8 @@ class PrepareCiArgocdTest(unittest.TestCase):
         values['global']['nebari']['baseDomain'] = example_values['global']['nebari']['baseDomain']
         self.assertEqual(values, example_values)
 
+        self.assertEqual(rendered['spec']['destination']['namespace'], 'test-pack')
+        example['spec']['destination']['namespace'] = 'test-pack'
         source = rendered['spec']['source']
         self.assertEqual(source['repoURL'], 'https://github.com/example/fork.git')
         self.assertEqual(source['helm']['valueFiles'],
