@@ -19,7 +19,7 @@ dagster_image_ref = $${DAGSTER_IMAGE:-ukeire-dagster:$$(git rev-parse --short HE
 STORE_COMMANDS := store-up store-init store-delete store-port-forward airflow-secret dagster-secret \
 	source-apply-total-change source-apply-line-change source-reset
 
-.PHONY: setup lint format test integration integration-separate contract-check dagster-image $(STORE_COMMANDS)
+.PHONY: setup lint format test test-dagster integration integration-separate contract-check dagster-image $(STORE_COMMANDS)
 
 setup:
 	uv sync $(UV_SYNC_FLAGS) --locked --python "$(PYTHON_VERSION)"
@@ -39,6 +39,9 @@ format:
 test:
 	.venv/bin/pytest -q -m 'not integration'
 
+test-dagster:
+	.venv/bin/pytest -q -m 'dagster and not integration'
+
 integration-separate: export INTEGRATION_INSTANCES = 2
 integration integration-separate:
 	bash scripts/integration.sh
@@ -51,8 +54,10 @@ dagster-image-ref:
 	@image="$(dagster_image_ref)" && printf '%s\n' "$$image"
 
 dagster-image:
-	image="$(dagster_image_ref)" && \
+	image="$(dagster_image_ref)" && revision="$$(git rev-parse HEAD)" && \
 	docker build -f deploy/dagster/Dockerfile -t "$$image" \
+		--label org.opencontainers.image.source=https://github.com/nebari-dev/data-engineering-pack \
+		--label org.opencontainers.image.revision="$$revision" \
 		--build-arg PYTHON_VERSION="$(PYTHON_VERSION)" --build-arg UV_VERSION="$(UV_VERSION)" .
 
 dagster-image-check: dagster-image

@@ -13,6 +13,8 @@ import dagster as dg
 
 import dagster_ukeire
 
+pytestmark = pytest.mark.dagster
+
 MONTH = "1995-09"
 
 

@@ -2,6 +2,11 @@
 
 Install Dagster as a separate Helm release on Nebari. The chart includes PostgreSQL for Dagster metadata and registers Dagster in Launchpad.
 
+Webserver and daemon use upstream Dagster by default. To mirror this image to GHCR,
+run **Mirror Dagster runtime** on `main`. Use repository and digest from
+workflow summary for `dagster.dagsterWebserver.image` and `dagster.dagsterDaemon.image`.
+Keep example images in their own code locations.
+
 ## Configure
 
 By default, `groups: []` lets every authenticated Keycloak user launch runs.

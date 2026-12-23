@@ -2,7 +2,7 @@
 
 Run from `examples/ukeire` with Bash, GNU Make, and `uv`. Integration tests also require Docker.
 
-[.tool-versions](../.tool-versions) pins Python and uv for CI and the Dagster image. Local setup uses the pinned Python version and `uv` from your path.
+Keep Python and uv in [.tool-versions](../.tool-versions) aligned with [Dockerfile pins](../deploy/dagster/Dockerfile).
 
 ```bash
 make setup                    # create .venv from uv.lock
@@ -10,6 +10,9 @@ make format                   # format Python and SQL
 make lint test contract-check # offline checks (no DB or cluster needed)
 make dagster-image-check      # build image and load Dagster definitions with Docker
 ```
+
+Start modules that require Dagster with `pytest.importorskip("dagster")` before importing it, then set `pytestmark = pytest.mark.dagster`.
+Mark tests that need PostgreSQL with `@pytest.mark.integration`.
 
 ## Local PostgreSQL integration tests
 
@@ -22,4 +25,9 @@ make integration-separate  # separate source and target containers
 
 Both seed synthetic order data, provision roles, run the integration suite, and remove containers on exit.
 
-For Dagster checks, run `make setup UV_SYNC_FLAGS="--group dagster"` before `make test integration`.
+To run Dagster unit tests and the full PostgreSQL integration suite:
+
+```bash
+make setup UV_SYNC_FLAGS="--group dagster"
+make test-dagster integration
+```

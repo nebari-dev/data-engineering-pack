@@ -25,6 +25,7 @@ testpaths = ["tests"]
 pythonpath = ["src"]
 addopts = ["--strict-markers"]
 markers = [
+  "dagster: requires Dagster dependencies",
   "integration: requires PostgreSQL",
 ]
 

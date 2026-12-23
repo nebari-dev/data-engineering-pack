@@ -58,6 +58,38 @@ def assert_marquez_config_checksum(common_args):
         raise AssertionError("Marquez checksum/config did not change with the retention setting")
 
 
+def assert_airflow_image_values():
+    repo = "ghcr.io/nebari-dev/airflow-test"
+    digest = "sha256:" + "a" * 64
+    cases = (
+        ("ci-smoke", ["--tag", "123", "--pull-policy", "Never"], f"{repo}:123", "Never"),
+        ("production", ["--digest", digest], f"{repo}@{digest}", "IfNotPresent"),
+    )
+    with tempfile.TemporaryDirectory() as work:
+        values = Path(work) / "image.json"
+        output = Path(work) / "render.yaml"
+        for profile, args, image, policy in cases:
+            with values.open("w") as out:
+                run([sys.executable, "scripts/build-airflow-image.py", "values",
+                     "--repository", repo, *args], stdout=out)
+            if json.loads(values.read_text())["airflow"]["pipPackages"]["installAtRuntime"] is not False:
+                raise AssertionError(f"{profile}: prebuilt Airflow must disable runtime package installation")
+            helm_template("image-pin", ["-f", f"values-{profile}.yaml", "-f", str(values)], output)
+            pods = {doc["metadata"]["name"]: doc["spec"]["template"]["spec"]
+                    for doc in yaml.safe_load_all(output.read_text())
+                    if doc and doc["kind"] in ("Deployment", "Job")}
+            api = pods["image-pin-api-server"]
+            migration = pods["image-pin-run-airflow-migrations"]
+            for pod, field, name in (
+                (api, "containers", "api-server"),
+                (api, "initContainers", "wait-for-airflow-migrations"),
+                (migration, "containers", "run-airflow-migrations"),
+            ):
+                container = next(c for c in pod[field] if c["name"] == name)
+                if (container["image"], container["imagePullPolicy"]) != (image, policy):
+                    raise AssertionError(f"{profile}: {name} must use {image} with pull policy {policy}")
+
+
 def assert_contains(path, needles):
     text = path.read_text()
     for needle in needles:
@@ -232,6 +264,7 @@ def main():
         expect_failure(failure["name"], args, failure.get("mustContain", []))
 
     assert_marquez_config_checksum(common_args)
+    assert_airflow_image_values()
 
     for check in rules["renderChecks"]:
         output = Path(tempfile.gettempdir()) / f"{check['name']}.yaml"
