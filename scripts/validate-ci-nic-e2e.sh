@@ -15,6 +15,7 @@ Useful overrides:
   KEYCLOAK_GROUP=/airflow-viewer
   EXPECTED_AIRFLOW_ROLE=Viewer
   KEYCLOAK_URL=https://keycloak.<base-domain>
+  KEYCLOAK_REALM=nebari
   ARTIFACT_DIR=/tmp/nebari-pack-validation/ci
   SKIP_LANDING=true
 
@@ -24,7 +25,8 @@ matches its lineage in Marquez, signs in to Airflow and Marquez with
 Playwright (and Launchpad with SKIP_LANDING=false), and checks the Airflow
 role that sign-in produced.
 Keycloak and pack hostnames must resolve to the gateway. Needs Node.js with
-`playwright` resolvable and the Keycloak master admin Secret from NIC.
+`playwright` resolvable, `jq`, NIC's trust bundle ConfigMap and Keycloak
+master admin Secret from NIC.
 EOF
 }
 
@@ -46,6 +48,7 @@ group="${KEYCLOAK_GROUP:-/airflow-viewer}"
 expected_role="${EXPECTED_AIRFLOW_ROLE:-Viewer}"
 artifact_dir="${ARTIFACT_DIR:-/tmp/nebari-pack-validation/ci}"
 keycloak_url="${KEYCLOAK_URL:-https://keycloak.${base_domain}}"
+keycloak_realm="${KEYCLOAK_REALM:-nebari}"
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 for app in airflow marquez marquez-api; do
@@ -59,10 +62,16 @@ admin_secret() {
   kubectl -n keycloak get secret keycloak-admin-credentials -o "jsonpath={.data.$1}" | base64 -d
 }
 
+# Same ConfigMap that values-nebari-ca.yaml mounts into Airflow API server.
+ca_file="$(mktemp)"
+trap 'rm -f "${ca_file}"' EXIT
+kubectl -n "${namespace}" get configmap nebari-trust-bundle \
+  -o jsonpath='{.data.ca-certificates\.crt}' > "${ca_file}"
+
 password="$(openssl rand -hex 16)"
 # The operator creates Airflow's Keycloak groups. Wait for the group, then
 # create the user with it.
-KEYCLOAK_URL="${keycloak_url}" \
+KEYCLOAK_URL="${keycloak_url%/}" KEYCLOAK_REALM="${keycloak_realm}" CA_FILE="${ca_file}" \
 KEYCLOAK_ADMIN_USERNAME="$(admin_secret admin-username)" \
 KEYCLOAK_ADMIN_PASSWORD="$(admin_secret admin-password)" \
 TEST_USERNAME="${username}" TEST_PASSWORD="${password}" TEST_GROUP="${group}" \
@@ -75,7 +84,7 @@ import urllib.parse
 import urllib.request
 
 base = os.environ["KEYCLOAK_URL"]
-ctx = ssl._create_unverified_context()
+ctx = ssl.create_default_context(cafile=os.environ["CA_FILE"])
 
 
 def call(method, path, body=None, token=None, form=None):
@@ -101,7 +110,7 @@ token = call("POST", "/realms/master/protocol/openid-connect/token", form={
     "username": os.environ["KEYCLOAK_ADMIN_USERNAME"],
     "password": os.environ["KEYCLOAK_ADMIN_PASSWORD"],
 })["access_token"]
-admin = "/admin/realms/nebari"
+admin = f"/admin/realms/{os.environ['KEYCLOAK_REALM']}"
 group_path = os.environ["TEST_GROUP"]
 group_name = group_path.rstrip("/").rsplit("/", 1)[-1]
 deadline = time.time() + 300
@@ -144,13 +153,14 @@ NAMESPACE="${namespace}" RELEASE_NAME="${release}" ./scripts/validate-airflow-da
 KEYCLOAK_USERNAME="${username}" KEYCLOAK_PASSWORD="${password}" \
 NEBARI_BASE_DOMAIN="${base_domain}" NAMESPACE="${namespace}" \
 SKIP_LANDING="${SKIP_LANDING:-true}" ARTIFACT_DIR="${artifact_dir}" \
+EXPECT_MARQUEZ_AUTH_URL="${keycloak_url%/}/realms/${keycloak_realm}/protocol/openid-connect/auth" \
 ./scripts/validate-nebari-browser.cjs
 
 # Airflow creates the user only after a completed Keycloak sign-in, with the
 # roles mapped from its groups.
 roles="$(kubectl -n "${namespace}" exec "deploy/${release}-api-server" -c api-server -- \
   airflow users list -o json 2>/dev/null |
-  python3 -c 'import json, sys; print(" ".join(r for u in json.load(sys.stdin) if u["username"] == sys.argv[1] for r in u["roles"]))' "${username}")"
+  jq -r --arg user "${username}" '.[] | select(.username == $user) | .roles | join(" ")')"
 if [[ "${roles}" != "${expected_role}" ]]; then
   echo "Airflow user ${username} has roles '${roles}', expected '${expected_role}'" >&2
   exit 1

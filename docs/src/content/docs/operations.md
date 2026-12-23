@@ -19,12 +19,16 @@ For existing installations, use Node.js with `playwright` resolvable from
 ./scripts/validate-nebari-browser.cjs
 ```
 
-Playwright checks Launchpad, Airflow and Marquez. Set `SKIP_LANDING=true` to
-skip Launchpad. It ignores certificate
-errors and can accept Airflow login screen. Verify TLS in your browser,
-complete Airflow login and confirm expected permissions. With default
-group mappings, also confirm users outside all mapped groups cannot sign in.
-Keep screenshots and `storage-state.json` in `ARTIFACT_DIR` private.
+Playwright checks Launchpad, access to Airflow DAGs and Marquez Web.
+Set `SKIP_LANDING=true` to skip Launchpad. To check anonymous access to Marquez,
+export `EXPECT_MARQUEZ_AUTH_URL` before running Playwright. For example, use
+`https://keycloak.<base-domain>/realms/<realm>/protocol/openid-connect/auth`.
+Playwright expects HTTP 401 or redirect to that endpoint.
+
+Playwright ignores certificate errors. Verify TLS and permissions in your browser. With default
+group mappings, confirm users outside all mapped groups cannot sign in.
+Keep screenshots and reports in `ARTIFACT_DIR` private. To save session
+cookies, set `STORAGE_STATE` to your private output file path.
 
 ## Local E2E Validation
 

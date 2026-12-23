@@ -2,7 +2,7 @@
 
 const fs = require("fs");
 const path = require("path");
-const { chromium } = require("playwright");
+const { chromium, request } = require("playwright");
 
 const baseDomain = process.env.NEBARI_BASE_DOMAIN || "";
 if (!baseDomain && !(process.env.NEBARI_BASE_URL && process.env.AIRFLOW_URL && process.env.MARQUEZ_URL)) {
@@ -15,13 +15,14 @@ const marquezUrl = process.env.MARQUEZ_URL || `https://lineage.${baseDomain}/`;
 const expectedMarquezText = process.env.EXPECT_MARQUEZ_TEXT || "";
 const expectLandingHealthy = process.env.EXPECT_LANDING_HEALTHY === "true";
 const skipLanding = process.env.SKIP_LANDING === "true";
+const expectedMarquezAuthUrl = process.env.EXPECT_MARQUEZ_AUTH_URL || "";
 const landingHealthTimeoutSeconds = Number(process.env.LANDING_HEALTH_TIMEOUT_SECONDS || "120");
 const airflowUsername = process.env.AIRFLOW_USERNAME || "";
 const airflowPassword = process.env.AIRFLOW_PASSWORD || "";
 const artifactDir =
   process.env.ARTIFACT_DIR ||
   path.join("/tmp", "nebari-pack-validation", new Date().toISOString().replace(/[:.]/g, "-"));
-const storageStatePath = process.env.STORAGE_STATE || path.join(artifactDir, "storage-state.json");
+const storageStatePath = process.env.STORAGE_STATE || "";
 
 function credentials() {
   const username = process.env.KEYCLOAK_USERNAME || process.env.KEYCLOAK_USER || "";
@@ -192,17 +193,32 @@ async function validateAirflow(context, creds) {
   };
 
   await authenticate();
-
-  await page.waitForTimeout(15000);
   await waitPastRateLimit(page, airflowUrl, creds, authenticate);
-  const result = await capture(page, "airflow", logs);
-  const expectedAirflowText =
-    airflowUsername && airflowPassword
-      ? [/Airflow/i, /Dags/i, /Home/i]
-      : [/Airflow/i, /Dags|Home|Sign In|Username|Password/i];
-  assertIncludes(result, expectedAirflowText);
-  await page.close();
+  let result;
+  try {
+    await page.locator('a[data-testid="nav-dags-link"]').waitFor({ timeout: 30000 });
+  } finally {
+    result = await capture(page, "airflow", logs);
+    await page.close();
+  }
   return result;
+}
+
+async function assertSignInRequired(url, authUrl) {
+  const api = await request.newContext({ ignoreHTTPSErrors: true });
+  try {
+    const response = await api.get(url, { maxRedirects: 0 });
+    const status = response.status();
+    const location = response.headers().location?.split(/[?#]/, 1)[0];
+    const redirectsToKeycloak = [301, 302, 303, 307, 308].includes(status) && location === authUrl;
+    if (status !== 401 && !redirectsToKeycloak) {
+      throw new Error(
+        `Anonymous ${url} returned ${status} ${location || "without Location"}, expected 401 or redirect to ${authUrl}`,
+      );
+    }
+  } finally {
+    await api.dispose();
+  }
 }
 
 async function validateMarquez(context, creds) {
@@ -259,10 +275,11 @@ async function validateMarquez(context, creds) {
 
     if (!skipLanding) {
       results.push(await validateLanding(context, creds));
-      await context.storageState({ path: storageStatePath });
+      if (storageStatePath) await context.storageState({ path: storageStatePath });
     }
     results.push(await validateAirflow(context, creds));
-    await context.storageState({ path: storageStatePath });
+    if (storageStatePath) await context.storageState({ path: storageStatePath });
+    if (expectedMarquezAuthUrl) await assertSignInRequired(marquezUrl, expectedMarquezAuthUrl);
     results.push(await validateMarquez(context, creds));
 
     await browser.close();
