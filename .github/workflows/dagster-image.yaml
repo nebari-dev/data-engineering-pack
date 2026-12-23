@@ -1,4 +1,4 @@
-name: Mirror Dagster runtime
+name: Dagster image
 
 on:
   workflow_dispatch:
