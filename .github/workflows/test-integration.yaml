@@ -19,6 +19,7 @@ on:
       - examples/argocd/application.yaml
       - examples/airflow-dags/openlineage_smoke.py
       - scripts/prepare-ci-argocd.sh
+      - scripts/reserve-ci-disk.sh
       - scripts/validate-ci-nic-e2e.sh
       - scripts/validate-nebari-browser.cjs
       - scripts/emit-openlineage-smoke.sh
@@ -49,24 +50,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
-      - name: Reserve disk space for the cluster
-        run: |
-          df -h /
-          # Stop once there is room; removing the entire Android SDK is expensive.
-          # These paths contain unused SDKs on the disposable hosted runner only.
-          for sdk in /usr/share/dotnet /opt/hostedtoolcache/CodeQL /usr/local/lib/android; do
-            available=$(df --output=avail -B1 /var/lib/docker | tail -1)
-            if (( available >= 20 * 1024 * 1024 * 1024 )); then
-              break
-            fi
-            sudo rm -rf "$sdk"
-          done
-          df -h /
-          available=$(df --output=avail -B1 /var/lib/docker | tail -1)
-          if (( available < 20 * 1024 * 1024 * 1024 )); then
-            echo "Need at least 20 GiB free before deploying Nebari" >&2
-            exit 1
-          fi
+      - name: Reserve disk space for cluster
+        run: bash scripts/reserve-ci-disk.sh
 
       - name: Deploy Nebari
         id: nebari
