@@ -1,0 +1,123 @@
+name: Airflow image
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/airflow-image.yaml
+      - .github/workflows/smoke.yaml
+      - scripts/build-airflow-image.py
+      - scripts/check-airflow-runtime.py
+      - values.yaml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  AIRFLOW_LOCAL_REPOSITORY: localhost/de-airflow
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Build and check Airflow
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/build-env"
+          "$RUNNER_TEMP/build-env/bin/pip" install PyYAML==6.0.3
+          image="$AIRFLOW_LOCAL_REPOSITORY:$ARCH"
+          "$RUNNER_TEMP/build-env/bin/python" scripts/build-airflow-image.py build \
+            --platform "linux/$ARCH" --tag "$image" --archive "$ARCH.tar"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: matrix.arch == 'amd64' || github.event_name == 'workflow_dispatch'
+        with:
+          name: airflow-${{ matrix.arch }}
+          path: ${{ matrix.arch }}.tar
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+
+  smoke:
+    needs: build
+    uses: ./.github/workflows/smoke.yaml
+    with:
+      airflow-image-artifact: airflow-amd64
+
+  publish:
+    needs: [build, smoke]
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' &&
+      github.repository == 'nebari-dev/data-engineering-pack'
+    environment: ghcr
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: airflow-*
+          merge-multiple: true
+      - name: Assemble both checked images
+        run: |
+          manifest="$AIRFLOW_LOCAL_REPOSITORY:release"
+          podman manifest create "$manifest"
+          for archive in ./*.tar; do
+            image=$(tar -xOf "$archive" manifest.json | jq -er '.[0].RepoTags[0]')
+            podman load --input "$archive"
+            podman manifest add "$manifest" "containers-storage:$image"
+          done
+          podman manifest inspect "$manifest" |
+            jq -e '[.manifests[].platform | .os + "/" + .architecture] | sort == ["linux/amd64", "linux/arm64"]'
+      - name: Publish and pin Airflow
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_IMAGE: ghcr.io/${{ github.repository }}/airflow
+        run: |
+          source scripts/publish-ci-image.sh
+          login_ghcr
+          ref=$(ghcr_ref)
+          podman manifest push --all --digestfile digest "$AIRFLOW_LOCAL_REPOSITORY:release" "docker://$ref"
+          digest=$(cat digest)
+          image=$(verify_published_image "$ref" "$digest")
+          python3 scripts/build-airflow-image.py values \
+            --repository "$GHCR_IMAGE" --digest "$digest" > values-airflow-ghcr.yaml
+          {
+            echo "    $image"
+            echo
+            echo 'Paste into **NIC** input `airflow_digest`'
+            echo
+            echo "    $digest"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: airflow-values
+          path: values-airflow-ghcr.yaml
+          if-no-files-found: error

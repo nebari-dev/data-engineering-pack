@@ -92,6 +92,22 @@ For additional providers, build and pin your own image. Keep
 aligned with `airflow.images.airflow`. Migration containers can use default
 image independently. Production requires `airflow.pipPackages.installAtRuntime=false`.
 
+### Airflow without Microsoft ODBC Driver 18
+
+Build locally with Docker and PyYAML from repository root.
+
+```sh
+python3 scripts/build-airflow-image.py build
+```
+
+Run **Airflow image** on `main` in GitHub Actions. CI checks Linux `amd64` and
+`arm64` images before publishing to GHCR.
+
+Download `airflow-values` from that run and apply `values-airflow-ghcr.yaml`
+last in Helm values order. This pins Airflow, migration
+Jobs and startup checks to one digest and disables provider installation at startup.
+Verify migrations, Keycloak login, DAG execution and OpenLineage delivery before rollout.
+
 ## Remote Logs
 
 Production leaves remote logging off. Configure storage and matching

@@ -25,27 +25,37 @@ on:
   pull_request:
     branches: [main]
     paths: *smoke-paths
+  workflow_call:
+    inputs:
+      airflow-image-artifact:
+        description: Name of artifact containing one amd64 Docker image archive
+        type: string
+        default: ''
 
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-k3d-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:
   k3d-smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: ${{ inputs.airflow-image-artifact && 16 || 12 }}
+    env:
+      CLUSTER_NAME: nebari-data-eng-smoke
 
     steps:
       - name: Checkout
-        # actions/checkout v4.2.2
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Set up Helm
-        # azure/setup-helm v4.3.1
-        uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4
+        uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4.3.1
         with:
           version: v3.22.2
 
@@ -60,27 +70,46 @@ jobs:
 
       - name: Create k3d cluster
         # One node avoids storing the same large runtime images in two containerd stores.
-        run: k3d cluster create nebari-data-eng-smoke --agents 0 --wait --timeout 120s
+        run: k3d cluster create "$CLUSTER_NAME" --agents 0 --wait --timeout 120s
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        id: airflow-image
+        if: inputs.airflow-image-artifact
+        with:
+          name: ${{ inputs.airflow-image-artifact }}
+          path: ${{ runner.temp }}/airflow-image
 
       - name: Run chart smoke validation
         env:
+          AIRFLOW_IMAGE_DIR: ${{ steps.airflow-image.outputs.download-path }}
           # The always-run cluster deletion below owns CI cleanup. Helm uninstall
           # otherwise waits for graceful pod termination before deleting it again.
           CLEANUP: 'false'
           TIMEOUT_SECONDS: '540'
-        run: scripts/validate-ci-smoke.sh
+        run: |
+          if [[ -n "$AIRFLOW_IMAGE_DIR" ]]; then
+            archives=("$AIRFLOW_IMAGE_DIR"/*.tar)
+            if [[ "${#archives[@]}" != 1 || ! -f "${archives[0]}" ]]; then
+              echo "Expected one Docker image archive in $AIRFLOW_IMAGE_DIR" >&2
+              exit 1
+            fi
+            archive="${archives[0]}"
+            image=$(tar -xOf "$archive" manifest.json | jq -er '.[0].RepoTags[0]')
+            k3d image import "$archive" --mode direct --cluster "$CLUSTER_NAME"
+            image_values="$RUNNER_TEMP/airflow-image-values.json"
+            python3 scripts/build-airflow-image.py values \
+              --repository "${image%:*}" --tag "${image##*:}" --pull-policy Never > "$image_values"
+            export HELM_EXTRA_ARGS="--values $image_values"
+          fi
+          scripts/validate-ci-smoke.sh
 
-      - name: Show cluster diagnostics
+      - name: Show runner diagnostics
         if: failure()
         run: |
           df -h /
           docker system df
-          kubectl describe nodes || true
-          kubectl get pods -A -o wide || true
-          kubectl -n data-engineering-smoke get events --sort-by=.lastTimestamp || true
-          kubectl -n data-engineering-smoke logs -l tier=airflow --tail=120 || true
-          kubectl -n data-engineering-smoke logs -l app.kubernetes.io/component=marquez --tail=120 || true
+          docker ps -a
 
       - name: Delete k3d cluster
         if: always()
-        run: k3d cluster delete nebari-data-eng-smoke || true
+        run: k3d cluster delete "$CLUSTER_NAME" || true

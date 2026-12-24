@@ -49,10 +49,7 @@ def _staged[DatasetT: InputDataset | OutputDataset](kind: type[DatasetT]) -> lis
 class LineageRun:
     def __init__(self, command: str, request: DeliveryRequest) -> None:
         self.command = command
-        parent_id = os.environ.get("OPENLINEAGE_PARENT_ID")
-        if not parent_id:
-            self.client = None
-            return
+        parent_id = os.environ["OPENLINEAGE_PARENT_ID"]
         if not os.environ.get("OPENLINEAGE_URL"):
             raise ValueError("OPENLINEAGE_URL is required for Airflow lineage")
         self.client = OpenLineageClient(
@@ -97,8 +94,6 @@ class LineageRun:
         outputs: Sequence[OutputDataset] = (),
         run: Run | None = None,
     ) -> None:
-        if self.client is None:
-            return
         self.client.emit(
             RunEvent(
                 eventType=state,
@@ -120,8 +115,6 @@ class LineageRun:
         result: DeliveryRow | None = None,
         effects: dict[str, bool] | None = None,
     ) -> None:
-        if self.client is None:
-            return
         if result is None:
             self._emit(state)
             return

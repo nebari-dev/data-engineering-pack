@@ -48,9 +48,9 @@ def run_delivery(command: str, request: str, parent: str) -> None:
         if key in os.environ
     }
     subprocess.run(
-        ["sh", "scripts/sync-runtime.sh", sys.executable],
+        ["sh", "scripts/sync-runtime.sh", "--group", "airflow"],
         cwd=root,
-        env=env | {"UV_PROJECT_ENVIRONMENT": str(venv)},
+        env=env | {"UV_PROJECT_ENVIRONMENT": str(venv), "UV_PYTHON": sys.executable},
         check=True,
     )
 
