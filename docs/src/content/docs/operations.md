@@ -10,20 +10,31 @@ and verify gateway and Launchpad access in staging.
 
 ## Browser validation
 
-For existing installations, use Node.js with `playwright` resolvable from
-`scripts/` and Chromium installed. Export `NEBARI_BASE_DOMAIN`,
-`KEYCLOAK_USERNAME` and `KEYCLOAK_PASSWORD` for your test account with
-[Airflow access](/airflow/#roles-and-groups).
+Install Playwright and Chromium from repository root with Node.js and npm.
+
+```bash
+npm ci --prefix ci/browser
+ci/browser/node_modules/.bin/playwright install chromium
+export NODE_PATH="$PWD/ci/browser/node_modules"
+```
+
+For existing installations, export `NEBARI_BASE_DOMAIN`, `KEYCLOAK_USERNAME`
+and `KEYCLOAK_PASSWORD` for your test account with [Airflow access](/airflow/#roles-and-groups).
 
 ```bash
 ./scripts/validate-nebari-browser.cjs
 ```
 
-Playwright checks Launchpad, Airflow and Marquez. It ignores certificate
-errors and can accept Airflow login screen. Verify TLS in your browser,
-complete Airflow login and confirm expected permissions. With default
-group mappings, also confirm users outside all mapped groups cannot sign in.
-Keep screenshots and `storage-state.json` in `ARTIFACT_DIR` private.
+Playwright checks Launchpad, access to Airflow DAGs and Marquez Web.
+Set `SKIP_LANDING=true` to skip Launchpad. To check anonymous access to Marquez,
+export `EXPECT_MARQUEZ_AUTH_URL` before running Playwright. For example, use
+`https://keycloak.<base-domain>/realms/<realm>/protocol/openid-connect/auth`.
+Playwright expects HTTP 401 or redirect to that endpoint.
+
+Playwright ignores certificate errors. Verify TLS and permissions in your browser. With default
+group mappings, confirm users outside all mapped groups cannot sign in.
+Keep screenshots and reports in `ARTIFACT_DIR` private. To save session
+cookies, set `STORAGE_STATE` to your private output file path.
 
 ## Local E2E Validation
 

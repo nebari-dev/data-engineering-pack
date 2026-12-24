@@ -126,4 +126,3 @@ Load profiles from repository root with `-f`. Later files override earlier value
 | `values-argocd.yaml` | Argo CD hook lifecycle for bootstrap Jobs. Load after the other profiles. |
 | `values-production.yaml` | Images pinned by digest, external state and production validation. |
 | `values-ci-smoke.yaml` | CI only: standalone k3d smoke test. |
-| `values-ci-integration.yaml` | CI only: operator integration overrides. |

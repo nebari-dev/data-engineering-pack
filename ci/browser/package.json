@@ -1,0 +1,7 @@
+{
+  "name": "de-pack-browser",
+  "private": true,
+  "devDependencies": {
+    "playwright": "1.65.2"
+  }
+}
