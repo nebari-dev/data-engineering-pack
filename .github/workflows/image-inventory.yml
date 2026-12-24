@@ -1,0 +1,429 @@
+# Draft-PR inventory producer for data-engineering-pack (Phase 4 MVP).
+# Tracked by nebari-dev/nebari-infrastructure-core#852.
+# Writes inventory.json (schemaVersion "1.0") as a local run artifact named
+# `nebari-image-inventory` for nebari-dev/image-security to pull.
+name: Image Inventory (Draft MVP)
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Pinned to full commit SHAs (same pins as the data-science-pack draft producer).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Render Helm charts, read values and Dockerfile, and extract image references
+        run: |
+          set -euo pipefail
+
+          chart=.
+
+          # helm dependency build needs the Apache Airflow chart repository
+          # registered. The Marquez chart is vendored (file://charts/marquez).
+          # Chart.lock pins the dependency versions.
+          helm repo add airflow https://airflow.apache.org
+          helm dependency build "$chart"
+
+          # The chart defaults fail the render: the Marquez NebariApp needs
+          # global.nebari.baseDomain, and the bundled Marquez PostgreSQL needs a
+          # password or an existing Secret. Render the default values with
+          # placeholder values for both.
+          helm template test "$chart" \
+            --set global.nebari.baseDomain=ci.nebari.local \
+            --set marquez.postgresql.auth.password=ci > rendered-defaults.yaml
+          # CI smoke-test profile, which pins images by digest.
+          helm template test "$chart" -f values-ci-smoke.yaml > rendered-smoke.yaml
+          # Production values (external databases), which render a different image set.
+          helm template test "$chart" -f values-production.yaml > rendered-production.yaml
+
+          # The separate Dagster add-on chart in addons/dagster/.
+          helm repo add dagster https://dagster-io.github.io/helm
+          helm dependency build addons/dagster
+          # nebariapp.hostname is required. The upstream Dagster chart's values
+          # schema uses an external $ref that Helm cannot load, so schema
+          # validation is skipped, as the add-on's README install command does.
+          helm template dagster addons/dagster --set nebariapp.hostname=dagster.example.com --skip-schema-validation > rendered-dagster.yaml
+
+          export CHART_PREFIX="nebari-data-engineering-pack/"
+          export CHART_DIR=""
+          export VENDORED_CHART_PREFIX="nebari-data-engineering-pack/charts/marquez/"
+          export VENDORED_CHART_DIR="charts/marquez/"
+          export VALUES_FILES="values.yaml charts/marquez/values.yaml addons/dagster/values.yaml"
+          export RENDERED_FILES="rendered-defaults.yaml rendered-smoke.yaml rendered-production.yaml"
+          export ADDON_CHART_PREFIX="nebari-dagster/"
+          export ADDON_CHART_DIR="addons/dagster/"
+          export ADDON_RENDERED_FILES="rendered-dagster.yaml"
+          export SCAN_DOCKERFILES=1
+          export DOCKERFILE_ARG_DEFAULTS_FILE="examples/ukeire/example.env"
+
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          from collections import defaultdict
+          from pathlib import Path
+
+          locations_by_ref = defaultdict(list)
+
+          def add(ref: str, kind: str, path: str, **extra) -> None:
+              ref = ref.strip().strip('"').strip("'")
+              if not ref or ref.startswith("$") or "{{" in ref or ref.lower() == "scratch":
+                  return
+              loc = {"kind": kind, "path": path, **extra}
+              if loc not in locations_by_ref[ref]:
+                  locations_by_ref[ref].append(loc)
+
+          # 1. Rendered Helm manifests (captures chart + subchart images).
+          # Documents rendered from this chart's own templates get a location pointing
+          # at the template file, with the line of the image: entry when it can be
+          # identified (path form "file:line (Kind/Name)"); subchart documents are
+          # recorded by rendered resource, because subcharts are downloaded at build
+          # time and are not files in this repository.
+          source_re = re.compile(r"^# Source:\s*(\S+)", re.M)
+          kind_re = re.compile(r"^kind:\s*(\S+)", re.M)
+          name_re = re.compile(r"^\s{2}name:\s*['\"]?([^'\"\s]+)", re.M)
+          img_re = re.compile(r"^\s*-?\s*image:\s*['\"]?([^\s'\"#]+)['\"]?")
+          tpl_img_re = re.compile(r"^\s*-?\s*image:\s*(.+?)\s*$")
+          chart_prefix = os.environ["CHART_PREFIX"]
+          chart_dir = os.environ.get("CHART_DIR", "")
+          vendored_prefix = os.environ.get("VENDORED_CHART_PREFIX", "")
+
+          def template_line(repo_file: str, ref: str):
+              p = Path(repo_file)
+              if not p.is_file():
+                  return None
+              hits = []
+              for n, line in enumerate(p.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                  if line.lstrip().startswith("#"):
+                      continue
+                  m = tpl_img_re.match(line)
+                  if m:
+                      hits.append((n, m.group(1)))
+              if len(hits) == 1:
+                  return hits[0][0]
+              literal = [n for n, v in hits if v.strip("\"'") == ref]
+              if len(literal) == 1:
+                  return literal[0]
+              # Several image: entries: match through the values key the entry uses,
+              # e.g. image: {{ .Values.stableSecrets.images.openssl | quote }}.
+              keyed = []
+              for n, v in hits:
+                  for key in re.findall(r"\.Values\.([A-Za-z0-9_.]+)", v):
+                      val = values_lookup.get(key)
+                      if val == ref:
+                          keyed.append(n)
+              # The vendored Marquez templates build images through named helpers
+              # instead of .Values references.
+              helpers = {
+                  "marquez.image": "marquez.image.repository",
+                  "web.image": "web.image.repository",
+                  "marquez.wait-for-db.image": "airflow.postgresql.repository",
+              }
+              for n, v in hits:
+                  for helper, key in helpers.items():
+                      if f'include "{helper}"' in v and values_lookup.get(key) and values_lookup[key] in ref:
+                          keyed.append(n)
+              keyed = sorted(set(keyed))
+              # The same values key can feed several containers (e.g. apiClient twice);
+              # point at the first occurrence.
+              return keyed[0] if keyed else None
+
+          # Values files of this repository (not downloaded subcharts).
+          values_files = [v for v in os.environ.get("VALUES_FILES", "").split() if Path(v).is_file()]
+
+          # Map dotted values keys to scalar string values, for template line matching.
+          def flatten(path):
+              out = {}
+              stack = []  # (indent, key)
+              for line in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
+                  if not line.strip() or line.lstrip().startswith("#") or line.lstrip().startswith("- "):
+                      continue
+                  m = re.match(r"^(\s*)([A-Za-z0-9_.-]+):\s*(.*?)\s*$", line)
+                  if not m:
+                      continue
+                  indent, key, val = len(m.group(1)), m.group(2), m.group(3)
+                  while stack and stack[-1][0] >= indent:
+                      stack.pop()
+                  dotted = ".".join([k for _, k in stack] + [key])
+                  if val == "":
+                      stack.append((indent, key))
+                  else:
+                      val = re.sub(r"\s+#.*$", "", val).strip().strip('"').strip("'")
+                      out[dotted] = val
+              return out
+
+          values_lookup = {}
+          for vf in values_files:
+              values_lookup.update(flatten(vf))
+
+          vendored_dir = os.environ.get("VENDORED_CHART_DIR", "")
+
+          def scan_rendered(rendered_files):
+            for filename in rendered_files:
+              rendered = Path(filename).read_text(encoding="utf-8", errors="replace")
+              for doc in rendered.split("\n---"):
+                  k_m = kind_re.search(doc)
+                  if k_m and k_m.group(1) == "CustomResourceDefinition":
+                      continue
+                  n_m = name_re.search(doc)
+                  res = f"{k_m.group(1)}/{n_m.group(1)}" if (k_m and n_m) else filename
+                  s_m = source_re.search(doc)
+                  src = s_m.group(1) if s_m else ""
+                  own_template = src.startswith(chart_prefix + "templates/")
+                  # The Marquez subchart is vendored in this repository
+                  # (charts/marquez/), so its templates are repository files too.
+                  vendored_template = bool(vendored_prefix) and src.startswith(vendored_prefix + "templates/")
+                  for line in doc.splitlines():
+                      m = img_re.match(line)
+                      if not m:
+                          continue
+                      ref = m.group(1).strip().strip('"').strip("'")
+                      if own_template or vendored_template:
+                          if vendored_template:
+                              repo_file = vendored_dir + src[len(vendored_prefix):]
+                          else:
+                              repo_file = chart_dir + src[len(chart_prefix):]
+                          ln = template_line(repo_file, ref)
+                          loc_path = f"{repo_file}:{ln}" if ln else repo_file
+                          add(ref, "helm-template", f"{loc_path} ({res})")
+                      else:
+                          add(ref, "helm-template", res)
+
+          scan_rendered(os.environ["RENDERED_FILES"].split())
+
+          # Second pass: the Dagster add-on chart (addons/dagster/), rendered above.
+          chart_prefix = os.environ["ADDON_CHART_PREFIX"]
+          chart_dir = os.environ["ADDON_CHART_DIR"]
+          vendored_prefix = ""
+          scan_rendered(os.environ["ADDON_RENDERED_FILES"].split())
+
+          # 2. Values files in this repository: full image references
+          # (image:, *Image:, and entries under an images: map) and
+          # repository (+ tag/digest) pairs, recorded as file:line.
+          ref_pat = r"[A-Za-z0-9._/-]+(?::[A-Za-z0-9._-]+|@sha256:[0-9a-f]+)?"
+          val_img_re = re.compile(r"^\s*(?:-\s*)?[A-Za-z]*[Ii]mage:\s*['\"]?(" + ref_pat + r")['\"]?\s*(?:#.*)?$")
+          map_entry_re = re.compile(r"^(\s*)(?:-\s*)?[A-Za-z0-9_.-]+:\s*['\"]?(" + ref_pat + r")['\"]?\s*(?:#.*)?$")
+          images_map_re = re.compile(r"^(\s*)images:\s*$")
+          repo_re = re.compile(r"^(\s*)repository:\s*['\"]?([A-Za-z0-9._/-]+)['\"]?\s*(?:#.*)?$")
+          tag_re = re.compile(r"^\s*tag:\s*['\"]?([^'\"\s#]*)['\"]?\s*(?:#.*)?$")
+          digest_re = re.compile(r"^\s*digest:\s*['\"]?(sha256:[0-9a-f]+)['\"]?\s*(?:#.*)?$")
+
+          def looks_like_image(v: str) -> bool:
+              return bool(v) and ("/" in v or ":" in v or "@" in v) and not v.startswith(("http://", "https://", "."))
+
+          tag_only = []  # (tag, "file:line") for image blocks that set only a tag
+          for values_path in values_files:
+              val_lines = Path(values_path).read_text(encoding="utf-8", errors="replace").splitlines()
+              images_indent = None
+              for idx, line in enumerate(val_lines):
+                  stripped = line.strip()
+                  if not stripped or stripped.startswith("#"):
+                      continue
+                  indent = len(line) - len(line.lstrip())
+                  mm = images_map_re.match(line)
+                  if mm:
+                      images_indent = len(mm.group(1))
+                      continue
+                  if images_indent is not None and indent <= images_indent:
+                      images_indent = None
+                  m = val_img_re.match(line)
+                  if m and looks_like_image(m.group(1)):
+                      add(m.group(1), "helm-values", f"{values_path}:{idx + 1}")
+                      continue
+                  if images_indent is not None and indent > images_indent:
+                      em = map_entry_re.match(line)
+                      if em and looks_like_image(em.group(2)) and not re.match(r"^\s*(repository|tag|digest):", line):
+                          add(em.group(2), "helm-values", f"{values_path}:{idx + 1}")
+                      continue
+                  rm = repo_re.match(line)
+                  if rm:
+                      repo_val = rm.group(2)
+                      tag = digest = None
+                      for j in range(idx + 1, min(idx + 8, len(val_lines))):
+                          nxt = val_lines[j]
+                          if not nxt.strip() or nxt.strip().startswith("#"):
+                              continue
+                          tm = tag_re.match(nxt)
+                          if tm and tag is None:
+                              tag = tm.group(1)
+                              continue
+                          dm = digest_re.match(nxt)
+                          if dm:
+                              digest = dm.group(1)
+                              continue
+                          if repo_re.match(nxt):
+                              break
+                          ni = len(nxt) - len(nxt.lstrip())
+                          if ni < len(rm.group(1)):
+                              break
+                      if "/" not in repo_val and not tag and not digest:
+                          # A bare word such as "repository: something" that is not an image.
+                          if repo_val not in {r.split("/")[-1].split(":")[0] for r in locations_by_ref}:
+                              continue
+                      if tag:
+                          ref = f"{repo_val}:{tag}" + (f"@{digest}" if digest and "@" not in tag else "")
+                      elif digest:
+                          ref = f"{repo_val}@{digest}"
+                      else:
+                          ref = repo_val
+                      add(ref, "helm-values", f"{values_path}:{idx + 1}")
+                      continue
+                  # Image blocks that set only a tag (repository comes from the subchart).
+                  tm = tag_re.match(line)
+                  if tm and tm.group(1):
+                      # Walk back to the parent key; record only when it is "image".
+                      for j in range(idx - 1, -1, -1):
+                          prev = val_lines[j]
+                          if not prev.strip() or prev.strip().startswith("#"):
+                              continue
+                          pi = len(prev) - len(prev.lstrip())
+                          if pi < indent:
+                              if re.match(r"^\s*image:\s*$", prev):
+                                  tag_only.append((tm.group(1), f"{values_path}:{idx + 1}"))
+                              break
+
+          # Attach tag-only values lines to the rendered image that carries that tag.
+          for tag, where in tag_only:
+              matches = [
+                  r for r in locations_by_ref
+                  if r.rsplit("/", 1)[-1].split("@")[0].endswith(":" + tag)
+              ]
+              if len(matches) == 1:
+                  add(matches[0], "helm-values", where)
+
+          # A repository recorded without a tag (from values) is folded into the same
+          # repository recorded with a tag or digest, keeping its file:line location.
+          def repo_of(ref: str) -> str:
+              base = ref.split("@", 1)[0]
+              head, _, tail = base.rpartition("/")
+              return head + "/" + tail.split(":", 1)[0] if head else tail.split(":", 1)[0]
+
+          for ref in list(locations_by_ref):
+              last = ref.rsplit("/", 1)[-1]
+              if ":" not in last and "@" not in ref:
+                  tagged = [
+                      o for o in locations_by_ref
+                      if o != ref and (repo_of(o) == ref or repo_of(o).endswith("/" + ref))
+                  ]
+                  if len(tagged) == 1:
+                      for loc in locations_by_ref[ref]:
+                          if loc not in locations_by_ref[tagged[0]]:
+                              locations_by_ref[tagged[0]].append(loc)
+                      del locations_by_ref[ref]
+
+          # values.yaml and charts/marquez/values.yaml write the Marquez image
+          # repositories without the docker.io/ registry prefix that the rendered
+          # manifests include. Fold those entries into the rendered reference,
+          # keeping their file:line locations.
+          for ref in list(locations_by_ref):
+              if ref.startswith(("docker.io/", "ghcr.io/", "quay.io/")) or "/" not in ref:
+                  continue
+              same = [o for o in locations_by_ref if o == "docker.io/" + ref]
+              if len(same) == 1:
+                  for loc in locations_by_ref[ref]:
+                      if loc not in locations_by_ref[same[0]]:
+                          locations_by_ref[same[0]].append(loc)
+                  del locations_by_ref[ref]
+
+          # References pinned by the same digest are the same image even when written
+          # differently (for example docker.io/library/postgres@sha256:... and
+          # library/postgres:17.12-bookworm@sha256:...). Merge them into the entry whose
+          # reference carries a tag, keeping every location.
+          def digest_of(ref: str) -> str:
+              return ref.split("@", 1)[1] if "@sha256:" in ref else ""
+
+          def has_tag(ref: str) -> bool:
+              return ":" in ref.split("@", 1)[0].rsplit("/", 1)[-1]
+
+          by_digest = {}
+          for ref in locations_by_ref:
+              d = digest_of(ref)
+              if d:
+                  by_digest.setdefault(d, []).append(ref)
+          for d, refs in by_digest.items():
+              if len(refs) < 2:
+                  continue
+              keep = sorted(refs, key=lambda r: (has_tag(r), len(locations_by_ref[r]), r), reverse=True)[0]
+              for other in refs:
+                  if other == keep:
+                      continue
+                  for loc in locations_by_ref[other]:
+                      if loc not in locations_by_ref[keep]:
+                          locations_by_ref[keep].append(loc)
+                  del locations_by_ref[other]
+
+          # 3. Dockerfile base and builder images (FROM lines), resolving ARG defaults.
+          if os.environ.get("SCAN_DOCKERFILES", "1") == "1":
+              arg_re = re.compile(r"^\s*ARG\s+([A-Za-z_][A-Za-z0-9_]*)(?:=(.*))?$")
+              from_re = re.compile(r"^\s*FROM\s+(?:--platform=\S+\s+)?(\S+)(?:\s+[Aa][Ss]\s+(\S+))?", re.I)
+              dockerfiles = sorted(
+                  p for p in Path(".").rglob("*")
+                  if p.is_file()
+                  and ".git" not in p.parts
+                  and (p.name == "Dockerfile" or p.name.startswith("Dockerfile.") or p.name.endswith(".Dockerfile"))
+                  and not p.name.endswith(".dockerignore")
+              )
+              # examples/ukeire/deploy/dagster/Dockerfile declares ARG PYTHON_VERSION
+              # and ARG UV_VERSION without defaults; the example Makefile passes them
+              # from examples/ukeire/example.env, so use those values as the defaults.
+              env_defaults = {}
+              env_file = Path(os.environ.get("DOCKERFILE_ARG_DEFAULTS_FILE", ""))
+              if os.environ.get("DOCKERFILE_ARG_DEFAULTS_FILE") and env_file.is_file():
+                  for line in env_file.read_text(encoding="utf-8", errors="replace").splitlines():
+                      em = re.match(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*\??=\s*(.*?)\s*$", line)
+                      if em:
+                          env_defaults[em.group(1)] = em.group(2).strip('"').strip("'")
+
+              for df in dockerfiles:
+                  rel = df.as_posix()
+                  args, stages = dict(env_defaults), set()
+                  for lineno, line in enumerate(df.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                      am = arg_re.match(line)
+                      if am:
+                          if am.group(2) is not None:
+                              args[am.group(1)] = am.group(2).strip().strip('"').strip("'")
+                          continue
+                      fm = from_re.match(line)
+                      if not fm:
+                          continue
+                      raw_ref, stage = fm.group(1), fm.group(2)
+
+                      def _sub(mv, args=args):
+                          var = mv.group(1) or mv.group(3)
+                          default = mv.group(2)
+                          val = args.get(var, "")
+                          return val if val else (default or "")
+
+                      ref = re.sub(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}|\$([A-Za-z_][A-Za-z0-9_]*)", _sub, raw_ref)
+                      if ref and ref.lower() != "scratch" and ref.lower() not in stages:
+                          add(ref, "dockerfile", f"{rel}:{lineno}", **({"stage": stage} if stage else {}))
+                      if stage:
+                          stages.add(stage.lower())
+
+          inventory = {
+              "schemaVersion": "1.0",
+              "images": [
+                  {"reference": ref, "locations": locs}
+                  for ref, locs in sorted(locations_by_ref.items())
+              ],
+          }
+          Path("inventory.json").write_text(json.dumps(inventory, indent=2) + "\n", encoding="utf-8")
+          print(f"Wrote inventory.json with {len(inventory['images'])} unique images")
+          print(Path("inventory.json").read_text(encoding="utf-8"))
+          PY
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nebari-image-inventory
+          path: inventory.json
+          retention-days: 7
+          if-no-files-found: error
