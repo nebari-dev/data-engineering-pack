@@ -109,7 +109,13 @@ jobs:
           image=$(verify_published_image "$ref" "$digest")
           python3 scripts/build-airflow-image.py values \
             --repository "$GHCR_IMAGE" --digest "$digest" > values-airflow-ghcr.yaml
-          echo "    $image" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "    $image"
+            echo
+            echo 'Paste into **NIC** input `airflow_digest`'
+            echo
+            echo "    $digest"
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: airflow-values
