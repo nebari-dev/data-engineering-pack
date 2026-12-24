@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 
-SCRIPT = Path(__file__).resolve().parents[1] / "ci/publish-image.sh"
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts/publish-ci-image.sh"
 REPOSITORY = "ghcr.io/nebari-dev/data-engineering-pack/dagster"
 TAGGED_IMAGE = f"{REPOSITORY}:sha-1234567"
 DIGEST = "sha256:" + "a" * 64

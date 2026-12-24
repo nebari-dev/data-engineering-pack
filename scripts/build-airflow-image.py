@@ -85,7 +85,7 @@ def build_image(args: argparse.Namespace) -> None:
             args.tag, "-", version, python_version,
             *packages["base"], "apache-airflow-providers-celery", "authlib", "redis",
         ],
-        input=(ROOT / "ci" / "check-airflow-runtime.py").read_bytes(),
+        input=Path(__file__).with_name("check-airflow-runtime.py").read_bytes(),
         check=True,
     )
     with tempfile.TemporaryDirectory() as work:

@@ -9,6 +9,7 @@ examples/
 scripts/lint-*.py
 scripts/*-ci-*
 scripts/build-*
+scripts/check-airflow-runtime.py
 .venv/
 venv/
 node_modules/
