@@ -2,6 +2,7 @@ name: Airflow image
 
 on:
   pull_request:
+    branches: [main]
     paths:
       - .github/workflows/airflow-image.yaml
       - .github/workflows/smoke.yaml
