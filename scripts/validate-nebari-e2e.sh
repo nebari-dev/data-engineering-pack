@@ -25,6 +25,7 @@ Useful overrides:
   AIRFLOW_PASSWORD=<password>
   VALIDATE_DAG_LINEAGE=true
   EXPECT_LANDING_HEALTHY=false
+  EXPECT_MARQUEZ_AUTH_URL=<Keycloak authorization endpoint>
 
 The script installs from the current working tree, validates browser access
 through Nebari auth with Playwright, emits an OpenLineage smoke event, validates
@@ -32,8 +33,8 @@ lineage in Marquez, performs a harmless Helm upgrade, validates again, and then
 uninstalls unless KEEP_INSTALLED=true.
 Set KEYCLOAK_USERNAME and KEYCLOAK_PASSWORD to an unprivileged test user with
 access to the routed apps.
-Set AIRFLOW_USERNAME and AIRFLOW_PASSWORD when the target Airflow deployment
-should be validated past its own login screen.
+Set AIRFLOW_USERNAME and AIRFLOW_PASSWORD for local Airflow login.
+Browser validation requires access to Airflow DAGs.
 Set VALIDATE_DAG_LINEAGE=true to also copy the sample DAG into Airflow, trigger
 it, and assert that Airflow-emitted lineage reaches Marquez.
 Set EXPECT_LANDING_HEALTHY=false only when intentionally validating an install

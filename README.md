@@ -10,7 +10,7 @@ Marquez. Nebari provides routing, TLS and Keycloak login.
 | Component | Version source |
 | --- | --- |
 | NIC and Nebari operator | `v0.19.0` with operator `v0.2.0` for [Airflow login and role tests](https://github.com/nebari-dev/data-engineering-pack/pull/42) |
-| Nebari operator in CI | [Integration workflow](.github/workflows/test-integration.yaml) |
+| NIC in CI | [Integration workflow](.github/workflows/test-integration.yaml) |
 | Airflow and Marquez | [Chart dependencies](Chart.yaml) and [runtime images](values.yaml) |
 | Helm, Python, PyYAML and kubeconform | [Lint workflow](.github/workflows/lint.yaml) |
 | Node.js for documentation | [docs/package.json](docs/package.json) |

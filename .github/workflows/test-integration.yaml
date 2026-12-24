@@ -1,4 +1,4 @@
-name: Integration Test (NebariApp)
+name: NIC
 
 on:
   push:
@@ -12,13 +12,21 @@ on:
       - templates/**
       - values.yaml
       - values-nebari.yaml
-      - values-ci-smoke.yaml
-      - values-ci-integration.yaml
+      - values-nebari-ca.yaml
+      - values-argocd.yaml
       - values.schema.json
       - files/**
-      - scripts/build-chart-dependencies.sh
-      - scripts/setup-ci-nebariapp.sh
-      - scripts/validate-ci-nebariapp.py
+      - ci/browser/**
+      - examples/argocd/application.yaml
+      - examples/argocd/create-secrets.sh
+      - examples/airflow-dags/openlineage_smoke.py
+      - scripts/prepare-ci-argocd.sh
+      - scripts/reserve-ci-disk.sh
+      - scripts/validate-ci-nic-e2e.sh
+      - scripts/validate-nebari-browser.cjs
+      - scripts/emit-openlineage-smoke.sh
+      - scripts/validate-airflow-dag-lineage.sh
+      - scripts/check-marquez-airflow-run.py
       - .github/workflows/test-integration.yaml
   pull_request:
     branches: [main]
@@ -33,54 +41,88 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  nebariapp-integration:
+  argocd-e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      CLUSTER_NAME: pack-integration
-      OPERATOR_REF: v0.1.0-alpha.19
+      # Tested NIC release in README.md.
+      NIC_VERSION: v0.19.0
+      NAMESPACE: data-engineering
     steps:
       - name: Checkout
-        # actions/checkout v5
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
-      - name: Checkout operator development services
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - name: Reserve disk space for cluster
+        run: bash scripts/reserve-ci-disk.sh
+
+      - name: Deploy Nebari
+        id: nebari
+        uses: nebari-dev/deploy-nebari-action@0156325a933300fe42afd63371b30a28ff6678cd # v0.4.0
         with:
-          repository: nebari-dev/nebari-operator
-          # v0.1.0-alpha.19, matching OPERATOR_REF and software-pack-template
-          ref: 9fa505ab0d35361b8ce856532e21532fd0d93373
-          path: .worktrees/nebari-operator
+          nic-version: ${{ env.NIC_VERSION }}
 
-      - name: Create kind cluster
-        # helm/kind-action v1
-        uses: helm/kind-action@0b5c88445f37b7e12a2ce1ecca7805b9046a74db
+      - name: Prepare Argo CD example
+        env:
+          NEBARI_BASE_DOMAIN: ${{ steps.nebari.outputs.domain }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}.git
+        run: bash scripts/prepare-ci-argocd.sh "$RUNNER_TEMP/application.yaml"
+
+      - name: Install pack through Argo CD
+        uses: nebari-dev/deploy-nebari-action/add-software-pack@0156325a933300fe42afd63371b30a28ff6678cd # v0.4.0
         with:
-          cluster_name: ${{ env.CLUSTER_NAME }}
+          application-manifest: ${{ runner.temp }}/application.yaml
+          target-revision: ${{ github.sha }}
+          wait-timeout: '900'
 
-      - name: Set up Helm
-        # azure/setup-helm v5
-        uses: azure/setup-helm@59b1c81c6280f5abebb1fb1bc585696daa7dfb42
+      - name: Route Nebari and pack hostnames to gateway
+        env:
+          DOMAIN: ${{ steps.nebari.outputs.domain }}
+          GATEWAY: ${{ steps.nebari.outputs.gateway-address }}
+        run: |
+          kubectl -n "$NAMESPACE" wait nebariapp --all --for=condition=RoutingReady --timeout=5m
+          hosts=$(kubectl -n "$NAMESPACE" get httproutes.gateway.networking.k8s.io -o json |
+            jq -er --arg domain "$DOMAIN" '
+              [.items[].spec.hostnames[]? | select(endswith("." + $domain) and (startswith("*.") | not))]
+              | unique | select(length > 0) | join(" ")')
+          echo "$GATEWAY $DOMAIN keycloak.$DOMAIN $hosts" | sudo tee -a /etc/hosts
+
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          version: v3.22.2
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: ci/browser/package-lock.json
 
-      - name: Install operator and platform dependencies
-        run: bash scripts/setup-ci-nebariapp.sh
+      - name: Install Playwright
+        working-directory: ci/browser
+        run: |
+          npm ci
+          ./node_modules/.bin/playwright install --with-deps chromium
 
-      - name: Install validation dependencies
-        run: python -m pip install PyYAML==6.0.3
+      - name: Validate sign-in, roles and lineage
+        env:
+          NODE_PATH: ${{ github.workspace }}/ci/browser/node_modules
+          NEBARI_BASE_DOMAIN: ${{ steps.nebari.outputs.domain }}
+          ARTIFACT_DIR: ${{ runner.temp }}/validation
+        run: bash scripts/validate-ci-nic-e2e.sh
 
-      - name: Assert pack NebariApp readiness
-        run: python scripts/validate-ci-nebariapp.py
+      - name: Upload browser screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nic-e2e-browser
+          path: ${{ runner.temp }}/validation/*.png
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Show failure diagnostics
         if: failure()
         run: |
+          kubectl -n argocd get applications -o wide || true
+          kubectl -n argocd get application nebari-data-engineering-pack -o yaml || true
           kubectl get pods -A -o wide || true
-          kubectl get nebariapp,httproute,securitypolicy,certificate -A -o yaml || true
-          kubectl get events -A --sort-by=.lastTimestamp || true
-          kubectl logs -n nebari-operator-system deployment/nebari-operator-controller-manager --tail=200 || true
-
-      - name: Delete kind cluster
-        if: always()
-        run: kind delete cluster --name "$CLUSTER_NAME"
+          kubectl -n "$NAMESPACE" get nebariapp,httproute,securitypolicy,certificate -o yaml || true
+          kubectl get events -A --sort-by=.lastTimestamp | tail -150 || true
+          kubectl -n nebari-operator-system logs deployment/nebari-operator-controller-manager --tail=200 || true
+          kubectl -n "$NAMESPACE" logs deployment/data-eng-api-server -c api-server --tail=200 || true
+          kubectl -n nebari-system logs deployment/nebari-landing-webapi --tail=200 || true

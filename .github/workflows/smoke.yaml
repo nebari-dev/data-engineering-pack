@@ -15,6 +15,7 @@ on:
       - values.schema.json
       - files/**
       - scripts/build-chart-dependencies.sh
+      - scripts/reserve-ci-disk.sh
       - scripts/emit-openlineage-smoke.sh
       - scripts/check-marquez-airflow-run.py
       - scripts/validate-airflow-dag-lineage.sh
@@ -54,24 +55,8 @@ jobs:
           export TAG=v5.8.3
           curl -fsSL "https://raw.githubusercontent.com/k3d-io/k3d/${TAG}/install.sh" | bash
 
-      - name: Reserve disk space for the cluster
-        run: |
-          df -h /
-          # Stop once there is room; removing the entire Android SDK is expensive.
-          # These paths contain unused SDKs on the disposable hosted runner only.
-          for sdk in /usr/share/dotnet /opt/hostedtoolcache/CodeQL /usr/local/lib/android; do
-            available=$(df --output=avail -B1 /var/lib/docker | tail -1)
-            if (( available >= 20 * 1024 * 1024 * 1024 )); then
-              break
-            fi
-            sudo rm -rf "$sdk"
-          done
-          df -h /
-          available=$(df --output=avail -B1 /var/lib/docker | tail -1)
-          if (( available < 20 * 1024 * 1024 * 1024 )); then
-            echo "Need at least 20 GiB free before starting the smoke cluster" >&2
-            exit 1
-          fi
+      - name: Reserve disk space for cluster
+        run: bash scripts/reserve-ci-disk.sh
 
       - name: Create k3d cluster
         # One node avoids storing the same large runtime images in two containerd stores.
