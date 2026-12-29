@@ -20,12 +20,12 @@
 Before first publish, restrict GitHub environment `ghcr` to branch `main`.
 GitHub creates missing environments without protection rules.
 
-GHCR creates private packages by default. After first push, anonymous
-verification fails while package visibility remains private.
-In GitHub Packages, set each new package to **Public**.
+GHCR creates private packages. Keep `-demo` packages private while pack is
+experimental. Publish verification uses GHCR login. Clusters pull these images
+through image pull Secret.
 
-- `data-engineering-pack/airflow` for Airflow
-- `data-engineering-pack/dagster` for Dagster and Ukeire
+- `data-engineering-pack/airflow-demo` for Airflow
+- `data-engineering-pack/dagster-demo` for Dagster and Ukeire
 
-To test Keycloak login with published Airflow, run **NIC** on `main` with
-`airflow_digest` from **Airflow image** run summary.
+**NIC** input `airflow_digest` pulls public `data-engineering-pack/airflow`
+without credentials. It cannot test `-demo` packages.

@@ -11,7 +11,7 @@ ghcr_ref() {
 
 verify_published_image() {
   local ref=${1:?published tag required} expected_digest=${2:?expected digest required} digest
-  digest=$(skopeo inspect --no-creds --no-tags --format '{{.Digest}}' "docker://$ref") || return
+  digest=$(skopeo inspect --no-tags --format '{{.Digest}}' "docker://$ref") || return
   if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
     printf 'Invalid digest for %s: %s\n' "$ref" "$digest" >&2
     return 1

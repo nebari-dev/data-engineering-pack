@@ -101,7 +101,8 @@ python3 scripts/build-airflow-image.py build
 ```
 
 Run **Airflow image** on `main` in GitHub Actions. CI checks Linux `amd64` and
-`arm64` images before publishing to GHCR.
+`arm64` images before publishing to GHCR. GHCR package is private. List image
+pull Secret in `airflow.imagePullSecrets`.
 
 Download `airflow-values` from that run and apply `values-airflow-ghcr.yaml`
 last in Helm values order. This pins Airflow, migration

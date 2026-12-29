@@ -7,7 +7,7 @@ import unittest
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts/publish-ci-image.sh"
-REPOSITORY = "ghcr.io/nebari-dev/data-engineering-pack/dagster"
+REPOSITORY = "ghcr.io/nebari-dev/data-engineering-pack/dagster-demo"
 TAGGED_IMAGE = f"{REPOSITORY}:sha-1234567"
 DIGEST = "sha256:" + "a" * 64
 
@@ -18,7 +18,7 @@ class PublishImageTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             skopeo = Path(directory) / "skopeo"
             skopeo.write_text("""#!/bin/sh
-if [ "$#" -ne 6 ] || [ "$*" != "inspect --no-creds --no-tags --format {{.Digest}} $TEST_IMAGE" ]; then
+if [ "$#" -ne 5 ] || [ "$*" != "inspect --no-tags --format {{.Digest}} $TEST_IMAGE" ]; then
     printf '%s\n' "Unexpected Skopeo arguments: $*" >&2
     exit 1
 fi

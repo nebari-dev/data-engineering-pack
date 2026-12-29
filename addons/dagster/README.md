@@ -5,6 +5,7 @@ Install Dagster as a separate Helm release on Nebari. The chart includes Postgre
 Webserver and daemon use upstream Dagster by default. To mirror this image to GHCR,
 run **Dagster image** on `main`. Use repository and digest from
 workflow summary for `dagster.dagsterWebserver.image` and `dagster.dagsterDaemon.image`.
+Mirrored package is private. List image pull Secret in `dagster.imagePullSecrets`.
 Keep example images in their own code locations.
 
 ## Configure

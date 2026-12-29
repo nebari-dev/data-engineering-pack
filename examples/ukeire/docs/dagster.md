@@ -29,7 +29,7 @@ export ENV_FILE=dagster.env
 
 For Linux amd64, run [Ukeire on main](https://github.com/nebari-dev/data-engineering-pack/actions/workflows/ukeire.yaml?query=branch%3Amain+event%3Aworkflow_dispatch) to publish to GHCR. Copy `UKEIRE_SOURCE_REVISION` and `DAGSTER_IMAGE` from the run summary. Verify your cluster can pull that digest.
 
-Tags matching `dagster:ukeire-sha-<commit>` contain Ukeire code and dependencies for the code server and run pods. Tags matching `dagster:sha-<commit>` are for the webserver and daemon.
+Tags matching `dagster-demo:ukeire-sha-<commit>` contain Ukeire code and dependencies for the code server and run pods. Tags matching `dagster-demo:sha-<commit>` are for the webserver and daemon.
 
 ### Local testing with Kind
 
