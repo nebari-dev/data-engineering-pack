@@ -32,12 +32,17 @@ on:
     branches: [main]
     paths: *integration-paths
   workflow_dispatch:
+    inputs:
+      airflow_digest:
+        description: "Airflow image digest from GHCR (sha256:…). Leave blank for chart defaults."
+        type: string
+        required: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -48,9 +53,17 @@ jobs:
       # Tested NIC release in README.md.
       NIC_VERSION: v0.19.0
       NAMESPACE: data-engineering
+      AIRFLOW_REPOSITORY: ghcr.io/${{ github.repository }}/airflow
+      AIRFLOW_DIGEST: ${{ inputs.airflow_digest }}
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Prepare Airflow image values
+        if: inputs.airflow_digest
+        run: |
+          python3 scripts/build-airflow-image.py values \
+            --repository "$AIRFLOW_REPOSITORY" --digest "$AIRFLOW_DIGEST" > "$RUNNER_TEMP/airflow.json"
 
       - name: Reserve disk space for cluster
         run: bash scripts/reserve-ci-disk.sh
@@ -67,12 +80,26 @@ jobs:
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}.git
         run: bash scripts/prepare-ci-argocd.sh "$RUNNER_TEMP/application.yaml"
 
+      - name: Pin Airflow image in Argo CD
+        if: inputs.airflow_digest
+        run: |
+          yq -i '.spec.source.helm.values |= (from_yaml * load(strenv(RUNNER_TEMP) + "/airflow.json") | to_yaml)' \
+            "$RUNNER_TEMP/application.yaml"
+
       - name: Install pack through Argo CD
         uses: nebari-dev/deploy-nebari-action/add-software-pack@0156325a933300fe42afd63371b30a28ff6678cd # v0.4.0
         with:
           application-manifest: ${{ runner.temp }}/application.yaml
           target-revision: ${{ github.sha }}
           wait-timeout: '900'
+
+      - name: Verify Airflow API server image
+        if: inputs.airflow_digest
+        run: |
+          image=$(kubectl -n "$NAMESPACE" get deployment data-eng-api-server \
+            -o jsonpath='{.spec.template.spec.containers[?(@.name=="api-server")].image}')
+          echo "Airflow API server uses $image"
+          test "$image" = "$AIRFLOW_REPOSITORY@$AIRFLOW_DIGEST"
 
       - name: Route Nebari and pack hostnames to gateway
         env:

@@ -12,9 +12,8 @@ for triggers and tool pins.
 
 ### What CI does not cover
 
-- Browser login and Airflow roles. [Verify access](/operations/#browser-validation)
-  on target cluster.
-- Argo CD synchronization and recovery. See [Argo CD deployment](/deployment/#argocd--gitops).
+- [Browser access and Airflow roles](/operations/#browser-validation) on your target cluster.
+- [Argo CD recovery](/deployment/#argocd--gitops).
 - Production profile against real external databases and secrets.
 
 ## Releasing the chart
